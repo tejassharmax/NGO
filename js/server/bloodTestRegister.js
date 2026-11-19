@@ -80,7 +80,62 @@ function buildBloodTestRegister({ children = [], healthRecords = [] } = {}) {
   return { perChild, allRows };
 }
 
+/**
+ * LOINC codes for the blood count fields, so the All Results tab lists every
+ * value of a report under its code. Checked against LOINC through the NLM
+ * LOINC service on 18 Nov 2026. Method-free codes are used where LOINC has
+ * one; haematocrit has none, and blood counts come from automated analysers,
+ * so it is the automated-count code.
+ */
+const BLOOD_COUNT_LOINC = [
+  { key: 'hemoglobin', alt: 'hb', name: 'Haemoglobin', unit: 'g/dL', loinc: '718-7', loincName: 'Hemoglobin [Mass/volume] in Blood' },
+  { key: 'wbc', name: 'WBC', unit: '/cumm', loinc: '26464-8', loincName: 'Leukocytes [#/volume] in Blood' },
+  { key: 'platelets', name: 'Platelets', unit: 'lakhs/cumm', loinc: '26515-7', loincName: 'Platelets [#/volume] in Blood' },
+  { key: 'rbc', name: 'RBC', unit: 'million/µL', loinc: '26453-1', loincName: 'Erythrocytes [#/volume] in Blood' },
+  { key: 'pcv', name: 'PCV', unit: '%', loinc: '4544-3', loincName: 'Hematocrit [Volume Fraction] of Blood by Automated count' },
+  { key: 'neutrophil', name: 'Neutrophils', unit: '%', loinc: '26511-6', loincName: 'Neutrophils/Leukocytes in Blood' },
+  { key: 'lymphocytes', name: 'Lymphocytes', unit: '%', loinc: '26478-8', loincName: 'Lymphocytes/Leukocytes in Blood' },
+  { key: 'eosinophils', name: 'Eosinophils', unit: '%', loinc: '26450-7', loincName: 'Eosinophils/Leukocytes in Blood' },
+  { key: 'monocytes', name: 'Monocytes', unit: '%', loinc: '26485-3', loincName: 'Monocytes/Leukocytes in Blood' },
+  { key: 'basophils', name: 'Basophils', unit: '%', loinc: '30180-4', loincName: 'Basophils/Leukocytes in Blood' }
+];
+
+const ALL_RESULTS_TAB_TITLE = 'All Results';
+const ALL_RESULTS_HEADERS = ['NAME', 'ID', 'DATE', 'TEST (AS ON REPORT)', 'LOINC CODE', 'LOINC NAME', 'RESULT', 'UNIT', 'NORMAL RANGE (FROM REPORT)', 'STATUS'];
+const STATUS_WORDS = { below: 'Below range', within: 'Within range', above: 'Above range' };
+
+/**
+ * Every test result of every report, one row each: the blood count values and
+ * the other tests (labResults), each under its LOINC code when it has one.
+ * @param {{children?: object[], healthRecords?: object[]}} data
+ * @returns {string[][]} rows matching ALL_RESULTS_HEADERS, newest report first
+ */
+function buildAllResults({ children = [], healthRecords = [] } = {}) {
+  const roster = children.filter(c => c && (c.id || c.name));
+  const byId = new Map(roster.filter(c => c.id).map(c => [text(c.id), c]));
+  const byName = new Map(roster.filter(c => c.name).map(c => [text(c.name).toLowerCase(), c]));
+  const rows = [];
+  healthRecords.filter(Boolean).forEach(r => {
+    const child = byId.get(text(r.childId)) || byName.get(text(r.childName || r.child).toLowerCase());
+    if (!child) return;
+    const lead = [text(child.name), text(child.id), normalizeDate(r.date)];
+    BLOOD_COUNT_LOINC.forEach(t => {
+      const value = text(r[t.key] || (t.alt ? r[t.alt] : ''));
+      if (value) rows.push([...lead, t.name, t.loinc, t.loincName, value, t.unit, '', '']);
+    });
+    (Array.isArray(r.labResults) ? r.labResults : []).forEach(l => {
+      if (!l || !text(l.name) || !text(l.value)) return;
+      rows.push([...lead, text(l.name), text(l.loinc), text(l.loincName), text(l.value), text(l.unit), text(l.refText), STATUS_WORDS[l.flag] || '']);
+    });
+  });
+  return rows.sort((a, b) => String(b[2]).localeCompare(String(a[2])) || a[0].localeCompare(b[0]));
+}
+
 module.exports = {
+  BLOOD_COUNT_LOINC,
+  ALL_RESULTS_TAB_TITLE,
+  ALL_RESULTS_HEADERS,
+  buildAllResults,
   BLOOD_HEADERS,
   ALL_CHILDREN_HEADERS,
   ALL_CHILDREN_TAB_TITLE,

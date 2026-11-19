@@ -10,6 +10,9 @@ import { getBloodTestSheetUrl } from './googleSheetsSync.js';
 import { renderClinicalSectionsMarkup } from './googleCalendar.js';
 import { isFamilySpace } from './space.js';
 
+/** Tests on a blood test entry beyond the blood count fields. */
+const labCount = item => (Array.isArray(item.labResults) ? item.labResults.length : 0);
+
 /**
  * @param {object} child the person whose profile this is
  * @param {object[]} growth their checkups, newest first
@@ -44,7 +47,8 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
           item.hemoglobin ? `Hb: ${item.hemoglobin} g/dL` : '',
           item.wbc ? `WBC: ${item.wbc}` : '',
           item.platelets ? `Platelets: ${item.platelets} Lakhs` : '',
-          item.rbc ? `RBC: ${item.rbc}` : ''
+          item.rbc ? `RBC: ${item.rbc}` : '',
+          labCount(item) ? `${labCount(item)} other test${labCount(item) === 1 ? '' : 's'}` : ''
         ].filter(Boolean).join(' · ') || 'Lab values recorded'}</span>`;
 
     const detailsHTML = isCheckup
@@ -108,7 +112,8 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
           existingGrowth: {},
           existingBlood: {},
           targetDate: new Date().toISOString().slice(0, 10),
-          prefix: 'prof-'
+          prefix: 'prof-',
+          person: { sex: child.gender || '', dob: child.dob || '' }
         })}
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">

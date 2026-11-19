@@ -3,7 +3,12 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { redactRows, definitions } = require('../js/server/assistant/sources.js');
+// No Google connection and no database in tests: a stand-in for the connection lookup.
+require.cache[require.resolve('../js/server/googleOAuth.js')] = {
+  id: 'googleOAuth-stub', loaded: true,
+  exports: { getNgoIntegration: async () => null, getClientForNgo: async () => null }
+};
+const { redactRows, definitions, loadSources } = require('../js/server/assistant/sources.js');
 
 let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); if (!ok) failed++; };
@@ -38,6 +43,21 @@ check('dates and lab values untouched', values[1].join('|') === '2026-11-10|7800
 
 check('a home has five sources', definitions(false).map(d => d.id).join() === 'directory,medical,monthly,blood,calendar');
 check('a family has no monthly register', !definitions(true).some(d => d.id === 'monthly'));
+
+// The blood source built from the app's records (no Google connection) carries
+// the other test results with their LOINC codes, and neutrophils.
+const payload = {
+  'chm-children': JSON.stringify([{ id: 'CH-1', name: 'Kavya Menon' }]),
+  'chm-health-records': JSON.stringify([{
+    id: 'H1', childId: 'CH-1', date: '2026-11-02', hemoglobin: '12.8', neutrophil: '58',
+    labResults: [{ name: 'Glucose Fasting', loinc: '1558-6', loincName: 'Fasting glucose [Mass/volume] in Serum or Plasma', value: '104', unit: 'mg/dL', refText: '70 - 100', flag: 'above' }]
+  }])
+};
+const blood = await loadSources('no-such-space-for-tests', 'Test Space', false, payload, ['blood']);
+const bloodText = blood.blocks[0].text;
+check('other test results reach the assistant with their LOINC code and status',
+  /Glucose Fasting \| 1558-6 \| Fasting glucose \[Mass\/volume\] in Serum or Plasma \| 104 \| mg\/dL \| 70 - 100 \| Above range/.test(bloodText));
+check('neutrophils reach the assistant', /\| 58\b/.test(bloodText.split('\n')[1] || ''));
 
 if (failed) { console.log(`${failed} failing`); process.exit(1); }
 console.log('All passing');

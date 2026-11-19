@@ -9,6 +9,7 @@ import { getAppointments, addAppointment } from './storage.js';
 import { getChildren, getGrowthRecords, getHealthRecords, getLastClinicDoctor } from './storage.js';
 import { isFamilySpace, term } from './space.js';
 import { toast } from './toast.js';
+import { labResultsSectionHTML } from './labResultsForm.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -698,7 +699,7 @@ export function renderEventDetailsModalMarkup(eventId) {
  * - Row 3: DATE, TEMP(F), B/P, WEIGHT, P/R, SPO2, COMPLAINT, PRESCRIPTION, EYE CHECK UP
  * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
  */
-export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '' } = {}) {
+export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
   const dateVal = targetDate || new Date().toISOString().slice(0, 10);
   // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
   const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
@@ -904,7 +905,15 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
       </div>
     </div>
+
+    ${labResultsSectionHTML({ prefix, rows: Array.isArray(existingBlood.labResults) ? existingBlood.labResults : [], person })}
   `;
+}
+
+/** Sex and date of birth of a person, for picking the printed reference range that applies. */
+function personFor(childId) {
+  const person = childId ? getChildren().find(c => c.id === childId) : null;
+  return { sex: (person && person.gender) || '', dob: (person && person.dob) || '' };
 }
 
 export function renderClinicalDataModalMarkup(eventId, childIdParam = null, childNameParam = null) {
@@ -963,7 +972,7 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
           <input type="hidden" name="existingBloodId" value="${existingBlood.id || ''}" />
 
           <div class="gcal-clinical-modal-body">
-            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-' })}
+            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId) })}
           </div>
 
           <!-- Footer Actions -->

@@ -9,7 +9,7 @@
  * behaviour here is deliberately unchanged from the file-store version.
  */
 
-const { sanitizePersonRecord } = require('./recordValidation');
+const { sanitizePersonRecord, sanitizeHealthRecords } = require('./recordValidation');
 
 /**
  * Every key the client packs into a sync payload, in the order it is persisted.
@@ -130,6 +130,17 @@ function mergeJSONArrays(clientJSON, serverJSON) {
   return JSON.stringify(result);
 }
 
+/** The client's health records with their lab results checked, as JSON; anything unreadable is passed on as is. */
+function sanitizedHealthRecords(raw) {
+  if (raw === undefined || raw === null) return raw;
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? JSON.stringify(sanitizeHealthRecords(arr)) : raw;
+  } catch (e) {
+    return raw;
+  }
+}
+
 /**
  * Merge a client sync payload against the current server snapshot.
  *
@@ -173,6 +184,9 @@ function mergeNamespace(clientData = {}, serverData = {}) {
       } else {
         merged[key] = '[]';
       }
+    } else if (key === 'chm-health-records') {
+      // Lab results are checked here, as they arrive, like the people records above.
+      merged[key] = mergeJSONArrays(sanitizedHealthRecords(clientData[key]), serverData[key]);
     } else if (key.startsWith('chm-')) {
       merged[key] = mergeJSONArrays(clientData[key], serverData[key]);
     } else if (clientData[key] !== undefined && clientData[key] !== null) {

@@ -114,10 +114,11 @@ async function readWorkbook(sheets, spreadsheetId, sourceId) {
   // repeats the Blood Test Reports workbook; neither adds facts.
   if (sourceId === 'monthly') tabs = tabs.filter(t => !/date range report|blood test data/i.test(t));
   // The blood workbook has an "All Children"/"All Members" tab plus the same rows
-  // again one tab per person; the summary tab is enough.
+  // again one tab per person; the summary tab and the All Results tab (every
+  // test under its LOINC code) are enough.
   if (sourceId === 'blood') {
-    const all = tabs.find(t => /^all (children|members)$/i.test(t));
-    if (all) tabs = [all];
+    const wanted = tabs.filter(t => /^all (children|members|results)$/i.test(t));
+    if (wanted.length) tabs = wanted;
   }
   const res = await sheets.spreadsheets.values.batchGet({
     spreadsheetId,
@@ -173,8 +174,10 @@ const byDate = (a, b) => t(a.date).localeCompare(t(b.date));
 const BLOOD = [
   ['hemoglobin', 'Haemoglobin (g/dL)'], ['wbc', 'WBC (/cumm)'], ['platelets', 'Platelets (lakhs/cumm)'], ['rbc', 'RBC (million/uL)'],
   ['pcv', 'PCV (%)'], ['mcv', 'MCV (fL)'], ['mch', 'MCH (pg)'], ['mchc', 'MCHC (g/dL)'], ['esr', 'ESR (mm/hr)'],
-  ['neutrophils', 'Neutrophils (%)'], ['lymphocytes', 'Lymphocytes (%)'], ['monocytes', 'Monocytes (%)'], ['eosinophils', 'Eosinophils (%)'], ['basophils', 'Basophils (%)']
+  ['neutrophil', 'Neutrophils (%)'], ['lymphocytes', 'Lymphocytes (%)'], ['monocytes', 'Monocytes (%)'], ['eosinophils', 'Eosinophils (%)'], ['basophils', 'Basophils (%)']
 ];
+
+const OTHER_STATUS = { below: 'Below range', within: 'Within range', above: 'Above range' };
 
 function insuranceNow(c, on) {
   const entries = (c.insurance || []).map(e => ({
@@ -215,10 +218,19 @@ function buildFromRecords(id, data, spaceName, label) {
     const visits = data.growth.filter(g => g.date).sort(byDate).map(g => [t(g.date).slice(0, 7), g.date, g.childId, nameOf(g.childId), g.checkupType || 'Checkup', g.complaint, g.prescription, g.clinicName, g.doctorName]);
     text = table(['Month', 'Date', 'Child ID', 'Name', 'Checkup Type', 'Complaint / Notes', 'Prescription', 'Clinic', 'Doctor'], visits);
   } else if (id === 'blood') {
+    const reports = data.health.slice().sort(byDate);
     text = table(
       ['Child ID', 'Name', 'Date', 'Test', ...BLOOD.map(([, l]) => l)],
-      data.health.slice().sort(byDate).map(h => [h.childId, nameOf(h.childId, h.childName), h.date, h.recordType, ...BLOOD.map(([k]) => h[k])])
+      reports.map(h => [h.childId, nameOf(h.childId, h.childName), h.date, h.recordType, ...BLOOD.map(([k]) => h[k])])
     );
+    const other = reports.flatMap(h => (Array.isArray(h.labResults) ? h.labResults : [])
+      .map(l => [h.childId, nameOf(h.childId, h.childName), h.date, l.name, l.loinc, l.loincName, l.value, l.unit, l.refText, OTHER_STATUS[l.flag] || '']));
+    if (other.length) {
+      text += '\n\n### Other test results (one row per test, LOINC code where matched)\n' + table(
+        ['Child ID', 'Name', 'Date', 'Test', 'LOINC code', 'LOINC name', 'Result', 'Unit', 'Normal range (from report)', 'Status'],
+        other
+      );
+    }
   } else if (id === 'calendar') {
     text = table(
       ['Date', 'Time', 'Child ID', 'Name', 'Type', 'Vaccine', 'Doctor', 'Clinic', 'Recorded Status', 'When'],

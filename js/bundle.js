@@ -36834,6 +36834,577 @@
   }
 
   /**
+   * reportText.js
+   * Reading lines and numbers out of a lab report's text. Shared by the blood
+   * count reader (bloodReportParser.js) and the reader for every other test
+   * (labReportParser.js). Pure functions only.
+   */
+
+  /**
+   * A number as printed: 13.2, 7,500, 2,50,000 (Indian grouping) or .5, possibly
+   * with a high/low flag stuck to it ("12.4L", "11.0H*").
+   */
+  const NUMBER = /(?<![\w.])(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)(?=[HL]?\*?(?!\w))/g;
+
+  /** Reference intervals and limits, which must never be read as the result. */
+  const RANGE = /(\d*\.?\d+)\s*(?:-|–|—|to)\s*(\d*\.?\d+)/gi;
+  const LIMIT = /(?:<|>|≤|≥|<=|>=|upto|up to|less than|more than)\s*\d*\.?\d+/gi;
+
+  /** Multipliers printed in units, e.g. x10^3/µL, 10³/cumm, 10*9/L, which are not results. */
+  // OCR often reads the caret as 7, ' or ° ("x10^3" → "x1073"), so after an "x" those count too.
+  const EXPONENT = /(?:[x×*]\s*10\s*(?:\^|\*\*?|e|7|'|°|")?\s*[369³⁶⁹](?!\d)|[x×]\s*10\s*[%^*'°"](?:\s*[369](?!\d))?|\b10\s*(?:\^|\*\*?)\s*[369](?!\d)|\b10[³⁶⁹](?!\d))/gi;
+
+  /** Repair common OCR slips inside numbers: O→0, l/I→1, and "13 .2" → "13.2". */
+  function repairNumbers(line) {
+    return line
+      .replace(/(\d)[.,]{2,}(\d)/g, '$1,$2') // "2.,80,000" → "2,80,000"
+      .replace(/(?<=\d)[oO](?=[\d.\s]|$)|(?<=\d[.,])[oO]/g, '0')
+      .replace(/(?<=\d)[lI](?=\d)|(?<=\s)[lI](?=\d)/g, '1')
+      .replace(/(\d)\s+\.\s*(\d)/g, '$1.$2')
+      .replace(/(\d)\.\s+(\d)/g, '$1.$2');
+  }
+
+  /** The part of a line after the test's name, with ranges, limits and unit exponents taken out. */
+  function valueText(rest) {
+    // Blanked to the same length, so positions still match the printed line.
+    const blank = s => ' '.repeat(s.length);
+    return rest
+      .replace(EXPONENT, blank)
+      .replace(RANGE, blank)
+      .replace(LIMIT, blank)
+      .replace(/\(\s*[a-z]{1,8}\s*\)/gi, blank); // "(Hb)", "(PCV)" after the name
+  }
+
+  /** Method and flag columns some labs print between the name and the result. */
+  const METHOD_WORDS = /^(?:photometr\w*|calculat\w*|impedance|cytometr\w*|flow|microscop\w*|derived|sls|colorimetr\w*|spectrophotometr\w*|electrical|optical|hydrodynamic|focusing|coulter|fluorescen\w*|manual|smear|counter|analy[sz]er|vcs|high|low|normal|abnormal)$/i;
+
+  /** Words that may sit between a test's name and its result ("RBC Count 4.5"). */
+  const LABEL_WORDS = /^(?:count|level|result|value|total|conc|concentration|estimation|automated|whole|blood|cells?|by|method|tests?)$/i;
+
+  /**
+   * The first number in the text as { n, token, index }, or null. Words other
+   * than label words before it mean the name is part of a sentence, not a result.
+   */
+  function firstNumber(text) {
+    NUMBER.lastIndex = 0;
+    const m = NUMBER.exec(text);
+    if (!m) return null;
+    const between = text.slice(0, m.index);
+    // "?" is a number OCR could not read with confidence: the result is unknown,
+    // and a later number on the line (a range, a previous result) must not stand in.
+    if (/(?:^|\s)\?(?=\s|$)/.test(between)) return null;
+    const words = between.split(/[\s:|=]+/).filter(w => /^[a-z]{2,}$/i.test(w));
+    const unknown = words.filter(w => !LABEL_WORDS.test(w) && !METHOD_WORDS.test(w));
+    // A short column (method, flag) set apart by a wide gap is still a table row.
+    if (unknown.length && !(/\s{2,}/.test(between) && words.length <= 3)) return null;
+    const n = Number(m[1].replace(/,/g, ''));
+    return Number.isFinite(n) ? { n, token: m[1], index: m.index } : null;
+  }
+
+  /** Lines of text, tidied: OCR number slips fixed and runs of spaces kept as a column gap. */
+  function toLines(text) {
+    return String(text || '')
+      .replace(/\r/g, '')
+      .split('\n')
+      .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim())
+      .filter(Boolean);
+  }
+
+  /**
+   * labReportParser.js
+   * Finds every test result in a lab report other than the blood count values
+   * that bloodReportParser.js fills into the form: sugar, cholesterol, thyroid,
+   * liver, kidney, vitamins and the rest. Pure functions only.
+   *
+   * A result row is a test name followed by a number and at least a unit or a
+   * printed reference range ("Glucose Fasting   98   mg/dL   70 - 100"). Rows
+   * with neither are skipped, which keeps out ages, page numbers and dates.
+   *
+   * The reference range is only ever the one printed on the report. When it
+   * depends on sex or age, the person's own is used; when it cannot be told
+   * apart, the printed text is kept and no flag is set. Nothing here decides
+   * which LOINC code a test is: that is js/server/loinc.js, and a person checks
+   * every row before anything is saved.
+   */
+
+
+  /** Words that start lines which are never results: headings, patient and report details. */
+  const NOT_A_TEST = /^(?:test(?:\s+name)?|investigation|parameter|name|patient|age|sex|gender|d\.?o\.?b|date|time|ref(?:erred|erence)?|bio\.?\s*ref|sample|specimen|collected|collection|received|reported|report|registered|registration|reg|lab(?:oratory)?|page|uhid|id|mobile|phone|tel|dr|doctor|consultant|method|units?|result|value|interval|remarks?|comments?|notes?|interpretation|end\s+of|signature|barcode|bill|address|city|pin|email|website|printed|status|visit|location|client|centre|center|branch)\b/i;
+
+  /** A unit as printed: mg/dL, µIU/mL, U/L, %, mm/hr, fL, x10^3/µL, mEq/L, ratio. */
+  const UNIT = /^(?:%|(?:[a-zµμ]{1,6}|10\^?\d+|x\s*10\^?\d+)(?:\s*\/\s*[a-zµμ0-9.^]{1,8}){1,2}|fl|pg|ratio|index|secs?|seconds|mm\/?hr|g%|gm%|mg%|iu|u|meq\/l)$/i;
+
+  /** Words printed beside a result that are flags, not units ("High", "L", "*"). */
+  const FLAG_WORD = /^(?:h|l|high|low|normal|abnormal|\*+|↑|↓|critical)$/i;
+
+  /** Labels before a printed range that tie it to sex, age or a category. */
+  const SEX_LABEL = /\b(males?|men|m|females?|women|f)\s*[:\-–]?\s*$/i;
+  const AGE_LABEL = /\b(child(?:ren)?|p(?:a)?ediatric|infants?|new\s*borns?|adults?)\s*[:\-–]?\s*$/i;
+  const NORMAL_LABEL = /\b(normal|desirable|optimal|sufficient|non[-\s]?diabetic|reference|negative)\s*[:\-–]?\s*$/i;
+  const OTHER_CATEGORY = /\b(borderline|high|very\s+high|low|deficien\w*|insufficien\w*|pre[-\s]?diabet\w*|diabet\w*|toxic|elevated|near\s+optimal|intermediate|risk)\b/i;
+
+  /** A result value as printed: a number, possibly with <, > or a high/low flag stuck to it. */
+  const VALUE = /^([<>]=?|≤|≥)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)\s*([HL]\*?|\*)?$/i;
+
+  const LIMIT_ONE = /(<=|>=|≤|≥|<|>|upto|up\s+to|less\s+than|more\s+than|below|above)\s*(\d*\.?\d+)/i;
+
+  function num(token) {
+    const n = Number(String(token).replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  /** Age in whole years on a date, or null. */
+  function ageOn(dob, onDate) {
+    if (!dob) return null;
+    const birth = new Date(`${String(dob).slice(0, 10)}T00:00:00Z`);
+    const on = onDate ? new Date(`${String(onDate).slice(0, 10)}T00:00:00Z`) : new Date();
+    if (Number.isNaN(birth.getTime()) || Number.isNaN(on.getTime()) || on < birth) return null;
+    let years = on.getUTCFullYear() - birth.getUTCFullYear();
+    const beforeBirthday = on.getUTCMonth() < birth.getUTCMonth()
+      || (on.getUTCMonth() === birth.getUTCMonth() && on.getUTCDate() < birth.getUTCDate());
+    if (beforeBirthday) years -= 1;
+    return years;
+  }
+
+  /** Every range or single limit in a piece of text, with the words just before it. */
+  function rangesIn(text) {
+    const found = [];
+    const re = new RegExp(`${RANGE.source}|${LIMIT_ONE.source}`, 'gi');
+    let m;
+    while ((m = re.exec(text))) {
+      const before = text.slice(0, m.index);
+      if (m[1] !== undefined) {
+        const low = num(m[1]);
+        const high = num(m[2]);
+        if (low !== null && high !== null && low <= high) found.push({ low, high, before, text: m[0] });
+      } else {
+        const op = m[3].toLowerCase().replace(/\s+/g, ' ');
+        const value = num(m[4]);
+        if (value === null) continue;
+        const below = /^(<|<=|≤|upto|up to|less than|below)$/.test(op);
+        const inclusive = /^(<=|≤|>=|≥|upto|up to)$/.test(op);
+        found.push(below
+          ? { low: null, high: value, highInclusive: inclusive, before, text: m[0] }
+          : { low: value, high: null, lowInclusive: inclusive, before, text: m[0] });
+      }
+    }
+    return found;
+  }
+
+  /**
+   * The reference range that applies to this person, from the range text
+   * printed beside a result. Returns { low, high, text } with null bounds when
+   * no single range can be chosen; the printed text is always kept.
+   * @param {string} text
+   * @param {{sex?: string, age?: number|null}} person
+   */
+  function pickRange(text, { sex = '', age = null } = {}) {
+    const printed = String(text || '').trim();
+    const none = { low: null, high: null, text: printed };
+    const ranges = rangesIn(printed);
+    if (!ranges.length) return none;
+    if (ranges.length === 1 && !OTHER_CATEGORY.test(ranges[0].before)) return { ...ranges[0], text: printed };
+
+    const sexOf = r => {
+      const m = SEX_LABEL.exec(r.before.slice(-12));
+      if (!m) return '';
+      return /^f|^wom/i.test(m[1]) ? 'female' : 'male';
+    };
+    const bySex = ranges.filter(r => sexOf(r));
+    if (bySex.length >= 2) {
+      const want = /^f/i.test(sex) ? 'female' : /^m/i.test(sex) ? 'male' : '';
+      const match = want ? bySex.filter(r => sexOf(r) === want) : [];
+      return match.length === 1 ? { ...match[0], text: printed } : none;
+    }
+
+    const ageGroupOf = r => {
+      const m = AGE_LABEL.exec(r.before.slice(-16));
+      if (!m) return '';
+      return /^adult/i.test(m[1]) ? 'adult' : 'child';
+    };
+    const byAge = ranges.filter(r => ageGroupOf(r));
+    if (byAge.length >= 2) {
+      if (age === null || age === undefined) return none;
+      const want = age >= 18 ? 'adult' : 'child';
+      const match = byAge.filter(r => ageGroupOf(r) === want);
+      return match.length === 1 ? { ...match[0], text: printed } : none;
+    }
+
+    // Category ranges (Desirable < 200, Borderline 200-239, High >= 240): the
+    // normal one is the reference, when exactly one is labelled that way.
+    const normal = ranges.filter(r => NORMAL_LABEL.test(r.before.slice(-20)));
+    if (normal.length === 1) return { ...normal[0], text: printed };
+    return none;
+  }
+
+  /** below / within / above the range, or '' when it cannot be said. */
+  function flagFor(value, range) {
+    const v = num(value);
+    if (v === null || !range || (range.low === null && range.high === null)) return '';
+    if (range.low !== null && (range.lowInclusive === false ? v <= range.low : v < range.low)) return 'below';
+    if (range.high !== null && (range.highInclusive === false ? v >= range.high : v > range.high)) return 'above';
+    return 'within';
+  }
+
+  /** Lower-case name with spelling and spacing evened out, for matching and de-duplicating. */
+  function normaliseTestName(name) {
+    return String(name || '')
+      .toLowerCase()
+      .replace(/[,.:;()[\]*#]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function looksLikeName(name) {
+    const letters = (name.match(/[a-z]/gi) || []).length;
+    if (letters < 2 || name.length > 60) return false;
+    if (name.split(/\s+/).length > 8) return false;
+    return !NOT_A_TEST.test(name.trim());
+  }
+
+  /**
+   * One row as { name, value, unit, rangeText } or null. Columns are runs of two
+   * or more spaces (pdf.js and OCR output keep table columns apart that way).
+   */
+  function readRow(line) {
+    const cols = line.split(/\s{2,}|\s*\|\s*/).map(c => c.trim()).filter(Boolean);
+    if (cols.length >= 2 && looksLikeName(cols[0])) {
+      for (let i = 1; i < cols.length; i++) {
+        // "98 mg/dL" in one column: split the number from its unit.
+        const joined = /^([<>]=?|≤|≥)?\s*(\d[\d,]*\.?\d*|\.\d+)\s*([HL]\*?|\*)?\s+(\S.*)$/i.exec(cols[i]);
+        const plain = VALUE.exec(cols[i]);
+        if (!plain && !(joined && UNIT.test(joined[4].trim()))) {
+          // A method or specimen column between the name and the result is allowed.
+          if (/\d/.test(cols[i])) return null;
+          continue;
+        }
+        const value = plain ? `${plain[1] || ''}${plain[2]}` : `${joined[1] || ''}${joined[2]}`;
+        const after = cols.slice(i + 1).filter(c => !FLAG_WORD.test(c));
+        let unit = joined && !plain ? joined[4].trim() : '';
+        if (!unit && after.length && UNIT.test(after[0])) unit = after.shift();
+        const rangeText = after.join('  ');
+        return { name: cols[0], value, unit, rangeText };
+      }
+      return null;
+    }
+    // No column gaps (some scans): the name is everything before the first
+    // number that has at least two letters in front of it.
+    NUMBER.lastIndex = 0;
+    let m;
+    while ((m = NUMBER.exec(line))) {
+      const name = line.slice(0, m.index).replace(/[:\-–=]+\s*$/, '').trim();
+      if (!looksLikeName(name)) continue;
+      const rest = line.slice(m.index + m[0].length).trim();
+      const unitMatch = /^([HL]\*?\s+)?(\S+)/i.exec(rest);
+      const unit = unitMatch && UNIT.test(unitMatch[2]) ? unitMatch[2] : '';
+      const rangeText = unit ? rest.slice(rest.indexOf(unit) + unit.length).trim() : rest.replace(/^[HL]\*?\s+/i, '');
+      return { name, value: m[1], unit, rangeText };
+    }
+    return null;
+  }
+
+  /**
+   * Read every result row of a lab report that is not one of the blood count
+   * values handled elsewhere.
+   * @param {string} text the report's text, one printed line per line
+   * @param {object} [options]
+   * @param {string} [options.sex] the person's sex as on their profile
+   * @param {string} [options.dob] their date of birth (YYYY-MM-DD)
+   * @param {string} [options.date] the report date, for their age on that day
+   * @param {(name: string) => boolean} [options.skipName] names read elsewhere (the blood count)
+   * @param {string[]} [options.skipLines] lines already read elsewhere
+   * @returns {{name: string, value: string, unit: string, refLow: number|null, refHigh: number|null, refText: string, flag: string, line: string}[]}
+   */
+  function parseLabResults(text, { sex = '', dob = '', date = '', skipName = () => false, skipLines = [] } = {}) {
+    const skip = new Set(skipLines);
+    const age = ageOn(dob, date);
+    const seen = new Set();
+    const results = [];
+    for (const line of toLines(text)) {
+      if (skip.has(line)) continue;
+      const row = readRow(line);
+      if (!row || (!row.unit && !rangesIn(row.rangeText).length)) continue;
+      if (skipName(row.name)) continue;
+      const key = normaliseTestName(row.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const range = pickRange(row.rangeText, { sex, age });
+      results.push({
+        name: row.name.replace(/[:\-–]+$/, '').trim(),
+        value: row.value,
+        unit: row.unit,
+        refLow: range.low,
+        refHigh: range.high,
+        refText: range.text,
+        flag: /^[<>≤≥]/.test(row.value) ? '' : flagFor(row.value, range),
+        line
+      });
+    }
+    return results;
+  }
+
+  /**
+   * labResultsForm.js
+   * "Other test results" in the blood test form: every test from a lab report
+   * other than the blood count fields above it (sugar, cholesterol, thyroid,
+   * liver, kidney, vitamins and the rest). Each row is matched to its LOINC code;
+   * a row that could not be matched asks "Which test is this?".
+   *
+   * The rows live in a hidden input (name="labResults") as JSON, so the form's
+   * normal Save path (js/app.js) stores them with the blood test record. Nothing
+   * here saves anything by itself, apart from remembering a name staff matched
+   * by hand (POST /api/loinc/remember), which holds no result.
+   */
+
+
+  const STATUS_TEXT = { below: 'Below range', within: 'Within range', above: 'Above range' };
+  const SEARCH_DELAY_MS = 250;
+
+  /** Rows as they are stored (fields the server keeps; see recordValidation.js). */
+  function storedRow(row) {
+    const { name, loinc, loincName, value, unit, refLow, refHigh, refText, flag } = row;
+    return { name, loinc: loinc || '', loincName: loincName || '', value, unit: unit || '', refLow: refLow ?? null, refHigh: refHigh ?? null, refText: refText || '', flag: flag || '' };
+  }
+
+  function encode(rows) {
+    return escapeHTML$1(JSON.stringify(rows || []));
+  }
+
+  /**
+   * The section's markup.
+   * @param {{prefix: string, rows?: object[], person?: {sex?: string, dob?: string}}} options
+   */
+  function labResultsSectionHTML({ prefix = '', rows = [], person = {} } = {}) {
+    return `
+    <div class="clinical-section-card lab-results" data-lab-results data-sex="${escapeHTML$1(person.sex || '')}" data-dob="${escapeHTML$1(person.dob || '')}">
+      <div class="clinical-section-header">
+        <div class="clinical-section-title">
+          ${icon('clipboard')}
+          <span>Other test results</span>
+        </div>
+        <button type="button" class="button button--ghost button--sm" data-lab-add>${icon('plus')} Add a test</button>
+      </div>
+      <p class="lab-results__hint">Sugar, cholesterol, thyroid, liver, kidney, vitamins and other tests. Each one is matched to its standard LOINC name. Check every row against the report before saving.</p>
+      <input type="hidden" name="labResults" id="${prefix}lab-results" value="${encode(rows.map(storedRow))}" data-lab-json />
+      <div data-lab-rows>${rowsHTML(rows)}</div>
+    </div>`;
+  }
+
+  function statusHTML$1(flag) {
+    if (!flag) return '<span class="lab-status lab-status--none">No range</span>';
+    return `<span class="lab-status lab-status--${flag}">${STATUS_TEXT[flag]}</span>`;
+  }
+
+  function testCellHTML(row, i) {
+    if (!row.loinc) {
+      return `
+      <div class="lab-test__printed">${escapeHTML$1(row.name || 'New test')}</div>
+      <button type="button" class="lab-test__ask" data-lab-pick="${i}">${icon('search')} Which test is this?</button>`;
+    }
+    const check = row.how === 'similar' ? '<span class="lab-test__check">Check this match</span>' : '';
+    return `
+    <div class="lab-test__printed">${escapeHTML$1(row.name)}</div>
+    <div class="lab-test__loinc">${escapeHTML$1(row.loincName)} <span class="lab-test__code">LOINC ${escapeHTML$1(row.loinc)}</span></div>
+    ${check}
+    <button type="button" class="lab-test__change" data-lab-pick="${i}">Change test</button>`;
+  }
+
+  function rowsHTML(rows) {
+    if (!rows.length) {
+      return '<p class="lab-results__empty">No other tests. Read a report, or add a test by hand.</p>';
+    }
+    return `
+    <div class="data-table-wrap">
+      <table class="lab-table">
+        <thead>
+          <tr><th>Test</th><th>Result</th><th>Unit</th><th>Normal range (from report)</th><th>Status</th><th><span class="sr-only">Remove</span></th></tr>
+        </thead>
+        <tbody>
+          ${rows.map((row, i) => `
+            <tr data-lab-row="${i}" class="${row.fromReport ? 'lab-row--read' : ''}">
+              <td class="lab-test">${testCellHTML(row, i)}</td>
+              <td><input class="clinical-input lab-input--value" aria-label="Result for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.value || '')}" data-lab-field="value" data-index="${i}" /></td>
+              <td><input class="clinical-input lab-input--unit" aria-label="Unit for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.unit || '')}" data-lab-field="unit" data-index="${i}" /></td>
+              <td><input class="clinical-input lab-input--range" aria-label="Normal range for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.refText || '')}" placeholder="e.g. 70 - 100" data-lab-field="refText" data-index="${i}" /></td>
+              <td data-lab-status="${i}">${statusHTML$1(row.flag)}</td>
+              <td><button type="button" class="icon-button" aria-label="Remove ${escapeHTML$1(row.name)}" data-lab-remove="${i}">${icon('trash')}</button></td>
+            </tr>
+            <tr class="lab-picker-row" data-lab-picker-row="${i}" hidden><td colspan="6"></td></tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  }
+
+  /** The section's rows, kept on the element so edits survive re-renders. */
+  function rowsOf(section) {
+    if (!section._labRows) {
+      try { section._labRows = JSON.parse(section.querySelector('[data-lab-json]').value || '[]'); } catch (e) { section._labRows = []; }
+    }
+    return section._labRows;
+  }
+
+  function save(section) {
+    section.querySelector('[data-lab-json]').value = JSON.stringify(rowsOf(section).filter(r => r.name && r.value).map(storedRow));
+  }
+
+  function render$1(section) {
+    section.querySelector('[data-lab-rows]').innerHTML = rowsHTML(rowsOf(section));
+    save(section);
+  }
+
+  /** Replace the rows (after a report is read, or an old entry is loaded). */
+  function setLabRows(form, rows) {
+    const section = form && form.querySelector('[data-lab-results]');
+    if (!section) return;
+    section._labRows = (rows || []).map(r => ({ ...r }));
+    render$1(section);
+  }
+
+  function personOf(section) {
+    const date = section.closest('form')?.querySelector('[name="blood_date"]')?.value || '';
+    return { sex: section.dataset.sex || '', age: ageOn(section.dataset.dob, date) };
+  }
+
+  function recompute(section, i) {
+    const row = rowsOf(section)[i];
+    const range = pickRange(row.refText, personOf(section));
+    row.refLow = range.low;
+    row.refHigh = range.high;
+    row.flag = /^[<>≤≥]/.test(String(row.value).trim()) ? '' : flagFor(row.value, range);
+    const cell = section.querySelector(`[data-lab-status="${i}"]`);
+    if (cell) cell.innerHTML = statusHTML$1(row.flag);
+    save(section);
+  }
+
+  function pickerHTML(row) {
+    return `
+    <div class="lab-picker">
+      <label class="clinical-field-label" for="lab-picker-input">${row.name ? `Which test is “${escapeHTML$1(row.name)}”?` : 'Find the test'}</label>
+      <input id="lab-picker-input" class="clinical-input" type="search" autocomplete="off" placeholder="Type a test name, e.g. vitamin D" data-lab-search />
+      <ul class="lab-picker__results" data-lab-results-list role="listbox" aria-label="Matching tests"></ul>
+      <div class="lab-picker__actions">
+        ${row.name ? '<button type="button" class="button button--ghost button--sm" data-lab-unmatched>Save without matching</button>' : ''}
+        <button type="button" class="button button--ghost button--sm" data-lab-picker-close>Cancel</button>
+      </div>
+    </div>`;
+  }
+
+  function openPicker(section, i) {
+    section.querySelectorAll('[data-lab-picker-row]').forEach(r => { r.hidden = true; r.firstElementChild.innerHTML = ''; });
+    const host = section.querySelector(`[data-lab-picker-row="${i}"]`);
+    if (!host) return;
+    host.hidden = false;
+    host.firstElementChild.innerHTML = pickerHTML(rowsOf(section)[i]);
+    section._pickerIndex = i;
+    const input = host.querySelector('[data-lab-search]');
+    input.value = rowsOf(section)[i].name || '';
+    input.focus();
+    if (input.value.length >= 2) search(section, input.value);
+  }
+
+  function closePicker(section) {
+    section.querySelectorAll('[data-lab-picker-row]').forEach(r => { r.hidden = true; r.firstElementChild.innerHTML = ''; });
+    section._pickerIndex = undefined;
+  }
+
+  async function search(section, text) {
+    const list = section.querySelector('[data-lab-results-list]');
+    if (!list) return;
+    if (text.trim().length < 2) { list.innerHTML = ''; return; }
+    const asked = (section._searchSeq = (section._searchSeq || 0) + 1);
+    try {
+      const res = await apiFetch(`/api/loinc/search?q=${encodeURIComponent(text.trim())}`);
+      const data = await res.json();
+      if (asked !== section._searchSeq) return; // a newer search is on its way
+      const items = res.ok ? data.results : [];
+      list.innerHTML = items.length
+        ? items.map(t => `<li><button type="button" role="option" data-lab-choose="${escapeHTML$1(t.code)}" data-name="${escapeHTML$1(t.name)}"><span>${escapeHTML$1(t.name)}</span><small>LOINC ${escapeHTML$1(t.code)}</small></button></li>`).join('')
+        : `<li class="lab-picker__none">No test found.${data.fullIndex ? '' : ' Only common tests can be searched until the full LOINC list is installed.'}</li>`;
+    } catch (e) {
+      list.innerHTML = '<li class="lab-picker__none">Search is not available right now.</li>';
+    }
+  }
+
+  function choose(section, code, name) {
+    const i = section._pickerIndex;
+    const rows = rowsOf(section);
+    if (i === undefined || !rows[i]) return;
+    const row = rows[i];
+    const printed = row.name;
+    row.loinc = code;
+    row.loincName = name;
+    row.how = 'chosen';
+    if (!printed) row.name = name.split(' [')[0];
+    closePicker(section);
+    render$1(section);
+    // Match the same printed name this way next time, in this space.
+    if (printed) apiFetch('/api/loinc/remember', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: printed, code }) }).catch(() => {});
+    if (!printed) section.querySelector(`[data-lab-field="value"][data-index="${i}"]`)?.focus();
+  }
+
+  /** Wire up every "Other test results" section on the page (event delegation; call once). */
+  function initLabResultsForm() {
+    document.addEventListener('click', event => {
+      const section = event.target.closest('[data-lab-results]');
+      if (!section) return;
+      const t = event.target;
+      if (t.closest('[data-lab-add]')) {
+        rowsOf(section).push({ name: '', loinc: '', loincName: '', value: '', unit: '', refText: '', flag: '' });
+        render$1(section);
+        openPicker(section, rowsOf(section).length - 1);
+      } else if (t.closest('[data-lab-pick]')) {
+        openPicker(section, Number(t.closest('[data-lab-pick]').dataset.labPick));
+      } else if (t.closest('[data-lab-remove]')) {
+        rowsOf(section).splice(Number(t.closest('[data-lab-remove]').dataset.labRemove), 1);
+        render$1(section);
+      } else if (t.closest('[data-lab-choose]')) {
+        const btn = t.closest('[data-lab-choose]');
+        choose(section, btn.dataset.labChoose, btn.dataset.name);
+      } else if (t.closest('[data-lab-unmatched]')) {
+        const row = rowsOf(section)[section._pickerIndex];
+        if (row) { row.loinc = ''; row.loincName = ''; row.how = 'none'; }
+        closePicker(section);
+        render$1(section);
+      } else if (t.closest('[data-lab-picker-close]')) {
+        const i = section._pickerIndex;
+        const row = rowsOf(section)[i];
+        closePicker(section);
+        // A test added by hand and never chosen is dropped again.
+        if (row && !row.name) { rowsOf(section).splice(i, 1); render$1(section); }
+      }
+    });
+
+    let timer = null;
+    document.addEventListener('input', event => {
+      const section = event.target.closest('[data-lab-results]');
+      if (!section) return;
+      if (event.target.matches('[data-lab-search]')) {
+        clearTimeout(timer);
+        const text = event.target.value;
+        timer = setTimeout(() => search(section, text), SEARCH_DELAY_MS);
+        return;
+      }
+      const field = event.target.dataset.labField;
+      if (!field) return;
+      const i = Number(event.target.dataset.index);
+      const row = rowsOf(section)[i];
+      if (!row) return;
+      row[field] = event.target.value;
+      event.target.closest('tr')?.classList.remove('lab-row--read');
+      recompute(section, i);
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && event.target.matches('[data-lab-search]')) {
+        const section = event.target.closest('[data-lab-results]');
+        if (section) closePicker(section);
+      }
+      // Enter in the search box must not submit the whole form.
+      if (event.key === 'Enter' && event.target.matches('[data-lab-search]')) event.preventDefault();
+    });
+  }
+
+  /**
    * googleCalendar.js
    * Google Calendar-grade interactive appointment management.
    * Features full-width Month View with event chips, Day View timeline grid,
@@ -37528,7 +38099,7 @@
    * - Row 3: DATE, TEMP(F), B/P, WEIGHT, P/R, SPO2, COMPLAINT, PRESCRIPTION, EYE CHECK UP
    * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
    */
-  function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '' } = {}) {
+  function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
     const dateVal = targetDate || new Date().toISOString().slice(0, 10);
     // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
     const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
@@ -37734,7 +38305,15 @@
         </div>
       </div>
     </div>
+
+    ${labResultsSectionHTML({ prefix, rows: Array.isArray(existingBlood.labResults) ? existingBlood.labResults : [], person })}
   `;
+  }
+
+  /** Sex and date of birth of a person, for picking the printed reference range that applies. */
+  function personFor(childId) {
+    const person = childId ? getChildren().find(c => c.id === childId) : null;
+    return { sex: (person && person.gender) || '', dob: (person && person.dob) || '' };
   }
 
   function renderClinicalDataModalMarkup(eventId, childIdParam = null, childNameParam = null) {
@@ -37793,7 +38372,7 @@
           <input type="hidden" name="existingBloodId" value="${existingBlood.id || ''}" />
 
           <div class="gcal-clinical-modal-body">
-            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-' })}
+            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId) })}
           </div>
 
           <!-- Footer Actions -->
@@ -38119,6 +38698,9 @@
    */
 
 
+  /** Tests on a blood test entry beyond the blood count fields. */
+  const labCount = item => (Array.isArray(item.labResults) ? item.labResults.length : 0);
+
   /**
    * @param {object} child the person whose profile this is
    * @param {object[]} growth their checkups, newest first
@@ -38153,7 +38735,8 @@
           item.hemoglobin ? `Hb: ${item.hemoglobin} g/dL` : '',
           item.wbc ? `WBC: ${item.wbc}` : '',
           item.platelets ? `Platelets: ${item.platelets} Lakhs` : '',
-          item.rbc ? `RBC: ${item.rbc}` : ''
+          item.rbc ? `RBC: ${item.rbc}` : '',
+          labCount(item) ? `${labCount(item)} other test${labCount(item) === 1 ? '' : 's'}` : ''
         ].filter(Boolean).join(' · ') || 'Lab values recorded'}</span>`;
 
       const detailsHTML = isCheckup
@@ -38217,7 +38800,8 @@
           existingGrowth: {},
           existingBlood: {},
           targetDate: new Date().toISOString().slice(0, 10),
-          prefix: 'prof-'
+          prefix: 'prof-',
+          person: { sex: child.gender || '', dob: child.dob || '' }
         })}
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">
@@ -38285,7 +38869,7 @@
   }
 
   /** Is the signed-in account an Admin? Roles are stored as "Admin" or "admin". */
-  function isAdmin() {
+  function isAdmin$1() {
     return String(getSession()?.role || 'Admin').trim().toLowerCase() === 'admin';
   }
 
@@ -40018,6 +40602,8 @@
           </div>
         </div>
 
+        <div class="card gemini-card" id="ask-ayusha" data-gemini-card hidden></div>
+
         <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>
@@ -41329,19 +41915,6 @@
    * (js/server/bloodTestRegister.js), in the form's units.
    */
 
-  /**
-   * A number as printed: 13.2, 7,500, 2,50,000 (Indian grouping) or .5, possibly
-   * with a high/low flag stuck to it ("12.4L", "11.0H*").
-   */
-  const NUMBER = /(?<![\w.])(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)(?=[HL]?\*?(?!\w))/g;
-
-  /** Reference intervals and limits, which must never be read as the result. */
-  const RANGE = /(\d*\.?\d+)\s*(?:-|–|—|to)\s*(\d*\.?\d+)/gi;
-  const LIMIT = /(?:<|>|≤|≥|<=|>=|upto|up to|less than|more than)\s*\d*\.?\d+/gi;
-
-  /** Multipliers printed in units, e.g. x10^3/µL, 10³/cumm, 10*9/L, which are not results. */
-  // OCR often reads the caret as 7, ' or ° ("x10^3" → "x1073"), so after an "x" those count too.
-  const EXPONENT = /(?:[x×*]\s*10\s*(?:\^|\*\*?|e|7|'|°|")?\s*[369³⁶⁹](?!\d)|[x×]\s*10\s*[%^*'°"](?:\s*[369](?!\d))?|\b10\s*(?:\^|\*\*?)\s*[369](?!\d)|\b10[³⁶⁹](?!\d))/gi;
 
   const SUPERSCRIPT = { '³': '3', '⁶': '6', '⁹': '9' };
 
@@ -41476,27 +42049,6 @@
     return Math.round(n * f) / f;
   }
 
-  /** Repair common OCR slips inside numbers: O→0, l/I→1, and "13 .2" → "13.2". */
-  function repairNumbers(line) {
-    return line
-      .replace(/(\d)[.,]{2,}(\d)/g, '$1,$2') // "2.,80,000" → "2,80,000"
-      .replace(/(?<=\d)[oO](?=[\d.\s]|$)|(?<=\d[.,])[oO]/g, '0')
-      .replace(/(?<=\d)[lI](?=\d)|(?<=\s)[lI](?=\d)/g, '1')
-      .replace(/(\d)\s+\.\s*(\d)/g, '$1.$2')
-      .replace(/(\d)\.\s+(\d)/g, '$1.$2');
-  }
-
-  /** The part of a line after the test's name, with ranges, limits and unit exponents taken out. */
-  function valueText(rest) {
-    // Blanked to the same length, so positions still match the printed line.
-    const blank = s => ' '.repeat(s.length);
-    return rest
-      .replace(EXPONENT, blank)
-      .replace(RANGE, blank)
-      .replace(LIMIT, blank)
-      .replace(/\(\s*[a-z]{1,8}\s*\)/gi, blank); // "(Hb)", "(PCV)" after the name
-  }
-
   /**
    * The unit printed with a result: the text between the name and the number,
    * and after the number up to the next column holding a number or range, so a
@@ -41513,32 +42065,6 @@
       if (r.index >= after) { end = Math.min(end, r.index); break; }
     }
     return rest.slice(0, index) + ' ' + rest.slice(after, end);
-  }
-
-  /** Method and flag columns some labs print between the name and the result. */
-  const METHOD_WORDS = /^(?:photometr\w*|calculat\w*|impedance|cytometr\w*|flow|microscop\w*|derived|sls|colorimetr\w*|spectrophotometr\w*|electrical|optical|hydrodynamic|focusing|coulter|fluorescen\w*|manual|smear|counter|analy[sz]er|vcs|high|low|normal|abnormal)$/i;
-
-  /** Words that may sit between a test's name and its result ("RBC Count 4.5"). */
-  const LABEL_WORDS = /^(?:count|level|result|value|total|conc|concentration|estimation|automated|whole|blood|cells?|by|method|tests?)$/i;
-
-  /**
-   * The first number in the text as { n, token }, or null. Words other than
-   * label words before it mean the name is part of a sentence, not a result.
-   */
-  function firstNumber(text) {
-    NUMBER.lastIndex = 0;
-    const m = NUMBER.exec(text);
-    if (!m) return null;
-    const between = text.slice(0, m.index);
-    // "?" is a number OCR could not read with confidence: the result is unknown,
-    // and a later number on the line (a range, a previous result) must not stand in.
-    if (/(?:^|\s)\?(?=\s|$)/.test(between)) return null;
-    const words = between.split(/[\s:|=]+/).filter(w => /^[a-z]{2,}$/i.test(w));
-    const unknown = words.filter(w => !LABEL_WORDS.test(w) && !METHOD_WORDS.test(w));
-    // A short column (method, flag) set apart by a wide gap is still a table row.
-    if (unknown.length && !(/\s{2,}/.test(between) && words.length <= 3)) return null;
-    const n = Number(m[1].replace(/,/g, ''));
-    return Number.isFinite(n) ? { n, token: m[1], index: m.index } : null;
   }
 
   /**
@@ -41560,15 +42086,6 @@
   /** Unit words and exponents printed on the line, used to convert the result. */
   function unitHint(rest) {
     return rest.replace(/[³⁶⁹]/g, s => SUPERSCRIPT[s]);
-  }
-
-  /** Lines of text, tidied: OCR number slips fixed and runs of spaces kept as a column gap. */
-  function toLines(text) {
-    return String(text || '')
-      .replace(/\r/g, '')
-      .split('\n')
-      .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim())
-      .filter(Boolean);
   }
 
   /**
@@ -41836,6 +42353,17 @@
   }
 
   /**
+   * True when a printed test name is one of the blood count values this file
+   * reads. The reader for other tests skips these, so a value this file left
+   * blank as unsafe is never filled in another way.
+   */
+  function isBloodCountName(name) {
+    const text = String(name || '');
+    return TESTS.some(t => t.names.test(text) && !(t.not && t.not.test(text)))
+      || SMEAR_FINDINGS.some(f => f.names.test(text));
+  }
+
+  /**
    * reportReading.js
    * "Read the values from this report": the choice in the upload dialogs, the
    * progress window while a report is read, and filling the person's blood test
@@ -41948,6 +42476,32 @@
   }
 
   /**
+   * The LOINC code for each test read, from the server. Only each test's name and
+   * unit are sent: never its result or the person. When matching is not
+   * available the rows stay unmatched, and staff match them in the form.
+   */
+  async function matchTests(rows) {
+    if (!rows.length) return rows;
+    let results = [];
+    try {
+      const res = await apiFetch('/api/loinc/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: rows.map(r => ({ name: r.name, unit: r.unit })) })
+      });
+      if (res.ok) results = (await res.json()).results || [];
+    } catch (e) {
+      console.warn('[Report reading] Test matching unavailable:', e);
+    }
+    return rows.map((row, i) => {
+      const m = results[i];
+      const best = m && m.name === row.name && m.candidates && m.candidates[0];
+      const { line, ...rest } = row;
+      return { ...rest, loinc: best ? best.code : '', loincName: best ? best.name : '', how: best ? m.how : 'none', fromReport: true };
+    });
+  }
+
+  /**
    * Read the report and keep the values for the person's blood test form.
    * Never throws: when nothing can be read the upload carries on as usual.
    * @returns {Promise<boolean>} true when values were found
@@ -41957,11 +42511,19 @@
     try {
       const { text, source } = await readReportText(file, p => progress.update(p));
       const { values, found, date, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
-      if (!found.length) {
-        toast('No blood test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
+      const person = getChildren().find(c => c.id === childId) || {};
+      const labResults = await matchTests(parseLabResults(text, {
+        sex: person.gender || '',
+        dob: person.dob || '',
+        date: date || '',
+        skipName: isBloodCountName,
+        skipLines: Object.values(lines)
+      }));
+      if (!found.length && !labResults.length) {
+        toast('No test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
         return false;
       }
-      sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, date, lines, source, at: Date.now() }));
+      sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
       sessionStorage.setItem('chm_active_profile_tab', 'clinical');
       return true;
     } catch (err) {
@@ -42041,14 +42603,27 @@
     const bloodId = form.querySelector('#prof-blood-id');
     if (bloodId) bloodId.value = '';
 
+    const otherTests = Array.isArray(pending.labResults) ? pending.labResults : [];
+    setLabRows(form, otherTests);
+    const unmatched = otherTests.filter(r => !r.loinc).length;
+    const toCheck = otherTests.filter(r => r.how === 'similar').length;
+
     const count = Object.keys(pending.values).length;
+    const readParts = [
+      count ? `${count} of ${FIELD_COUNT} blood count values` : '',
+      otherTests.length ? `${otherTests.length} other test${otherTests.length === 1 ? '' : 's'}` : ''
+    ].filter(Boolean).join(' and ');
+    const matchNote = [
+      unmatched ? `${unmatched} test${unmatched === 1 ? '' : 's'} could not be matched: use “Which test is this?”.` : '',
+      toCheck ? `${toCheck} match${toCheck === 1 ? '' : 'es'} marked “Check this match” need a look.` : ''
+    ].filter(Boolean).join(' ');
     const banner = document.createElement('div');
     banner.className = 'report-read-banner';
     banner.setAttribute('role', 'status');
     banner.innerHTML = `
     <div>
-      <b>${count} of ${FIELD_COUNT} values read from “${escapeHTML$1(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
-      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. Nothing is saved until you press <b>Save &amp; Sync to Sheet</b>.</p>
+      <b>${readParts} read from “${escapeHTML$1(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
+      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML$1(matchNote)} Nothing is saved until you press <b>Save &amp; Sync to Sheet</b>.</p>
     </div>
     <button type="button" class="button button--ghost button--sm" data-clear-report-read>Clear these values</button>`;
     const anchor = form.querySelector('#prof-edit-banner') || form.firstElementChild;
@@ -42060,6 +42635,7 @@
     };
     banner.querySelector('[data-clear-report-read]').addEventListener('click', () => {
       Object.values(FIELD_IDS).forEach(id => { const el = form.querySelector(`#prof-${id}`); if (el) el.value = ''; });
+      setLabRows(form, []);
       forget();
       clearMarks();
     });
@@ -42067,6 +42643,192 @@
     form.addEventListener('submit', () => { forget(); clearMarks(); }, { once: true });
 
     if (!pending.shownAt) (filled[0] || banner).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /**
+   * geminiConnect.js
+   * The "Ask Ayusha" card in Settings: a family connects its own Gemini, so Ask
+   * Ayusha runs on the family's own Google account and free daily allowance
+   * instead of one shared key (backlog US-AI-501).
+   *
+   * Google offers no "sign in and allow this app to use your Gemini" screen for
+   * other apps, so the family creates a key in Google AI Studio and pastes it
+   * here once. The server checks it with Google, stores it encrypted, and never
+   * sends it back: the page only ever shows its last four characters.
+   */
+
+
+  const AI_STUDIO_KEYS = 'https://aistudio.google.com/apikey';
+
+  const isAdmin = () => ((getSession() || {}).role || 'Admin') === 'Admin';
+
+  async function status() {
+    const res = await apiFetch('/api/assistant/status');
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    return res.json();
+  }
+
+  function cardHTML(s) {
+    const admin = isAdmin();
+    if (s.connected) {
+      return `
+      <div class="gemini-card__head">
+        <b>${icon('sparkles')} Ask Ayusha</b>
+        <span class="badge badge--success">Gemini connected</span>
+      </div>
+      <p class="gemini-card__text">Ask Ayusha uses your own Gemini, on the Google account whose key ends in <b>••••${escapeHTML$1(s.hint || '')}</b>.</p>
+      ${admin ? `<button type="button" class="button button--danger-outline button--sm" data-gemini-disconnect>${icon('trash')} Disconnect Gemini</button>` : ''}`;
+    }
+    return `
+    <div class="gemini-card__head">
+      <b>${icon('sparkles')} Ask Ayusha</b>
+      <span class="badge badge--neutral">${s.usesSharedKey ? 'Test key in use' : 'Not connected'}</span>
+    </div>
+    <p class="gemini-card__text">Ask questions about your family's records, such as how each test changed since last year. Ask Ayusha runs on your own Gemini from Google, which is free for everyday use.</p>
+    ${admin
+      ? `<button type="button" class="button button--primary button--sm" data-gemini-connect>${icon('sparkles')} Connect Gemini</button>`
+      : '<p class="gemini-card__text gemini-card__text--muted">Your space’s Admin can connect Gemini here.</p>'}`;
+  }
+
+  /** Fill the card on the Settings page (called after the page renders). */
+  async function initGeminiCard() {
+    const card = document.querySelector('[data-gemini-card]');
+    if (!card) return;
+    try {
+      const s = await status();
+      if (!s.canConnect) return; // Not offered for this space (children's homes)
+      card.innerHTML = cardHTML(s);
+      card.hidden = false;
+      // Arrived from Ask Ayusha's "Connect in Settings".
+      if (/[?&]section=ask-ayusha\b/.test(window.location.hash)) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      card.hidden = true;
+    }
+  }
+
+  function dialogHTML() {
+    return `
+    <div class="modal-backdrop" role="presentation">
+      <section class="modal gemini-connect" role="dialog" aria-modal="true" aria-labelledby="gemini-connect-title">
+        <header class="modal__header">
+          <h2 id="gemini-connect-title" class="modal__title">Connect your Gemini</h2>
+          <button class="icon-button icon-button--small" type="button" aria-label="Close" data-gemini-close>${icon('x')}</button>
+        </header>
+        <div class="modal__body" data-gemini-body>
+          <p class="gemini-connect__lead">Ask Ayusha will use your own Gemini from Google. Your family's questions then use your own free daily allowance, not anyone else's.</p>
+          <ol class="gemini-steps">
+            <li>
+              <b>Get your Gemini key from Google</b>
+              <span>Open Google AI Studio, sign in with your Google account, and create a key. It is free.</span>
+              <a class="button button--ghost button--sm" href="${AI_STUDIO_KEYS}" target="_blank" rel="noopener noreferrer">${icon('external')} Open Google AI Studio</a>
+            </li>
+            <li>
+              <b>Paste the key here</b>
+              <div class="gemini-key-row">
+                <label class="sr-only" for="gemini-key-input">Gemini key</label>
+                <input id="gemini-key-input" class="input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" data-gemini-key />
+                <button type="button" class="button button--ghost button--sm" data-gemini-paste>Paste</button>
+              </div>
+              <span>It is checked with Google and stored locked. Only its last four characters are shown again.</span>
+            </li>
+            <li>
+              <b>Confirm you understand</b>
+              <label class="gemini-consent">
+                <input type="checkbox" data-gemini-consent />
+                <span>On Google's free tier, Google may use what Ask Ayusha sends to improve its products, and people at Google may read it. ID numbers, phone numbers, email addresses and home addresses are removed before anything is sent.</span>
+              </label>
+            </li>
+          </ol>
+          <p class="gemini-connect__error" role="alert" data-gemini-error hidden></p>
+        </div>
+        <footer class="modal__footer" data-gemini-footer>
+          <button class="button" type="button" data-gemini-close>Cancel</button>
+          <button class="button button--primary" type="button" data-gemini-submit>Connect Gemini</button>
+        </footer>
+      </section>
+    </div>`;
+  }
+
+  function openConnectDialog() {
+    const root = document.querySelector('#modal-root');
+    root.innerHTML = dialogHTML();
+    const dialog = root.querySelector('.gemini-connect');
+    const input = dialog.querySelector('[data-gemini-key]');
+    const error = dialog.querySelector('[data-gemini-error]');
+    const submit = dialog.querySelector('[data-gemini-submit]');
+    const showError = text => { error.textContent = text; error.hidden = !text; };
+
+    root.querySelectorAll('[data-gemini-close]').forEach(b => b.addEventListener('click', closeModal));
+    root.querySelector('.modal-backdrop').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+    input.addEventListener('input', () => showError(''));
+
+    dialog.querySelector('[data-gemini-paste]').addEventListener('click', async () => {
+      try {
+        input.value = (await navigator.clipboard.readText()).trim();
+        showError('');
+      } catch (e) {
+        input.focus();
+        showError('Your browser did not allow pasting from here. Click the box and press Ctrl+V (or long-press and Paste on a phone).');
+      }
+    });
+
+    submit.addEventListener('click', async () => {
+      const key = input.value.trim();
+      if (!key) return showError('Paste your Gemini key first.');
+      if (!dialog.querySelector('[data-gemini-consent]').checked) return showError('Tick the box to confirm you understand.');
+      submit.disabled = true;
+      submit.textContent = 'Checking with Google…';
+      showError('');
+      try {
+        const res = await apiFetch('/api/assistant/connection', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, consent: true })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'The key could not be connected. Please try again.');
+        input.value = '';
+        dialog.querySelector('[data-gemini-body]').innerHTML = `
+        <div class="gemini-connect__done">
+          <span class="gemini-connect__tick" aria-hidden="true">${icon('check')}</span>
+          <p><b>Gemini connected</b></p>
+          <p>Ask Ayusha now uses your own Gemini (key ending ••••${escapeHTML$1(data.hint || '')}). Open it from the top of any page.</p>
+        </div>`;
+        dialog.querySelector('[data-gemini-footer]').innerHTML = '<button class="button button--primary" type="button" data-gemini-done>Done</button>';
+        dialog.querySelector('[data-gemini-done]').addEventListener('click', () => window.location.reload());
+      } catch (err) {
+        submit.disabled = false;
+        submit.textContent = 'Connect Gemini';
+        showError(err.message);
+      }
+    });
+    input.focus();
+  }
+
+  function confirmDisconnect() {
+    modal({
+      title: 'Disconnect Gemini?',
+      body: '<p>Ask Ayusha will stop working for everyone in this space until Gemini is connected again. Your records and past conversations are not affected.</p>',
+      confirmText: 'Disconnect',
+      confirmClass: 'button--danger',
+      onConfirm: async () => {
+        try {
+          const res = await apiFetch('/api/assistant/connection', { method: 'DELETE' });
+          if (!res.ok) throw new Error();
+          window.location.reload();
+        } catch (e) {
+          toast('Could not disconnect', 'Please try again.');
+        }
+      }
+    });
+  }
+
+  /** Wire up the card's buttons (event delegation; call once). */
+  function initGeminiConnectActions() {
+    document.addEventListener('click', event => {
+      if (event.target.closest('[data-gemini-connect]')) openConnectDialog();
+      if (event.target.closest('[data-gemini-disconnect]')) confirmDisconnect();
+    });
   }
 
   /**
@@ -42386,7 +43148,8 @@
    * This file shows the conversation and links each person an answer names to
    * their profile. An answer that compares two readings per person
    * ("22.9 kg → 23.2 kg") is also plotted on one shared scale.
-   * It appears only when the server says the assistant is enabled.
+   * It appears when the server says the assistant is enabled, or when this
+   * space may connect its own Gemini but has not yet (then it explains how).
    */
 
 
@@ -42398,7 +43161,9 @@
     return [
       { icon: 'ruler', label: 'Growth', detail: 'Height and weight, last month', prompt: `For every ${person}, show the height and weight change over the last one month.` },
       { icon: 'stethoscope', label: 'Checkups', detail: `Who has had no checkup in 6 months`, prompt: `Which ${people} have had no checkup in the last 6 months?` },
-      { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
+      family
+        ? { icon: 'activity', label: 'Year to year', detail: 'Each test against a year earlier', prompt: 'For each family member, compare their latest blood test results with their results from about a year earlier. For each test give both values with their dates and the change.' }
+        : { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
       { icon: 'calendar', label: 'Appointments', detail: 'Visits coming up in the next 30 days', prompt: 'What appointments are coming up in the next 30 days?' }
     ];
   }
@@ -42422,6 +43187,8 @@
   let clock = null;
   let panel = null;
   let closeTimer = null;
+  /** True when this space may use Ask Ayusha but has not connected its Gemini yet. */
+  let setupNeeded = false;
 
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -42429,8 +43196,9 @@
     try {
       const res = await apiFetch('/api/assistant/status');
       if (!res.ok) return;
-      const { enabled } = await res.json();
-      if (!enabled) return;
+      const { enabled, canConnect } = await res.json();
+      if (!enabled && !canConnect) return;
+      setupNeeded = !enabled;
     } catch {
       return;
     }
@@ -42537,7 +43305,7 @@
       const past = event.target.closest('[data-ask-history-item]');
       if (past) openConversation(past.dataset.askHistoryItem);
       // The page is covered while Ask Ayusha is open, so close it when a record is opened.
-      if (event.target.closest('a[data-assistant-record]')) closePanel();
+      if (event.target.closest('a[data-assistant-record], a[data-ask-close-link]')) closePanel();
     });
     render();
   }
@@ -42566,6 +43334,7 @@
     document.body.classList.add('assistant-open');
     document.querySelectorAll('[data-assistant-open]').forEach(b => b.setAttribute('aria-expanded', 'true'));
     if (!messages.length) render();
+    if (setupNeeded) return;
     loadSources();
     focusInput();
   }
@@ -42875,9 +43644,29 @@
     return first ? `${part}, ${first}` : part;
   }
 
+  /** What a space sees before its Gemini is connected. */
+  function setupHTML() {
+    const admin = ((getSession() || {}).role || 'Admin') === 'Admin';
+    return `
+    <div class="ask-hero ask-setup">
+      <span class="ask-hero__mark" aria-hidden="true">${icon('sparkles')}</span>
+      <h3 class="ask-hero__title">Connect your Gemini<span>to start asking about your records.</span></h3>
+      <p class="ask-setup__text">Ask Ayusha runs on your own Gemini from Google. Connecting takes about two minutes and is free.</p>
+      ${admin
+        ? `<a class="button button--primary" href="${pagePath('settings')}?section=ask-ayusha" data-ask-close-link>Connect in Settings</a>`
+        : '<p class="ask-setup__text">Your space’s Admin can connect it in Settings.</p>'}
+    </div>`;
+  }
+
   function render() {
     const log = panel.querySelector('[data-ask-log]');
     const cards = panel.querySelector('[data-ask-reports]');
+    panel.classList.toggle('ask--setup', setupNeeded);
+    if (setupNeeded) {
+      log.innerHTML = setupHTML();
+      cards.innerHTML = '';
+      return;
+    }
     panel.classList.toggle('ask--empty', !messages.length);
     panel.classList.toggle('ask--busy', busy);
     if (!messages.length) {
@@ -43260,6 +44049,7 @@
         applyColumnVisibility();
         initFormListeners();
         if (page === 'child-profile') applyReportPrefill();
+        if (page === 'settings') initGeminiCard();
         if (page === 'children') {
           // The page is drawn at page 1 in the saved order; match the table state to it.
           currentPage = 1;
@@ -43878,7 +44668,7 @@
 
     if (target.matches('[data-delete]')) {
       // The server refuses deletions from Staff accounts, so say so up front.
-      if (!isAdmin()) {
+      if (!isAdmin$1()) {
         toast('Admins only', 'Only an Admin can remove a record. Please ask your administrator.');
         return;
       }
@@ -44166,6 +44956,7 @@
             setVal('blood-platelets-adequacy', item.plateletsAdequacy);
             setVal('blood-rbc-morph', item.rbcMorphology);
             setVal('blood-wbc-morph', item.wbcMorphology);
+            setLabRows(form, Array.isArray(item.labResults) ? item.labResults : []);
             const idInput = form.querySelector('#prof-blood-id');
             if (idInput) idInput.value = item.id || '';
             toast('Blood Report Loaded', `Loaded blood test report from ${item.date || 'record'} into editor.`);
@@ -44195,6 +44986,7 @@
       const form = document.querySelector('#profile-clinical-data-form');
       if (form) {
         form.reset();
+        setLabRows(form, []);
         const idGrowth = form.querySelector('#prof-growth-id');
         if (idGrowth) idGrowth.value = '';
         const idBlood = form.querySelector('#prof-blood-id');
@@ -44884,6 +45676,8 @@
     if (formListenersInitialized) return;
     formListenersInitialized = true;
     initReadingChoiceToggle();
+    initLabResultsForm();
+    initGeminiConnectActions();
     initInsuranceListeners();
     initRevealListeners();
 
@@ -45183,7 +45977,10 @@
         }
 
         // 2. Blood Test Report (Row 19 in Google Sheets)
-        const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy;
+        let labResults = [];
+        try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
+        if (!Array.isArray(labResults)) labResults = [];
+        const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
         if (hasBloodData) {
           const bloodRecord = {
             id: rawBloodId || undefined,
@@ -45203,7 +46000,8 @@
             basophils: (values.basophils || '').trim(),
             rbcMorphology: (values.rbcMorphology || '').trim(),
             wbcMorphology: (values.wbcMorphology || '').trim(),
-            plateletsAdequacy: (values.plateletsAdequacy || '').trim()
+            plateletsAdequacy: (values.plateletsAdequacy || '').trim(),
+            labResults
           };
           saveHealthRecord(bloodRecord);
         }

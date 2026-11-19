@@ -59,6 +59,8 @@ const siteLimiter = createRateLimiter({ windowMs: 60000, max: 600, message: 'Too
 const apiLimiter = createRateLimiter({ windowMs: 60000, max: 120, message: 'Too many API calls. Please wait a minute.' });
 const uploadLimiter = createRateLimiter({ windowMs: 60000, max: 15, message: 'Too many document uploads. Please wait a minute.' });
 const assistantLimiter = createRateLimiter({ windowMs: 60000, max: 10, message: 'Too many questions at once. Please wait a minute.' });
+// Connecting a Gemini key checks it with Google; a handful of tries is plenty.
+const connectLimiter = createRateLimiter({ windowMs: 10 * 60000, max: 10, message: 'Too many tries. Please wait a few minutes.' });
 // Full ID numbers: 30 per 10 minutes is far above normal use; more looks like
 // someone copying IDs, so it is stopped and written to the audit log.
 const revealLimiter = createRateLimiter({
@@ -675,16 +677,30 @@ app.delete('/api/children/:id', requireAuth, adminOnly, async (req, res) => {
 const assistant = require('./js/server/assistant/agent');
 const assistantSources = require('./js/server/assistant/sources');
 const assistantChats = require('./js/server/assistant/chatStore');
+const assistantConnection = require('./js/server/assistant/connectionStore');
 // Old conversations are deleted daily whether or not Ask Ayusha is switched on.
 assistantChats.scheduleDailyPurge();
 
-// Ask Ayusha is on only where ASSISTANT_ENABLED is set and, when ASSISTANT_SPACES
-// lists spaces, only for those spaces (see agent.isEnabledForSpace).
+/**
+ * Which Gemini key Ask Ayusha uses for the signed-in person's space, and whether
+ * that space may connect its own (see agent.accessFor).
+ */
+async function assistantAccessFor(req) {
+  const tenant = await tenantFor(req);
+  if (!tenant) return { tenant: null, access: { enabled: false, canConnect: false, key: null, source: null } };
+  const isFamily = (await spaceTypeFor(tenant.slug)) === 'family';
+  const ownKey = assistant.isAssistantEnabled() ? await assistantConnection.keyFor(tenant.slug) : null;
+  return { tenant, isFamily, access: assistant.accessFor({ slug: tenant.slug, isFamily, ownKey }) };
+}
+
+// Ask Ayusha answers only where the space has a key to use (its own, or the
+// shared key for listed test spaces). The key is kept on the request for the
+// call to Gemini and never sent to the browser.
 async function assistantGate(req, res, next) {
   try {
-    if (!assistant.isAssistantEnabled()) return res.status(404).json({ error: 'The assistant is not enabled' });
-    const tenant = await tenantFor(req);
-    if (!tenant || !assistant.isEnabledForSpace(tenant.slug)) return res.status(404).json({ error: 'The assistant is not enabled' });
+    const { access } = await assistantAccessFor(req);
+    if (!access.enabled) return res.status(404).json({ error: 'The assistant is not enabled' });
+    req.assistantKey = access.key;
     next();
   } catch (err) {
     console.error('[assistant] Gate failed:', err.message);
@@ -693,16 +709,62 @@ async function assistantGate(req, res, next) {
 }
 
 app.get('/api/assistant/status', requireAuth, async (req, res) => {
-  let enabled = false;
   try {
-    if (assistant.isAssistantEnabled()) {
-      const tenant = await tenantFor(req);
-      enabled = !!tenant && assistant.isEnabledForSpace(tenant.slug);
-    }
+    const { tenant, access } = await assistantAccessFor(req);
+    const connection = access.canConnect ? await assistantConnection.statusFor(tenant.slug) : { connected: false };
+    res.json({
+      enabled: access.enabled,
+      canConnect: access.canConnect,
+      connected: connection.connected,
+      hint: connection.hint || null,
+      usesSharedKey: access.source === 'shared',
+      model: access.enabled ? assistant.MODEL : null
+    });
   } catch (err) {
-    enabled = false;
+    console.error('[assistant] Status failed:', err.message);
+    res.json({ enabled: false, canConnect: false, connected: false });
   }
-  res.json({ enabled, model: enabled ? assistant.MODEL : null });
+});
+
+// POST /api/assistant/connection -> connect this space's own Gemini key. Admin only.
+// Body: { key, consent: true }. The key is checked with Google, stored encrypted
+// (connectionStore.js), and never returned: the reply holds its last four characters.
+app.post('/api/assistant/connection', connectLimiter, requireAuth, adminOnly, async (req, res) => {
+  try {
+    const key = typeof (req.body && req.body.key) === 'string' ? req.body.key.trim() : '';
+    if (!(req.body && req.body.consent === true)) return res.status(400).json({ error: 'Tick the box to agree before connecting.' });
+    if (key.length < 20 || key.length > 200 || /\s/.test(key)) return res.status(400).json({ error: 'That does not look like a Gemini key. Copy the whole key from Google AI Studio.' });
+    const { tenant, access } = await assistantAccessFor(req);
+    if (!access.canConnect) return res.status(403).json({ error: 'Ask Ayusha is not available for this space.' });
+    const check = await assistant.checkKey(key);
+    if (!check.ok) {
+      return res.status(400).json({
+        error: check.reason === 'invalid'
+          ? 'Google did not accept this key. Copy it again from Google AI Studio and paste the whole key.'
+          : 'Google could not be reached to check the key. Please try again in a minute.'
+      });
+    }
+    await assistantConnection.save(tenant.slug, key, req.user && req.user.email);
+    audit(req, 'assistant-key-connected', { hint: assistantConnection.hintOf(key) });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ connected: true, hint: assistantConnection.hintOf(key) });
+  } catch (err) {
+    console.error('[assistant] Connecting a key failed:', err.message);
+    res.status(500).json({ error: 'The key could not be saved. Please try again.' });
+  }
+});
+
+// DELETE /api/assistant/connection -> forget this space's own Gemini key. Admin only.
+app.delete('/api/assistant/connection', requireAuth, adminOnly, async (req, res) => {
+  try {
+    const tenant = await tenantFor(req);
+    await assistantConnection.remove(tenant.slug);
+    audit(req, 'assistant-key-removed');
+    res.json({ connected: false });
+  } catch (err) {
+    console.error('[assistant] Removing a key failed:', err.message);
+    res.status(500).json({ error: 'The key could not be removed. Please try again.' });
+  }
 });
 
 // GET /api/assistant/sources -> the sources this space offers, for the sources panel.
@@ -749,7 +811,7 @@ app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (
     const spaceName = tenant.name || tenant.slug;
     const { payload } = await readTenant(tenant.slug);
     const loaded = await assistantSources.loadSources(tenant.slug, spaceName, isFamily, payload, chosen);
-    const result = await assistant.ask(spaceName, loaded, conversation);
+    const result = await assistant.ask(spaceName, loaded, conversation, req.assistantKey);
 
     let savedId = storedId;
     try {
@@ -798,6 +860,59 @@ app.delete('/api/assistant/chats/:id', requireAuth, assistantGate, async (req, r
     if (err instanceof assistantChats.ChatNotFound) return res.status(404).json({ error: 'That conversation no longer exists.' });
     console.error('[assistant] Deleting a chat failed:', err.message);
     res.status(502).json({ error: 'That conversation could not be deleted. Please try again.' });
+  }
+});
+
+/* ═══════════════════════════════════════════════════════
+   LOINC: which test each line of a lab report is
+   Only test names and units come in; never a result or a person.
+   ═══════════════════════════════════════════════════════ */
+
+const loinc = require('./js/server/loinc');
+const loincAliases = require('./js/server/loincAliasStore');
+
+const MAX_MATCH_ITEMS = 150;
+const textField = (value, max) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+
+// POST /api/loinc/match -> candidate codes for each printed test. Body: { items: [{ name, unit }] }
+app.post('/api/loinc/match', requireAuth, async (req, res) => {
+  try {
+    const raw = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, MAX_MATCH_ITEMS) : [];
+    const items = raw.map(i => ({ name: textField(i && i.name, 80), unit: textField(i && i.unit, 20) })).filter(i => i.name);
+    const tenant = await tenantFor(req);
+    let remembered = new Map();
+    try {
+      remembered = await loincAliases.rememberedFor(tenant.slug);
+    } catch (err) {
+      console.warn('[loinc] Remembered names could not be read:', err.message);
+    }
+    res.json({ fullIndex: loinc.hasFullIndex(), results: loinc.match(items, remembered) });
+  } catch (err) {
+    console.error('[loinc] Match failed:', err.message);
+    res.status(500).json({ error: 'The tests could not be matched. Please try again.' });
+  }
+});
+
+// GET /api/loinc/search?q=vitamin d -> LOINC tests for the "Which test is this?" picker.
+app.get('/api/loinc/search', requireAuth, (req, res) => {
+  const q = textField(req.query && req.query.q, 80);
+  res.json({ fullIndex: loinc.hasFullIndex(), results: q.length >= 2 ? loinc.search(q) : [] });
+});
+
+// POST /api/loinc/remember -> staff matched a printed name by hand; match it the same way next time.
+// Body: { name, code }. The code must be a real LOINC entry.
+app.post('/api/loinc/remember', requireAuth, async (req, res) => {
+  try {
+    const name = textField(req.body && req.body.name, 80);
+    const entry = loinc.lookup(textField(req.body && req.body.code, 10));
+    if (!name || !entry) return res.status(400).json({ error: 'Choose a test from the list.' });
+    const tenant = await tenantFor(req);
+    await loincAliases.remember(tenant.slug, name, entry, req.user && req.user.email);
+    audit(req, 'loinc-remember', { code: entry.code });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[loinc] Remember failed:', err.message);
+    res.status(500).json({ error: 'That choice could not be saved. It still applies to this report.' });
   }
 });
 

@@ -11,6 +11,8 @@ import { loginWithGoogle, logoutUser } from './auth.js';
 import { isSessionActive, clearSession } from './session.js';
 import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './space.js';
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, readReportForForm, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
+import { initLabResultsForm, setLabRows } from './labResultsForm.js';
+import { initGeminiCard, initGeminiConnectActions } from './geminiConnect.js';
 import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { fetchDocsConfig } from './googleDocsSync.js';
 import { uploadDocumentToDrive, syncSingleDocToDrive, autoSyncPendingDocuments } from './googleDriveSync.js';
@@ -226,6 +228,7 @@ let renderCurrentPage = null;
       applyColumnVisibility();
       initFormListeners();
       if (page === 'child-profile') applyReportPrefill();
+      if (page === 'settings') initGeminiCard();
       if (page === 'children') {
         // The page is drawn at page 1 in the saved order; match the table state to it.
         currentPage = 1;
@@ -1132,6 +1135,7 @@ document.addEventListener('click', (event) => {
           setVal('blood-platelets-adequacy', item.plateletsAdequacy);
           setVal('blood-rbc-morph', item.rbcMorphology);
           setVal('blood-wbc-morph', item.wbcMorphology);
+          setLabRows(form, Array.isArray(item.labResults) ? item.labResults : []);
           const idInput = form.querySelector('#prof-blood-id');
           if (idInput) idInput.value = item.id || '';
           toast('Blood Report Loaded', `Loaded blood test report from ${item.date || 'record'} into editor.`);
@@ -1161,6 +1165,7 @@ document.addEventListener('click', (event) => {
     const form = document.querySelector('#profile-clinical-data-form');
     if (form) {
       form.reset();
+      setLabRows(form, []);
       const idGrowth = form.querySelector('#prof-growth-id');
       if (idGrowth) idGrowth.value = '';
       const idBlood = form.querySelector('#prof-blood-id');
@@ -1850,6 +1855,8 @@ function initFormListeners() {
   if (formListenersInitialized) return;
   formListenersInitialized = true;
   initReadingChoiceToggle();
+  initLabResultsForm();
+  initGeminiConnectActions();
   initInsuranceListeners();
   initRevealListeners();
 
@@ -2149,7 +2156,10 @@ function initFormListeners() {
       }
 
       // 2. Blood Test Report (Row 19 in Google Sheets)
-      const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy;
+      let labResults = [];
+      try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
+      if (!Array.isArray(labResults)) labResults = [];
+      const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
       if (hasBloodData) {
         const bloodRecord = {
           id: rawBloodId || undefined,
@@ -2169,7 +2179,8 @@ function initFormListeners() {
           basophils: (values.basophils || '').trim(),
           rbcMorphology: (values.rbcMorphology || '').trim(),
           wbcMorphology: (values.wbcMorphology || '').trim(),
-          plateletsAdequacy: (values.plateletsAdequacy || '').trim()
+          plateletsAdequacy: (values.plateletsAdequacy || '').trim(),
+          labResults
         };
         saveHealthRecord(bloodRecord);
       }
