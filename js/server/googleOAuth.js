@@ -1608,7 +1608,7 @@ async function syncChildrenToGoogleSheets(children, ngoSlug, ngoName) {
  * If someone adds a student directly in Google Sheets or updates student data,
  * this pulls those rows and synchronizes them into the app database.
  */
-async function pullChildrenFromGoogleSheets(ngoSlug, ngoName) {
+async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false } = {}) {
   const safeSlug = sanitizeNgoSlug(ngoSlug);
   const client = await getClientForNgo(safeSlug);
 
@@ -1704,7 +1704,7 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName) {
         let id = (idCol >= 0 && row[idCol]) ? stripMarkup(row[idCol]) : '';
         if (id.startsWith("'")) id = id.slice(1).trim();
         if (!id || id === '—' || id === 'CH-0000') {
-          id = `CH-${Math.floor(1000 + Math.random() * 9000)}`;
+          id = `${isFamily ? 'FM' : 'CH'}-${Math.floor(1000 + Math.random() * 9000)}`;
         }
 
         const cleanVal = (col) => {

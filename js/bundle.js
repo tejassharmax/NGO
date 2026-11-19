@@ -41386,6 +41386,40 @@
     }
   }
 
+  /**
+   * personId.js
+   * IDs for new people: FM-1234 for a family member, CH-1234 for a child in a
+   * children's home (Anirudh, 19 Nov 2026). Existing IDs are never changed here.
+   */
+
+  /**
+   * Old demo IDs the app removes on every load (app.js, MOCK_IDS). A new person
+   * must never get one, or their record would be removed with the demo data.
+   */
+  const RESERVED_IDS = ['CH-1025', 'CH-1026', 'CH-1027', 'CH-1028', 'CH-1029', 'CH-1001', 'CH-1002', 'CH-1461', 'CH-3923', 'CH-3136', 'CH-8372', 'CH-3938', 'CH-1079'];
+
+  function idPrefix(isFamily) {
+    return isFamily ? 'FM' : 'CH';
+  }
+
+  /**
+   * A new ID not used by anyone in the space.
+   * @param {Iterable<string>} existingIds
+   * @param {{family?: boolean, random?: () => number}} [options]
+   */
+  function newPersonId(existingIds, { family = false, random = Math.random } = {}) {
+    const prefix = idPrefix(family);
+    const taken = new Set([...existingIds, ...RESERVED_IDS]);
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const id = `${prefix}-${1000 + Math.floor(random() * 9000)}`;
+      if (!taken.has(id)) return id;
+    }
+    // The four-digit numbers are nearly used up: fall back to a longer number.
+    let id = `${prefix}-${Date.now().toString().slice(-7)}`;
+    while (taken.has(id)) id = `${prefix}-${Number(id.slice(3)) + 1}`;
+    return id;
+  }
+
   function collectChild(form) {
     const values = Object.fromEntries(new FormData(form));
     let id = values.id;
@@ -41401,19 +41435,8 @@
         status = existing.status || status;
       }
     } else {
-      // Generate a unique ID by checking existing children. The old Math.random()
-      // approach had a birthday-paradox collision probability ~50% around a few
-      // hundred children; this loop ensures global uniqueness within the dataset.
-      const existingIds = new Set((getChildren() || []).map(c => c?.id).filter(Boolean));
-      let attempts = 0;
-      do {
-        id = `CH-${String(1000 + Math.floor(Math.random() * 9000)).padStart(4, '0')}`;
-        if (++attempts > 50) {
-          // Fallback: timestamp-based ID if the random space is exhausted.
-          id = `CH-${Date.now().toString().slice(-7)}`;
-          break;
-        }
-      } while (existingIds.has(id));
+      // FM-1234 for a family member, CH-1234 for a child in a children's home.
+      id = newPersonId((getChildren() || []).map(c => c?.id).filter(Boolean), { family: isFamilySpace() });
     }
 
     const mother = values.mother || '';
@@ -44117,7 +44140,7 @@
 
     // Purge legacy preset mock data and test registrations completely
     const MOCK_NAMES = ['Naveen Roy', 'Aisha Khan', 'Aarav Sharma', 'Ananya Patil', 'Diya Nair', 'Unnamed Child', 'Tejas Sharma'];
-    const MOCK_IDS = ['CH-1025', 'CH-1026', 'CH-1027', 'CH-1028', 'CH-1029', 'CH-1001', 'CH-1002', 'CH-1461', 'CH-3923', 'CH-3136', 'CH-8372', 'CH-3938', 'CH-1079'];
+    const MOCK_IDS = RESERVED_IDS;
 
     try {
       const rawKids = records.getItem('chm-children');
