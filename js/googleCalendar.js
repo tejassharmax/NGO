@@ -10,6 +10,7 @@ import { getChildren, getGrowthRecords, getHealthRecords, getLastClinicDoctor } 
 import { isFamilySpace, term } from './space.js';
 import { toast } from './toast.js';
 import { labResultsSectionHTML } from './labResultsForm.js';
+import { bloodCountLoincHTML } from './bloodCountLoinc.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -815,6 +816,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-hb" type="text" name="hemoglobin" placeholder="13.2" value="${escapeHTML(existingBlood.hemoglobin || existingBlood.hb || '')}" />
             <span class="clinical-input-unit">g/dL</span>
           </div>
+          ${bloodCountLoincHTML('hemoglobin')}
         </div>
 
         <div class="clinical-field-group">
@@ -823,6 +825,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-wbc" type="text" name="wbc" placeholder="7500" value="${escapeHTML(existingBlood.wbc || '')}" />
             <span class="clinical-input-unit">/cumm</span>
           </div>
+          ${bloodCountLoincHTML('wbc')}
         </div>
 
         <div class="clinical-field-group">
@@ -831,6 +834,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-platelets" type="text" name="platelets" placeholder="2.5" value="${escapeHTML(existingBlood.platelets || '')}" />
             <span class="clinical-input-unit">Lakhs</span>
           </div>
+          ${bloodCountLoincHTML('platelets')}
         </div>
 
         <div class="clinical-field-group">
@@ -839,6 +843,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-rbc" type="text" name="rbc" placeholder="4.5" value="${escapeHTML(existingBlood.rbc || '')}" />
             <span class="clinical-input-unit">M/µL</span>
           </div>
+          ${bloodCountLoincHTML('rbc')}
         </div>
 
         <div class="clinical-field-group">
@@ -847,6 +852,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-pcv" type="text" name="pcv" placeholder="38" value="${escapeHTML(existingBlood.pcv || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('pcv')}
         </div>
 
         <div class="clinical-field-group">
@@ -855,6 +861,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-neutrophil" type="text" name="neutrophil" placeholder="62" value="${escapeHTML(existingBlood.neutrophil || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('neutrophil')}
         </div>
 
         <div class="clinical-field-group">
@@ -863,6 +870,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-lymphocytes" type="text" name="lymphocytes" placeholder="30" value="${escapeHTML(existingBlood.lymphocytes || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('lymphocytes')}
         </div>
 
         <div class="clinical-field-group">
@@ -871,6 +879,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-eosinophils" type="text" name="eosinophils" placeholder="4" value="${escapeHTML(existingBlood.eosinophils || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('eosinophils')}
         </div>
 
         <div class="clinical-field-group">
@@ -879,6 +888,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-monocytes" type="text" name="monocytes" placeholder="3" value="${escapeHTML(existingBlood.monocytes || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('monocytes')}
         </div>
 
         <div class="clinical-field-group">
@@ -887,6 +897,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <input class="clinical-input" id="${prefix}blood-basophils" type="text" name="basophils" placeholder="1" value="${escapeHTML(existingBlood.basophils || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('basophils')}
         </div>
 
         <div class="clinical-field-group">

@@ -60,5 +60,10 @@ check('an unmatched test is listed without a code', rows.some(r => r[3] === 'LDL
 check('reports of people no longer on the roster are left out', !rows.some(r => r[1] === 'GONE' || r[6] === '10'));
 check('every blood count code is LOINC-shaped', BLOOD_COUNT_LOINC.every(t => /^\d{1,7}-\d$/.test(t.loinc)));
 
+const { BLOOD_COUNT_CODES } = await import('../js/bloodCountLoinc.js');
+check('the form and the All Results tab use the same blood count codes',
+  BLOOD_COUNT_LOINC.length === Object.keys(BLOOD_COUNT_CODES).length
+  && BLOOD_COUNT_LOINC.every(t => BLOOD_COUNT_CODES[t.key]?.loinc === t.loinc && BLOOD_COUNT_CODES[t.key]?.loincName === t.loincName));
+
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');

@@ -13,7 +13,7 @@
 
 import { escapeHTML, icon } from './utils.js';
 import { apiFetch } from './apiClient.js';
-import { pickRange, flagFor, ageOn } from './labReportParser.js';
+import { pickRange, flagFor, ageOn, decimalSlip } from './labReportParser.js';
 
 const STATUS_TEXT = { below: 'Below range', within: 'Within range', above: 'Above range' };
 const SEARCH_DELAY_MS = 250;
@@ -48,7 +48,10 @@ export function labResultsSectionHTML({ prefix = '', rows = [], person = {} } = 
     </div>`;
 }
 
-function statusHTML(flag) {
+function statusHTML(flag, row = {}) {
+  if (!flag && decimalSlip(row.value, { low: row.refLow ?? null, high: row.refHigh ?? null })) {
+    return '<span class="lab-status lab-status--check" title="The result and the range look like one of them lost a decimal point. Check both against the report.">Check range</span>';
+  }
   if (!flag) return '<span class="lab-status lab-status--none">No range</span>';
   return `<span class="lab-status lab-status--${flag}">${STATUS_TEXT[flag]}</span>`;
 }
@@ -84,7 +87,7 @@ function rowsHTML(rows) {
               <td><input class="clinical-input lab-input--value" aria-label="Result for ${escapeHTML(row.name)}" value="${escapeHTML(row.value || '')}" data-lab-field="value" data-index="${i}" /></td>
               <td><input class="clinical-input lab-input--unit" aria-label="Unit for ${escapeHTML(row.name)}" value="${escapeHTML(row.unit || '')}" data-lab-field="unit" data-index="${i}" /></td>
               <td><input class="clinical-input lab-input--range" aria-label="Normal range for ${escapeHTML(row.name)}" value="${escapeHTML(row.refText || '')}" placeholder="e.g. 70 - 100" data-lab-field="refText" data-index="${i}" /></td>
-              <td data-lab-status="${i}">${statusHTML(row.flag)}</td>
+              <td data-lab-status="${i}">${statusHTML(row.flag, row)}</td>
               <td><button type="button" class="icon-button" aria-label="Remove ${escapeHTML(row.name)}" data-lab-remove="${i}">${icon('trash')}</button></td>
             </tr>
             <tr class="lab-picker-row" data-lab-picker-row="${i}" hidden><td colspan="6"></td></tr>`).join('')}
@@ -130,7 +133,7 @@ function recompute(section, i) {
   row.refHigh = range.high;
   row.flag = /^[<>≤≥]/.test(String(row.value).trim()) ? '' : flagFor(row.value, range);
   const cell = section.querySelector(`[data-lab-status="${i}"]`);
-  if (cell) cell.innerHTML = statusHTML(row.flag);
+  if (cell) cell.innerHTML = statusHTML(row.flag, row);
   save(section);
 }
 

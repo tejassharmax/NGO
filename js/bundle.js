@@ -36041,7 +36041,8 @@
     root.innerHTML = `<div class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal__header"><div><h2 id="modal-title" class="modal__title">${safeTitle}</h2></div><button class="icon-button icon-button--small" type="button" aria-label="Close dialog" data-modal-close>${icon('x')}</button></header><div class="modal__body">${body}</div><footer class="modal__footer"><button class="button" type="button" data-modal-close>Cancel</button><button class="button ${confirmClass}" type="button" data-modal-confirm>${confirmText}</button></footer></section></div>`;
     root.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', closeModal));
     root.querySelector('.modal-backdrop').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeModal(); });
-    root.querySelector('[data-modal-confirm]').addEventListener('click', () => { onConfirm?.(); closeModal(); });
+    // onConfirm returning false keeps the dialog open (a check failed, or work is still running).
+    root.querySelector('[data-modal-confirm]').addEventListener('click', () => { if (onConfirm?.() !== false) closeModal(); });
     root.querySelector('[data-modal-close]')?.focus();
   }
 
@@ -37041,9 +37042,35 @@
   function flagFor(value, range) {
     const v = num(value);
     if (v === null || !range || (range.low === null && range.high === null)) return '';
+    if (decimalSlip(value, range)) return '';
     if (range.low !== null && (range.lowInclusive === false ? v <= range.low : v < range.low)) return 'below';
     if (range.high !== null && (range.highInclusive === false ? v >= range.high : v > range.high)) return 'above';
     return 'within';
+  }
+
+  const hasDecimal = n => !Number.isInteger(n);
+
+  /**
+   * True when the value and its range look like one of them lost a decimal point
+   * (photos often do): 15.1 against "116 - 146" (really 11.6 - 14.6), or 151
+   * against "11.6 - 14.6". Flagging that pair would be wrong, so no flag is set
+   * and the person is asked to check the range. A real far-off value such as
+   * CRP 50 against "< 5" is not caught by this: both sides are whole numbers.
+   * @param {string|number} value
+   * @param {{low: number|null, high: number|null}} range
+   */
+  function decimalSlip(value, range) {
+    const v = num(value);
+    if (v === null || !range) return false;
+    const bounds = [range.low, range.high].filter(b => b !== null && b !== undefined);
+    if (!bounds.length) return false;
+    const lo = range.low ?? range.high;
+    const hi = range.high ?? range.low;
+    const fits = x => x >= lo * 0.5 && x <= hi * 2;
+    if (fits(v)) return false;
+    if (hasDecimal(v) && bounds.every(b => Number.isInteger(b) && b >= 10)) return fits(v * 10);
+    if (Number.isInteger(v) && v >= 10 && bounds.some(hasDecimal)) return fits(v / 10);
+    return false;
   }
 
   /** Lower-case name with spelling and spacing evened out, for matching and de-duplicating. */
@@ -37082,7 +37109,14 @@
         const after = cols.slice(i + 1).filter(c => !FLAG_WORD.test(c));
         let unit = joined && !plain ? joined[4].trim() : '';
         if (!unit && after.length && UNIT.test(after[0])) unit = after.shift();
-        const rangeText = after.join('  ');
+        // Some labs print the unit after the range ("11.6 - 14.6   %").
+        if (!unit && after.length > 1 && UNIT.test(after[after.length - 1])) unit = after.pop();
+        let rangeText = after.join('  ');
+        const trailing = /\s+(\S+)$/.exec(rangeText);
+        if (!unit && trailing && UNIT.test(trailing[1]) && /\d/.test(rangeText.slice(0, trailing.index))) {
+          unit = trailing[1];
+          rangeText = rangeText.slice(0, trailing.index).trim();
+        }
         return { name: cols[0], value, unit, rangeText };
       }
       return null;
@@ -37190,7 +37224,10 @@
     </div>`;
   }
 
-  function statusHTML$1(flag) {
+  function statusHTML$1(flag, row = {}) {
+    if (!flag && decimalSlip(row.value, { low: row.refLow ?? null, high: row.refHigh ?? null })) {
+      return '<span class="lab-status lab-status--check" title="The result and the range look like one of them lost a decimal point. Check both against the report.">Check range</span>';
+    }
     if (!flag) return '<span class="lab-status lab-status--none">No range</span>';
     return `<span class="lab-status lab-status--${flag}">${STATUS_TEXT[flag]}</span>`;
   }
@@ -37226,7 +37263,7 @@
               <td><input class="clinical-input lab-input--value" aria-label="Result for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.value || '')}" data-lab-field="value" data-index="${i}" /></td>
               <td><input class="clinical-input lab-input--unit" aria-label="Unit for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.unit || '')}" data-lab-field="unit" data-index="${i}" /></td>
               <td><input class="clinical-input lab-input--range" aria-label="Normal range for ${escapeHTML$1(row.name)}" value="${escapeHTML$1(row.refText || '')}" placeholder="e.g. 70 - 100" data-lab-field="refText" data-index="${i}" /></td>
-              <td data-lab-status="${i}">${statusHTML$1(row.flag)}</td>
+              <td data-lab-status="${i}">${statusHTML$1(row.flag, row)}</td>
               <td><button type="button" class="icon-button" aria-label="Remove ${escapeHTML$1(row.name)}" data-lab-remove="${i}">${icon('trash')}</button></td>
             </tr>
             <tr class="lab-picker-row" data-lab-picker-row="${i}" hidden><td colspan="6"></td></tr>`).join('')}
@@ -37247,7 +37284,7 @@
     section.querySelector('[data-lab-json]').value = JSON.stringify(rowsOf(section).filter(r => r.name && r.value).map(storedRow));
   }
 
-  function render$1(section) {
+  function render$2(section) {
     section.querySelector('[data-lab-rows]').innerHTML = rowsHTML(rowsOf(section));
     save(section);
   }
@@ -37257,7 +37294,7 @@
     const section = form && form.querySelector('[data-lab-results]');
     if (!section) return;
     section._labRows = (rows || []).map(r => ({ ...r }));
-    render$1(section);
+    render$2(section);
   }
 
   function personOf(section) {
@@ -37272,7 +37309,7 @@
     row.refHigh = range.high;
     row.flag = /^[<>≤≥]/.test(String(row.value).trim()) ? '' : flagFor(row.value, range);
     const cell = section.querySelector(`[data-lab-status="${i}"]`);
-    if (cell) cell.innerHTML = statusHTML$1(row.flag);
+    if (cell) cell.innerHTML = statusHTML$1(row.flag, row);
     save(section);
   }
 
@@ -37336,7 +37373,7 @@
     row.how = 'chosen';
     if (!printed) row.name = name.split(' [')[0];
     closePicker(section);
-    render$1(section);
+    render$2(section);
     // Match the same printed name this way next time, in this space.
     if (printed) apiFetch('/api/loinc/remember', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: printed, code }) }).catch(() => {});
     if (!printed) section.querySelector(`[data-lab-field="value"][data-index="${i}"]`)?.focus();
@@ -37350,13 +37387,13 @@
       const t = event.target;
       if (t.closest('[data-lab-add]')) {
         rowsOf(section).push({ name: '', loinc: '', loincName: '', value: '', unit: '', refText: '', flag: '' });
-        render$1(section);
+        render$2(section);
         openPicker(section, rowsOf(section).length - 1);
       } else if (t.closest('[data-lab-pick]')) {
         openPicker(section, Number(t.closest('[data-lab-pick]').dataset.labPick));
       } else if (t.closest('[data-lab-remove]')) {
         rowsOf(section).splice(Number(t.closest('[data-lab-remove]').dataset.labRemove), 1);
-        render$1(section);
+        render$2(section);
       } else if (t.closest('[data-lab-choose]')) {
         const btn = t.closest('[data-lab-choose]');
         choose(section, btn.dataset.labChoose, btn.dataset.name);
@@ -37364,13 +37401,13 @@
         const row = rowsOf(section)[section._pickerIndex];
         if (row) { row.loinc = ''; row.loincName = ''; row.how = 'none'; }
         closePicker(section);
-        render$1(section);
+        render$2(section);
       } else if (t.closest('[data-lab-picker-close]')) {
         const i = section._pickerIndex;
         const row = rowsOf(section)[i];
         closePicker(section);
         // A test added by hand and never chosen is dropped again.
-        if (row && !row.name) { rowsOf(section).splice(i, 1); render$1(section); }
+        if (row && !row.name) { rowsOf(section).splice(i, 1); render$2(section); }
       }
     });
 
@@ -37402,6 +37439,37 @@
       // Enter in the search box must not submit the whole form.
       if (event.key === 'Enter' && event.target.matches('[data-lab-search]')) event.preventDefault();
     });
+  }
+
+  /**
+   * bloodCountLoinc.js
+   * LOINC codes for the blood count fields of the blood test form, so the form
+   * shows each field's code the way the "Other test results" table does.
+   * The same codes are in js/server/bloodTestRegister.js (BLOOD_COUNT_LOINC),
+   * which writes them to the All Results tab; scripts/test-lab-results-validation.mjs
+   * checks the two lists agree. Each code was checked against the NLM LOINC service.
+   * The smear fields (platelets adequacy, RBC and WBC morphology) are written
+   * notes, not counts, and have no code here.
+   */
+
+  const BLOOD_COUNT_CODES = {
+    hemoglobin: { loinc: '718-7', loincName: 'Hemoglobin [Mass/volume] in Blood' },
+    wbc: { loinc: '26464-8', loincName: 'Leukocytes [#/volume] in Blood' },
+    platelets: { loinc: '26515-7', loincName: 'Platelets [#/volume] in Blood' },
+    rbc: { loinc: '26453-1', loincName: 'Erythrocytes [#/volume] in Blood' },
+    pcv: { loinc: '4544-3', loincName: 'Hematocrit [Volume Fraction] of Blood by Automated count' },
+    neutrophil: { loinc: '26511-6', loincName: 'Neutrophils/Leukocytes in Blood' },
+    lymphocytes: { loinc: '26478-8', loincName: 'Lymphocytes/Leukocytes in Blood' },
+    eosinophils: { loinc: '26450-7', loincName: 'Eosinophils/Leukocytes in Blood' },
+    monocytes: { loinc: '26485-3', loincName: 'Monocytes/Leukocytes in Blood' },
+    basophils: { loinc: '30180-4', loincName: 'Basophils/Leukocytes in Blood' }
+  };
+
+  /** The LOINC line under a blood count field. */
+  function bloodCountLoincHTML(key) {
+    const c = BLOOD_COUNT_CODES[key];
+    if (!c) return '';
+    return `<div class="clinical-loinc" title="LOINC ${escapeHTML$1(c.loinc)}: ${escapeHTML$1(c.loincName)}"><span class="lab-test__code">LOINC ${escapeHTML$1(c.loinc)}</span> ${escapeHTML$1(c.loincName)}</div>`;
   }
 
   /**
@@ -38215,6 +38283,7 @@
             <input class="clinical-input" id="${prefix}blood-hb" type="text" name="hemoglobin" placeholder="13.2" value="${escapeHTML(existingBlood.hemoglobin || existingBlood.hb || '')}" />
             <span class="clinical-input-unit">g/dL</span>
           </div>
+          ${bloodCountLoincHTML('hemoglobin')}
         </div>
 
         <div class="clinical-field-group">
@@ -38223,6 +38292,7 @@
             <input class="clinical-input" id="${prefix}blood-wbc" type="text" name="wbc" placeholder="7500" value="${escapeHTML(existingBlood.wbc || '')}" />
             <span class="clinical-input-unit">/cumm</span>
           </div>
+          ${bloodCountLoincHTML('wbc')}
         </div>
 
         <div class="clinical-field-group">
@@ -38231,6 +38301,7 @@
             <input class="clinical-input" id="${prefix}blood-platelets" type="text" name="platelets" placeholder="2.5" value="${escapeHTML(existingBlood.platelets || '')}" />
             <span class="clinical-input-unit">Lakhs</span>
           </div>
+          ${bloodCountLoincHTML('platelets')}
         </div>
 
         <div class="clinical-field-group">
@@ -38239,6 +38310,7 @@
             <input class="clinical-input" id="${prefix}blood-rbc" type="text" name="rbc" placeholder="4.5" value="${escapeHTML(existingBlood.rbc || '')}" />
             <span class="clinical-input-unit">M/µL</span>
           </div>
+          ${bloodCountLoincHTML('rbc')}
         </div>
 
         <div class="clinical-field-group">
@@ -38247,6 +38319,7 @@
             <input class="clinical-input" id="${prefix}blood-pcv" type="text" name="pcv" placeholder="38" value="${escapeHTML(existingBlood.pcv || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('pcv')}
         </div>
 
         <div class="clinical-field-group">
@@ -38255,6 +38328,7 @@
             <input class="clinical-input" id="${prefix}blood-neutrophil" type="text" name="neutrophil" placeholder="62" value="${escapeHTML(existingBlood.neutrophil || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('neutrophil')}
         </div>
 
         <div class="clinical-field-group">
@@ -38263,6 +38337,7 @@
             <input class="clinical-input" id="${prefix}blood-lymphocytes" type="text" name="lymphocytes" placeholder="30" value="${escapeHTML(existingBlood.lymphocytes || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('lymphocytes')}
         </div>
 
         <div class="clinical-field-group">
@@ -38271,6 +38346,7 @@
             <input class="clinical-input" id="${prefix}blood-eosinophils" type="text" name="eosinophils" placeholder="4" value="${escapeHTML(existingBlood.eosinophils || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('eosinophils')}
         </div>
 
         <div class="clinical-field-group">
@@ -38279,6 +38355,7 @@
             <input class="clinical-input" id="${prefix}blood-monocytes" type="text" name="monocytes" placeholder="3" value="${escapeHTML(existingBlood.monocytes || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('monocytes')}
         </div>
 
         <div class="clinical-field-group">
@@ -38287,6 +38364,7 @@
             <input class="clinical-input" id="${prefix}blood-basophils" type="text" name="basophils" placeholder="1" value="${escapeHTML(existingBlood.basophils || '')}" />
             <span class="clinical-input-unit">%</span>
           </div>
+          ${bloodCountLoincHTML('basophils')}
         </div>
 
         <div class="clinical-field-group">
@@ -38886,11 +38964,11 @@
     return `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${text}<button class="button button--sm button--ghost" type="button" data-reveal-id="${escapeHTML$1(childId)}" data-reveal-field="${field}" data-reveal-entry="${escapeHTML$1(entryId)}" aria-label="Reveal the full number" style="min-height:26px; padding:0 8px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px;">${icon('eye')}Reveal</button></span>`;
   }
 
-  let ready = false;
+  let ready$1 = false;
 
   function initRevealListeners() {
-    if (ready) return;
-    ready = true;
+    if (ready$1) return;
+    ready$1 = true;
 
     document.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-reveal-id]');
@@ -42503,8 +42581,8 @@
 
   /**
    * Read the report and keep the values for the person's blood test form.
-   * Never throws: when nothing can be read the upload carries on as usual.
-   * @returns {Promise<boolean>} true when values were found
+   * Never throws.
+   * @returns {Promise<{ok: true} | {ok: false, title: string, message: string}>}
    */
   async function readReportForForm(file, { childId, childName, title }) {
     const progress = progressWindow(file && file.name);
@@ -42520,23 +42598,69 @@
         skipLines: Object.values(lines)
       }));
       if (!found.length && !labResults.length) {
-        toast('No test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
-        return false;
+        return { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
       }
       sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
       sessionStorage.setItem('chm_active_profile_tab', 'clinical');
-      return true;
+      return { ok: true };
     } catch (err) {
       console.warn('[Report reading]', err);
       if (err && err.code === 'blurry') {
-        toast('Photo too blurry to read', 'The report is saved. To have the values read, upload a sharper photo (page flat, good light, phone held steady) or the lab\'s PDF. You can also type them on the Checkups & tests tab.');
-      } else {
-        toast('Could not read this report', 'The report is saved. Add the values yourself on the Checkups & tests tab.');
+        return { ok: false, title: 'This photo is too blurry to read', message: 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.' };
       }
-      return false;
+      return { ok: false, title: 'This report could not be read', message: 'Try the lab’s PDF, or a clearer photo of each page.' };
     } finally {
       progress.close();
     }
+  }
+
+  /**
+   * Upload from a dialog that asked for the values to be read. The dialog stays
+   * open while the report is read. The file is saved only when reading worked;
+   * otherwise nothing is saved and the dialog says why, offering another file or
+   * an upload without reading.
+   * @param {HTMLFormElement} form the dialog's form
+   * @param {File} file
+   * @param {{childId: string, childName: string, title: string}} who
+   * @param {() => void} save saves the file (the normal upload)
+   * @returns {false} keeps the dialog open until this finishes
+   */
+  function uploadWithReading(form, file, who, save) {
+    const dialog = form.closest('.modal');
+    const confirm = dialog && dialog.querySelector('[data-modal-confirm]');
+    form.querySelector('[data-reading-error]')?.remove();
+    if (confirm) confirm.disabled = true;
+    readReportForForm(file, who).then(result => {
+      if (confirm) confirm.disabled = false;
+      if (result.ok) {
+        closeModal();
+        save();
+        return;
+      }
+      const box = document.createElement('div');
+      box.className = 'reading-error';
+      box.setAttribute('role', 'alert');
+      box.dataset.readingError = '';
+      box.innerHTML = `
+      <b>${escapeHTML$1(result.title)}</b>
+      <p>${escapeHTML$1(result.message)} Nothing has been saved.</p>
+      <div class="reading-error__actions">
+        <button type="button" class="button button--ghost button--sm" data-reading-other>Choose another file</button>
+        <button type="button" class="button button--ghost button--sm" data-reading-skip>Upload without reading</button>
+      </div>`;
+      form.appendChild(box);
+      box.querySelector('[data-reading-other]').addEventListener('click', () => {
+        box.remove();
+        const input = form.querySelector('input[type="file"]');
+        if (input) { input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true })); input.click(); }
+      });
+      box.querySelector('[data-reading-skip]').addEventListener('click', () => {
+        closeModal();
+        save();
+      });
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    return false;
   }
 
   /**
@@ -42643,6 +42767,139 @@
     form.addEventListener('submit', () => { forget(); clearMarks(); }, { once: true });
 
     if (!pending.shownAt) (filled[0] || banner).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /**
+   * filePicker.js
+   * The file field in the upload dialogs: a box to click or drop a file on,
+   * which then shows the chosen file's name and size with Change and Remove.
+   * The real <input type="file"> stays in the form (visually hidden, still
+   * focusable), so FormData and the existing handlers work as before.
+   */
+
+  /** The server's upload limit (multer in server.js). */
+  const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+  const ACCEPT = '.jpg,.jpeg,.png,.pdf';
+  const ALLOWED = /\.(?:jpe?g|png|pdf)$/i;
+
+  let count = 0;
+
+  function filePickerHTML({ name = 'docFile', id = '', label = 'File' } = {}) {
+    const inputId = id || `file-pick-${++count}`;
+    return `
+    <div class="field file-pick" data-file-pick>
+      <span class="field__label" id="${inputId}-label">${escapeHTML$1(label)} *</span>
+      <input class="file-pick__input" type="file" name="${name}" id="${inputId}" accept="${ACCEPT}" aria-required="true" aria-labelledby="${inputId}-label" aria-describedby="${inputId}-hint">
+      <label class="file-pick__zone" for="${inputId}" data-file-pick-zone>
+        <span class="file-pick__icon">${icon('upload')}</span>
+        <span class="file-pick__text"><b>Choose a file</b> or drag it here</span>
+        <span class="file-pick__hint" id="${inputId}-hint">PDF, JPG or PNG, up to 15 MB</span>
+      </label>
+      <div class="file-pick__chosen" data-file-pick-chosen hidden>
+        <span class="file-pick__file-icon">${icon('file')}</span>
+        <span class="file-pick__meta"><b data-file-pick-name></b><small data-file-pick-size></small></span>
+        <label class="button button--ghost button--sm" for="${inputId}">Change</label>
+        <button type="button" class="file-pick__remove" data-file-pick-remove aria-label="Remove file">${icon('x')}</button>
+      </div>
+      <p class="file-pick__error" data-file-pick-error role="alert" hidden></p>
+    </div>`;
+  }
+
+  function sizeText(bytes) {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  /** Why a file cannot be uploaded, or '' when it can. */
+  function fileProblem(file) {
+    if (!file) return '';
+    if (!ALLOWED.test(file.name || '')) return 'This file type cannot be uploaded. Choose a PDF, JPG or PNG.';
+    if (file.size > MAX_UPLOAD_BYTES) return `This file is ${sizeText(file.size)}. Files can be up to 15 MB.`;
+    if (file.size === 0) return 'This file is empty. Choose another one.';
+    return '';
+  }
+
+  function render$1(picker) {
+    const input = picker.querySelector('.file-pick__input');
+    const file = input.files && input.files[0];
+    const problem = fileProblem(file);
+    const error = picker.querySelector('[data-file-pick-error]');
+    error.textContent = problem;
+    error.hidden = !problem;
+    if (problem) input.value = '';
+    const chosen = !!(file && !problem);
+    picker.querySelector('[data-file-pick-zone]').hidden = chosen;
+    picker.querySelector('[data-file-pick-chosen]').hidden = !chosen;
+    if (chosen) {
+      picker.querySelector('[data-file-pick-name]').textContent = file.name;
+      picker.querySelector('[data-file-pick-size]').textContent = sizeText(file.size);
+    }
+    // A new file means any earlier "could not read" message no longer applies.
+    picker.closest('form')?.querySelector('[data-reading-error]')?.remove();
+  }
+
+  let ready = false;
+
+  /** Event handlers for every picker on the page (call once). */
+  function initFilePickers() {
+    if (ready) return;
+    ready = true;
+    document.addEventListener('change', event => {
+      const picker = event.target.closest?.('[data-file-pick]');
+      if (picker && event.target.matches('.file-pick__input')) render$1(picker);
+    });
+    document.addEventListener('click', event => {
+      const remove = event.target.closest('[data-file-pick-remove]');
+      if (!remove) return;
+      const picker = remove.closest('[data-file-pick]');
+      const input = picker.querySelector('.file-pick__input');
+      input.value = '';
+      render$1(picker);
+      picker.querySelector('.file-pick__input').focus();
+    });
+    document.addEventListener('dragover', event => {
+      const zone = event.target.closest?.('[data-file-pick-zone]');
+      if (!zone) return;
+      event.preventDefault();
+      zone.classList.add('is-dragging');
+    });
+    document.addEventListener('dragleave', event => {
+      const zone = event.target.closest?.('[data-file-pick-zone]');
+      if (zone && !zone.contains(event.relatedTarget)) zone.classList.remove('is-dragging');
+    });
+    document.addEventListener('drop', event => {
+      const zone = event.target.closest?.('[data-file-pick-zone]');
+      if (!zone) return;
+      event.preventDefault();
+      zone.classList.remove('is-dragging');
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      const picker = zone.closest('[data-file-pick]');
+      const input = picker.querySelector('.file-pick__input');
+      const list = new DataTransfer();
+      list.items.add(file);
+      input.files = list.files;
+      render$1(picker);
+    });
+  }
+
+  /**
+   * The chosen file, or null after showing "Choose a file" in the picker.
+   * The dialogs call this instead of relying on the browser's own bubble,
+   * which points at the hidden input.
+   */
+  function chosenFile(form) {
+    const picker = form && form.querySelector('[data-file-pick]');
+    const input = picker && picker.querySelector('.file-pick__input');
+    const file = input && input.files && input.files[0];
+    if (file) return file;
+    if (picker) {
+      const error = picker.querySelector('[data-file-pick-error]');
+      error.textContent = 'Choose a file to upload.';
+      error.hidden = false;
+      picker.querySelector('.file-pick__input').focus();
+    }
+    return null;
   }
 
   /**
@@ -44729,7 +44986,7 @@
       modal({
         title: `Upload Document for ${childName}`,
         body: `
-        <form id="profile-doc-upload-form" class="form-layout" style="display:flex; flex-direction:column; gap:14px;">
+        <form id="profile-doc-upload-form" class="upload-form">
           <label class="field">
             <span class="field__label">Document Title *</span>
             <input class="input" type="text" name="title" placeholder="${term('uploadTitlePlaceholder')}" required />
@@ -44746,28 +45003,21 @@
               <option value="School Certificate">School / Admission Certificate</option>`}
             </select>
           </label>
-          <label class="field">
-            <span class="field__label">Select Document File (JPG, PNG, PDF) *</span>
-            <input class="input" type="file" name="docFile" accept=".jpg,.jpeg,.png,.pdf" required />
-          </label>
+          ${filePickerHTML({ label: 'File' })}
           ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
         </form>
       `,
         confirmText: 'Upload Document',
         onConfirm: () => {
           const form = document.querySelector('#profile-doc-upload-form');
-          if (!form) return;
+          if (!form || !form.reportValidity()) return false;
           const title = form.querySelector('[name="title"]')?.value.trim();
           const docType = form.querySelector('[name="docType"]')?.value;
-          const fileInput = form.querySelector('[name="docFile"]');
-          if (!title || !fileInput || !fileInput.files || !fileInput.files[0]) {
-            toast('Upload failed', 'Please enter a title and select a document file.');
-            return;
-          }
-          const file = fileInput.files[0];
+          const file = chosenFile(form);
+          if (!title || !file) return false;
           const save = () => saveProfileUpload(file, { title, childName, childId, docType });
-          if (wantsReading(form)) readReportForForm(file, { childId, childName, title }).finally(save);
-          else save();
+          if (wantsReading(form)) return uploadWithReading(form, file, { childId, childName, title }, save);
+          save();
         }
       });
     }
@@ -45148,7 +45398,7 @@
       modal({
         title: term('uploadForPerson'),
         body: `
-          <form id="direct-doc-form" style="display:flex; flex-direction:column; gap:14px;">
+          <form id="direct-doc-form" class="upload-form">
             <label class="field">
               <span class="field__label">${isFamilySpace() ? 'Family member' : 'Select Child'} *</span>
               <select class="select" name="childName" required>
@@ -45172,10 +45422,7 @@
                 <option value="School Record">School / NGO Document</option>`}
               </select>
             </label>
-            <label class="field">
-              <span class="field__label">Choose File (Image / PDF) *</span>
-              <input class="input" type="file" name="docFile" accept=".jpg,.jpeg,.png,.pdf" required id="modal-upload-input">
-            </label>
+            ${filePickerHTML({ label: 'File', id: 'modal-upload-input' })}
             ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
           </form>
         `,
@@ -45187,17 +45434,12 @@
           const childName = formData.get('childName');
           const docName = formData.get('docName');
           const docType = formData.get('docType');
-          const fileInput = document.querySelector('#modal-upload-input');
-
-          if (fileInput && fileInput.files && fileInput.files[0]) {
-            const file = fileInput.files[0];
-            const childId = getChildren().find(c => c.name === childName)?.id || null;
-            const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
-            if (wantsReading(form) && childId) readReportForForm(file, { childId, childName, title: docName }).finally(save);
-            else save();
-          } else {
-            toast('Upload error', 'Please select a document file.');
-          }
+          const file = chosenFile(form);
+          if (!file) return false;
+          const childId = getChildren().find(c => c.name === childName)?.id || null;
+          const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
+          if (wantsReading(form) && childId) return uploadWithReading(form, file, { childId, childName, title: docName }, save);
+          save();
         }
       });
     }
@@ -45676,6 +45918,7 @@
     if (formListenersInitialized) return;
     formListenersInitialized = true;
     initReadingChoiceToggle();
+    initFilePickers();
     initLabResultsForm();
     initGeminiConnectActions();
     initInsuranceListeners();

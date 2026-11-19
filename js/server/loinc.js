@@ -48,6 +48,8 @@ function nameForms(printed) {
   const add = t => { const n = norm(t); if (n) { forms.add(n); forms.add(n.replace(SPECIMEN_WORDS, '')); } };
   add(printed);
   add(String(printed || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' '));
+  // A short name in brackets is often the one lists use: "Mean Cell Volume (MCV)".
+  (String(printed || '').match(/\(([^)]{2,12})\)/g) || []).forEach(b => add(b.slice(1, -1)));
   return [...forms].filter(Boolean);
 }
 

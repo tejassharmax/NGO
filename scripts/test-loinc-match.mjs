@@ -35,6 +35,7 @@ check('LDL offers both LOINC codes as similar, for staff to choose', (() => {
   return m.how === 'similar' &&m.candidates.some(c => c.code === '13457-7') && m.candidates.some(c => c.code === '18262-6');
 })(), JSON.stringify(first('LDL Cholesterol', 'mg/dL')));
 check('a urine test never takes a blood code from the common list', first('Urine Creatinine', 'mg/dL').candidates.every(c => c.code !== '2160-0') && first('Urine Glucose', 'mg/dL').candidates[0]?.code === '2350-7');
+check('a short name in brackets is tried (Mean Cell Volume (MCV) is MCV)', loinc.nameForms('Mean Cell Volume (MCV)').includes('mcv'));
 check('unknown test has no candidates', first('Zzz Unknown Marker', 'mg/dL').how === 'none');
 check('a name remembered for the space wins', (() => {
   const remembered = new Map([[loinc.norm('S. B12 (CLIA)'), { code: '2132-9', name: 'Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma' }]]);
