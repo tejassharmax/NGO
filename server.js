@@ -578,7 +578,9 @@ app.post('/api/sheets/sync', requireAuth, async (req, res) => {
 app.post('/api/sheets/pull', requireAuth, async (req, res) => {
   try {
     const { slug: ngoSlug, name: ngoName } = await tenantFor(req);
-    const result = await oauthPullSheets(ngoSlug, ngoName);
+    // A row without an ID gets FM-1234 in a family space, CH-1234 in a children's home.
+    const isFamily = (await spaceTypeFor(ngoSlug)) === 'family';
+    const result = await oauthPullSheets(ngoSlug, ngoName, { isFamily });
     if (result && Array.isArray(result.children)) result.children = result.children.map(maskForClient);
     res.json(result);
   } catch (err) {

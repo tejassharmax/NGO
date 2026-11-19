@@ -3,6 +3,8 @@ import { autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { autoSyncToGoogleDocs } from './googleDocsSync.js';
 import { toast } from './toast.js';
 import { collectInsurance } from './insurance.js';
+import { newPersonId } from './personId.js';
+import { isFamilySpace } from './space.js';
 
 export function collectChild(form) {
   const values = Object.fromEntries(new FormData(form));
@@ -19,19 +21,8 @@ export function collectChild(form) {
       status = existing.status || status;
     }
   } else {
-    // Generate a unique ID by checking existing children. The old Math.random()
-    // approach had a birthday-paradox collision probability ~50% around a few
-    // hundred children; this loop ensures global uniqueness within the dataset.
-    const existingIds = new Set((getChildren() || []).map(c => c?.id).filter(Boolean));
-    let attempts = 0;
-    do {
-      id = `CH-${String(1000 + Math.floor(Math.random() * 9000)).padStart(4, '0')}`;
-      if (++attempts > 50) {
-        // Fallback: timestamp-based ID if the random space is exhausted.
-        id = `CH-${Date.now().toString().slice(-7)}`;
-        break;
-      }
-    } while (existingIds.has(id));
+    // FM-1234 for a family member, CH-1234 for a child in a children's home.
+    id = newPersonId((getChildren() || []).map(c => c?.id).filter(Boolean), { family: isFamilySpace() });
   }
 
   const mother = values.mother || '';

@@ -13,6 +13,7 @@ import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './s
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
 import { filePickerHTML, initFilePickers, chosenFile } from './filePicker.js';
+import { RESERVED_IDS } from './personId.js';
 import { initGeminiCard, initGeminiConnectActions } from './geminiConnect.js';
 import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { fetchDocsConfig } from './googleDocsSync.js';
@@ -40,7 +41,7 @@ let renderCurrentPage = null;
 
   // Purge legacy preset mock data and test registrations completely
   const MOCK_NAMES = ['Naveen Roy', 'Aisha Khan', 'Aarav Sharma', 'Ananya Patil', 'Diya Nair', 'Unnamed Child', 'Tejas Sharma'];
-  const MOCK_IDS = ['CH-1025', 'CH-1026', 'CH-1027', 'CH-1028', 'CH-1029', 'CH-1001', 'CH-1002', 'CH-1461', 'CH-3923', 'CH-3136', 'CH-8372', 'CH-3938', 'CH-1079'];
+  const MOCK_IDS = RESERVED_IDS;
 
   try {
     const rawKids = records.getItem('chm-children');
