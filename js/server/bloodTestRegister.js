@@ -131,7 +131,37 @@ function buildAllResults({ children = [], healthRecords = [] } = {}) {
   return rows.sort((a, b) => String(b[2]).localeCompare(String(a[2])) || a[0].localeCompare(b[0]));
 }
 
+/** Headers of the "Other test results" table on a person's own tab. */
+const OTHER_RESULTS_TITLE = 'OTHER TEST RESULTS';
+const OTHER_RESULTS_HEADERS = ['DATE', 'TEST (AS ON REPORT)', 'LOINC CODE', 'LOINC NAME', 'RESULT', 'UNIT', 'NORMAL RANGE (FROM REPORT)', 'STATUS'];
+
+/**
+ * The tests other than the blood count (labResults) for each person, for the
+ * table under the blood count on that person's tab. The blood count values are
+ * already in the table above it, so they are not repeated.
+ * @returns {Map<object, string[][]>} roster entry -> rows matching OTHER_RESULTS_HEADERS, newest first
+ */
+function buildOtherResultsByPerson({ children = [], healthRecords = [] } = {}) {
+  const roster = children.filter(c => c && (c.id || c.name));
+  const byId = new Map(roster.filter(c => c.id).map(c => [text(c.id), c]));
+  const byName = new Map(roster.filter(c => c.name).map(c => [text(c.name).toLowerCase(), c]));
+  const out = new Map(roster.map(c => [c, []]));
+  healthRecords.filter(Boolean).forEach(r => {
+    const child = byId.get(text(r.childId)) || byName.get(text(r.childName || r.child).toLowerCase());
+    if (!child) return;
+    (Array.isArray(r.labResults) ? r.labResults : []).forEach(l => {
+      if (!l || !text(l.name) || !text(l.value)) return;
+      out.get(child).push([normalizeDate(r.date), text(l.name), text(l.loinc), text(l.loincName), text(l.value), text(l.unit), text(l.refText), STATUS_WORDS[l.flag] || '']);
+    });
+  });
+  out.forEach(rows => rows.sort((a, b) => String(b[0]).localeCompare(String(a[0]))));
+  return out;
+}
+
 module.exports = {
+  OTHER_RESULTS_TITLE,
+  OTHER_RESULTS_HEADERS,
+  buildOtherResultsByPerson,
   BLOOD_COUNT_LOINC,
   ALL_RESULTS_TAB_TITLE,
   ALL_RESULTS_HEADERS,
