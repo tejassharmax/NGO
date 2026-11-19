@@ -89,6 +89,22 @@ function editedAt(item) {
   return Number(item && item.updatedAt) || 0;
 }
 
+function parseArray(raw) {
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+
+/**
+ * True when the browser's roster still has a person the server has a deletion
+ * marker for (deleted on another device, or renamed, e.g. CH- to FM- IDs).
+ * Its roster is then out of date, and a person missing from it must not be
+ * deleted.
+ */
+function isStaleClient(clientData, serverData) {
+  const gone = tombstonesByKey(serverData[TOMBSTONE_KEY]).get('chm-children');
+  if (!gone || !gone.size) return false;
+  return parseArray(clientData['chm-children']).some(p => p && p.id !== undefined && gone.has(String(p.id)));
+}
+
 /**
  * Union-merge two JSON arrays. On a key collision the more recently edited copy
  * wins, so a browser still holding an old copy of a record cannot undo an edit
@@ -154,9 +170,18 @@ function sanitizedHealthRecords(raw) {
  */
 function mergeNamespace(clientData = {}, serverData = {}) {
   const merged = {};
+  const stale = isStaleClient(clientData, serverData);
 
   SYNC_KEYS.forEach(key => {
-    if (key === 'chm-children') {
+    if (stale && (key === 'chm-children' || key === 'chm-documents')) {
+      // This browser still holds a person that was deleted or renamed elsewhere,
+      // so what it lacks is not a deletion: keep the server's records and take
+      // its copies only where they are newer.
+      const clean = key === 'chm-children'
+        ? JSON.stringify(parseArray(clientData[key]).map(sanitizePersonRecord))
+        : clientData[key];
+      merged[key] = mergeJSONArrays(clean, serverData[key]);
+    } else if (key === 'chm-children') {
       let clientArr = null;
       try {
         if (clientData[key] !== undefined && clientData[key] !== null) {
