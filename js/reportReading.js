@@ -17,7 +17,7 @@ import { setLabRows } from './labResultsForm.js';
 import { getChildren } from './storage.js';
 import { apiFetch } from './apiClient.js';
 import { escapeHTML, pagePath } from './utils.js';
-import { toast } from './toast.js';
+import { closeModal } from './modal.js';
 
 const PREFILL_KEY = 'chm-report-prefill';
 
@@ -146,8 +146,8 @@ async function matchTests(rows) {
 
 /**
  * Read the report and keep the values for the person's blood test form.
- * Never throws: when nothing can be read the upload carries on as usual.
- * @returns {Promise<boolean>} true when values were found
+ * Never throws.
+ * @returns {Promise<{ok: true} | {ok: false, title: string, message: string}>}
  */
 export async function readReportForForm(file, { childId, childName, title }) {
   const progress = progressWindow(file && file.name);
@@ -163,23 +163,69 @@ export async function readReportForForm(file, { childId, childName, title }) {
       skipLines: Object.values(lines)
     }));
     if (!found.length && !labResults.length) {
-      toast('No test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
-      return false;
+      return { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
     }
     sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
     sessionStorage.setItem('chm_active_profile_tab', 'clinical');
-    return true;
+    return { ok: true };
   } catch (err) {
     console.warn('[Report reading]', err);
     if (err && err.code === 'blurry') {
-      toast('Photo too blurry to read', 'The report is saved. To have the values read, upload a sharper photo (page flat, good light, phone held steady) or the lab\'s PDF. You can also type them on the Checkups & tests tab.');
-    } else {
-      toast('Could not read this report', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
+      return { ok: false, title: 'This photo is too blurry to read', message: 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.' };
     }
-    return false;
+    return { ok: false, title: 'This report could not be read', message: 'Try the lab’s PDF, or a clearer photo of each page.' };
   } finally {
     progress.close();
   }
+}
+
+/**
+ * Upload from a dialog that asked for the values to be read. The dialog stays
+ * open while the report is read. The file is saved only when reading worked;
+ * otherwise nothing is saved and the dialog says why, offering another file or
+ * an upload without reading.
+ * @param {HTMLFormElement} form the dialog's form
+ * @param {File} file
+ * @param {{childId: string, childName: string, title: string}} who
+ * @param {() => void} save saves the file (the normal upload)
+ * @returns {false} keeps the dialog open until this finishes
+ */
+export function uploadWithReading(form, file, who, save) {
+  const dialog = form.closest('.modal');
+  const confirm = dialog && dialog.querySelector('[data-modal-confirm]');
+  form.querySelector('[data-reading-error]')?.remove();
+  if (confirm) confirm.disabled = true;
+  readReportForForm(file, who).then(result => {
+    if (confirm) confirm.disabled = false;
+    if (result.ok) {
+      closeModal();
+      save();
+      return;
+    }
+    const box = document.createElement('div');
+    box.className = 'reading-error';
+    box.setAttribute('role', 'alert');
+    box.dataset.readingError = '';
+    box.innerHTML = `
+      <b>${escapeHTML(result.title)}</b>
+      <p>${escapeHTML(result.message)} Nothing has been saved.</p>
+      <div class="reading-error__actions">
+        <button type="button" class="button button--ghost button--sm" data-reading-other>Choose another file</button>
+        <button type="button" class="button button--ghost button--sm" data-reading-skip>Upload without reading</button>
+      </div>`;
+    form.appendChild(box);
+    box.querySelector('[data-reading-other]').addEventListener('click', () => {
+      box.remove();
+      const input = form.querySelector('input[type="file"]');
+      if (input) { input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true })); input.click(); }
+    });
+    box.querySelector('[data-reading-skip]').addEventListener('click', () => {
+      closeModal();
+      save();
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  return false;
 }
 
 /**

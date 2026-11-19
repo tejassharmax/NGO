@@ -10,8 +10,9 @@ import { initChart } from './chart.js';
 import { loginWithGoogle, logoutUser } from './auth.js';
 import { isSessionActive, clearSession } from './session.js';
 import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './space.js';
-import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, readReportForForm, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
+import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
+import { filePickerHTML, initFilePickers, chosenFile } from './filePicker.js';
 import { initGeminiCard, initGeminiConnectActions } from './geminiConnect.js';
 import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { fetchDocsConfig } from './googleDocsSync.js';
@@ -908,7 +909,7 @@ document.addEventListener('click', (event) => {
     modal({
       title: `Upload Document for ${childName}`,
       body: `
-        <form id="profile-doc-upload-form" class="form-layout" style="display:flex; flex-direction:column; gap:14px;">
+        <form id="profile-doc-upload-form" class="upload-form">
           <label class="field">
             <span class="field__label">Document Title *</span>
             <input class="input" type="text" name="title" placeholder="${term('uploadTitlePlaceholder')}" required />
@@ -925,28 +926,21 @@ document.addEventListener('click', (event) => {
               <option value="School Certificate">School / Admission Certificate</option>`}
             </select>
           </label>
-          <label class="field">
-            <span class="field__label">Select Document File (JPG, PNG, PDF) *</span>
-            <input class="input" type="file" name="docFile" accept=".jpg,.jpeg,.png,.pdf" required />
-          </label>
+          ${filePickerHTML({ label: 'File' })}
           ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
         </form>
       `,
       confirmText: 'Upload Document',
       onConfirm: () => {
         const form = document.querySelector('#profile-doc-upload-form');
-        if (!form) return;
+        if (!form || !form.reportValidity()) return false;
         const title = form.querySelector('[name="title"]')?.value.trim();
         const docType = form.querySelector('[name="docType"]')?.value;
-        const fileInput = form.querySelector('[name="docFile"]');
-        if (!title || !fileInput || !fileInput.files || !fileInput.files[0]) {
-          toast('Upload failed', 'Please enter a title and select a document file.');
-          return;
-        }
-        const file = fileInput.files[0];
+        const file = chosenFile(form);
+        if (!title || !file) return false;
         const save = () => saveProfileUpload(file, { title, childName, childId, docType });
-        if (wantsReading(form)) readReportForForm(file, { childId, childName, title }).finally(save);
-        else save();
+        if (wantsReading(form)) return uploadWithReading(form, file, { childId, childName, title }, save);
+        save();
       }
     });
   }
@@ -1327,7 +1321,7 @@ document.addEventListener('click', (event) => {
     modal({
       title: term('uploadForPerson'),
       body: `
-          <form id="direct-doc-form" style="display:flex; flex-direction:column; gap:14px;">
+          <form id="direct-doc-form" class="upload-form">
             <label class="field">
               <span class="field__label">${isFamilySpace() ? 'Family member' : 'Select Child'} *</span>
               <select class="select" name="childName" required>
@@ -1351,10 +1345,7 @@ document.addEventListener('click', (event) => {
                 <option value="School Record">School / NGO Document</option>`}
               </select>
             </label>
-            <label class="field">
-              <span class="field__label">Choose File (Image / PDF) *</span>
-              <input class="input" type="file" name="docFile" accept=".jpg,.jpeg,.png,.pdf" required id="modal-upload-input">
-            </label>
+            ${filePickerHTML({ label: 'File', id: 'modal-upload-input' })}
             ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
           </form>
         `,
@@ -1366,17 +1357,12 @@ document.addEventListener('click', (event) => {
         const childName = formData.get('childName');
         const docName = formData.get('docName');
         const docType = formData.get('docType');
-        const fileInput = document.querySelector('#modal-upload-input');
-
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-          const file = fileInput.files[0];
-          const childId = getChildren().find(c => c.name === childName)?.id || null;
-          const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
-          if (wantsReading(form) && childId) readReportForForm(file, { childId, childName, title: docName }).finally(save);
-          else save();
-        } else {
-          toast('Upload error', 'Please select a document file.');
-        }
+        const file = chosenFile(form);
+        if (!file) return false;
+        const childId = getChildren().find(c => c.name === childName)?.id || null;
+        const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
+        if (wantsReading(form) && childId) return uploadWithReading(form, file, { childId, childName, title: docName }, save);
+        save();
       }
     });
   }
@@ -1855,6 +1841,7 @@ function initFormListeners() {
   if (formListenersInitialized) return;
   formListenersInitialized = true;
   initReadingChoiceToggle();
+  initFilePickers();
   initLabResultsForm();
   initGeminiConnectActions();
   initInsuranceListeners();

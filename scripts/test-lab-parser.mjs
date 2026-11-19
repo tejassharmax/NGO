@@ -2,7 +2,7 @@
 // The report text below is written for these tests (not copied from a real
 // report). It follows the layout pdf.js and OCR output have: table columns
 // apart by runs of spaces, as js/reportReader.js produces them.
-import { parseLabResults, pickRange, flagFor, ageOn } from '../js/labReportParser.js';
+import { parseLabResults, pickRange, flagFor, ageOn, decimalSlip } from '../js/labReportParser.js';
 import { parseBloodReport, isBloodCountName } from '../js/bloodReportParser.js';
 
 let failed = 0;
@@ -127,6 +127,15 @@ check('age on the test date, after the birthday', ageOn('2010-03-01', '2026-11-0
 const cbc = parseBloodReport(fullBody, { ocr: false });
 check('blood count values still read', cbc.values.hemoglobin === '13.8' && cbc.values.wbc === '7800', JSON.stringify(cbc.values));
 check('HbA1c is not mistaken for haemoglobin', !isBloodCountName('HbA1c') && !isBloodCountName('Glycated Haemoglobin (HbA1c)'));
+
+// A photo that lost decimal points must not be flagged (seen on a real report, 19 Nov 2026).
+const slip = parseLabResults('Red Cell Distribution Width   15.1   116-146   %', {});
+check('range that lost its decimals gets no flag', slip[0] && slip[0].flag === '' && decimalSlip(slip[0].value, { low: slip[0].refLow, high: slip[0].refHigh }), JSON.stringify(slip[0]));
+check('a unit printed after the range is the unit', slip[0] && slip[0].unit === '%' && !/%/.test(slip[0].refText), JSON.stringify(slip[0]));
+check('value that lost its decimal gets no flag', flagFor('151', { low: 11.6, high: 14.6 }) === '');
+check('a far-off real value is still flagged (CRP 50 against < 5)', flagFor('50', pickRange('< 5')) === 'above');
+check('a high real value is still flagged (glucose 400 against 70 - 100)', flagFor('400', { low: 70, high: 100 }) === 'above');
+check('a low real value is still flagged (TSH 0.02 against 0.35 - 4.94)', flagFor('0.02', { low: 0.35, high: 4.94 }) === 'below');
 
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');

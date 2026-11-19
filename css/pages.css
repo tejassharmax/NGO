@@ -2601,3 +2601,46 @@ body.theme-dark .lab-row--read .clinical-input { background: #451a03; border-col
 .ask--setup [data-ask-new] { display: none; }
 .ask-setup { text-align: center; }
 .ask-setup__text { margin: 12px auto 18px; max-width: 46ch; color: var(--color-text-muted); font-size: 14px; }
+
+/* Reading failed inside an upload dialog (js/reportReading.js uploadWithReading) */
+.reading-error { margin-top: 4px; padding: 12px 14px; border-radius: 8px; border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; font-size: 13px; }
+.reading-error p { margin: 4px 0 10px; }
+.reading-error__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+body.theme-dark .reading-error { background: #422006; border-color: #b45309; color: #fde68a; }
+.lab-status--check { background: var(--color-warning-soft); color: var(--color-warning); border: 1px dashed var(--color-warning); cursor: help; }
+
+/* Upload dialogs: full-width fields and the file picker (js/filePicker.js). */
+.upload-form { display: flex; flex-direction: column; gap: 16px; }
+.file-pick { position: relative; }
+.file-pick__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.file-pick__zone { display: grid; justify-items: center; gap: 4px; padding: 20px 16px; text-align: center; color: var(--color-text-muted); background: #f9fafb; border: 1.5px dashed #d1d5db; border-radius: 10px; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.file-pick__zone[hidden] { display: none; }
+.file-pick__zone:hover, .file-pick__zone.is-dragging { border-color: #2563eb; background: #eff6ff; }
+.file-pick__input:focus-visible + .file-pick__zone { border-color: #2563eb; box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.12); }
+.file-pick__icon { display: grid; width: 36px; height: 36px; margin-bottom: 4px; color: #2563eb; background: #dbeafe; border-radius: 50%; place-items: center; }
+.file-pick__icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.file-pick__text { color: var(--color-text); font-size: 13.5px; }
+.file-pick__text b { color: #2563eb; font-weight: 600; }
+.file-pick__hint { font-size: 12px; }
+.file-pick__chosen { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid #d1d5db; border-radius: 10px; }
+.file-pick__chosen[hidden] { display: none; }
+.file-pick__file-icon { display: grid; flex: 0 0 36px; width: 36px; height: 36px; color: #2563eb; background: #eff6ff; border-radius: 8px; place-items: center; }
+.file-pick__file-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.file-pick__meta { display: grid; flex: 1; min-width: 0; }
+.file-pick__meta b { overflow: hidden; color: var(--color-text); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.file-pick__meta small { color: var(--color-text-muted); font-size: 12px; }
+.file-pick__chosen .button { cursor: pointer; }
+.file-pick__remove { display: grid; width: 32px; height: 32px; padding: 0; color: var(--color-text-muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; place-items: center; }
+.file-pick__remove:hover { color: #b91c1c; background: #fef2f2; }
+.file-pick__remove svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.file-pick__error { margin: 0; color: #b91c1c; font-size: 12px; }
+body.theme-dark .file-pick__zone { background: rgba(255, 255, 255, 0.03); border-color: #4b5563; }
+body.theme-dark .file-pick__zone:hover, body.theme-dark .file-pick__zone.is-dragging { background: rgba(37, 99, 235, 0.12); border-color: #60a5fa; }
+body.theme-dark .file-pick__icon, body.theme-dark .file-pick__file-icon { color: #93c5fd; background: rgba(37, 99, 235, 0.18); }
+body.theme-dark .file-pick__text b { color: #93c5fd; }
+body.theme-dark .file-pick__chosen { background: transparent; border-color: #4b5563; }
+body.theme-dark .file-pick__error { color: #fca5a5; }
+
+/* LOINC code under each blood count field (js/bloodCountLoinc.js). */
+.clinical-loinc { overflow: hidden; margin-top: 4px; color: var(--color-text-muted); font-size: 11px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.clinical-grid-4 > .clinical-field-group { min-width: 0; }

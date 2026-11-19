@@ -130,9 +130,35 @@ export function pickRange(text, { sex = '', age = null } = {}) {
 export function flagFor(value, range) {
   const v = num(value);
   if (v === null || !range || (range.low === null && range.high === null)) return '';
+  if (decimalSlip(value, range)) return '';
   if (range.low !== null && (range.lowInclusive === false ? v <= range.low : v < range.low)) return 'below';
   if (range.high !== null && (range.highInclusive === false ? v >= range.high : v > range.high)) return 'above';
   return 'within';
+}
+
+const hasDecimal = n => !Number.isInteger(n);
+
+/**
+ * True when the value and its range look like one of them lost a decimal point
+ * (photos often do): 15.1 against "116 - 146" (really 11.6 - 14.6), or 151
+ * against "11.6 - 14.6". Flagging that pair would be wrong, so no flag is set
+ * and the person is asked to check the range. A real far-off value such as
+ * CRP 50 against "< 5" is not caught by this: both sides are whole numbers.
+ * @param {string|number} value
+ * @param {{low: number|null, high: number|null}} range
+ */
+export function decimalSlip(value, range) {
+  const v = num(value);
+  if (v === null || !range) return false;
+  const bounds = [range.low, range.high].filter(b => b !== null && b !== undefined);
+  if (!bounds.length) return false;
+  const lo = range.low ?? range.high;
+  const hi = range.high ?? range.low;
+  const fits = x => x >= lo * 0.5 && x <= hi * 2;
+  if (fits(v)) return false;
+  if (hasDecimal(v) && bounds.every(b => Number.isInteger(b) && b >= 10)) return fits(v * 10);
+  if (Number.isInteger(v) && v >= 10 && bounds.some(hasDecimal)) return fits(v / 10);
+  return false;
 }
 
 /** Lower-case name with spelling and spacing evened out, for matching and de-duplicating. */
@@ -171,7 +197,14 @@ function readRow(line) {
       const after = cols.slice(i + 1).filter(c => !FLAG_WORD.test(c));
       let unit = joined && !plain ? joined[4].trim() : '';
       if (!unit && after.length && UNIT.test(after[0])) unit = after.shift();
-      const rangeText = after.join('  ');
+      // Some labs print the unit after the range ("11.6 - 14.6   %").
+      if (!unit && after.length > 1 && UNIT.test(after[after.length - 1])) unit = after.pop();
+      let rangeText = after.join('  ');
+      const trailing = /\s+(\S+)$/.exec(rangeText);
+      if (!unit && trailing && UNIT.test(trailing[1]) && /\d/.test(rangeText.slice(0, trailing.index))) {
+        unit = trailing[1];
+        rangeText = rangeText.slice(0, trailing.index).trim();
+      }
       return { name: cols[0], value, unit, rangeText };
     }
     return null;
