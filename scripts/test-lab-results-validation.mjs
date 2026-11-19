@@ -60,6 +60,26 @@ check('an unmatched test is listed without a code', rows.some(r => r[3] === 'LDL
 check('reports of people no longer on the roster are left out', !rows.some(r => r[1] === 'GONE' || r[6] === '10'));
 check('every blood count code is LOINC-shaped', BLOOD_COUNT_LOINC.every(t => /^\d{1,7}-\d$/.test(t.loinc)));
 
+// The "Other test results" table on each person's own tab (Anirudh, 19 Nov 2026:
+// a report with only other tests showed in All Results but not on his tab).
+const { buildOtherResultsByPerson, OTHER_RESULTS_HEADERS } = require('../js/server/bloodTestRegister.js');
+const byPerson = buildOtherResultsByPerson({
+  children,
+  healthRecords: [
+    { childId: 'C1', date: '2025-05-01', labResults: [{ ...good, name: 'Vitamin D', loinc: '', loincName: '', flag: '' }] },
+    { childId: 'C1', date: '2026-11-02', hemoglobin: '12.8', labResults: [good] },
+    { childId: 'C2', date: '2026-03-31', labResults: [{ ...good, name: 'Iron', value: '' }] },
+    { childId: 'GONE', date: '2026-01-01', labResults: [good] }
+  ]
+});
+const asha = byPerson.get(children[0]);
+check('a report with only other tests reaches the person\'s own table', asha.some(r => r[1] === 'Vitamin D' && r[0] === '2025-05-01'), JSON.stringify(asha));
+check('rows match the headers, newest first', asha.length === 2 && asha.every(r => r.length === OTHER_RESULTS_HEADERS.length) && asha[0][0] === '2026-11-02');
+check('code, range and status are kept', asha[0][2] === '1558-6' && asha[0][6] === '70 - 100' && asha[0][7] === 'Within range');
+check('blood count values are not repeated in this table', !asha.some(r => r[1] === 'Haemoglobin'));
+check('a result with no value is left out', byPerson.get(children[1]).length === 0);
+check('people no longer on the roster get no table', byPerson.size === 2);
+
 const { BLOOD_COUNT_CODES } = await import('../js/bloodCountLoinc.js');
 check('the form and the All Results tab use the same blood count codes',
   BLOOD_COUNT_LOINC.length === Object.keys(BLOOD_COUNT_CODES).length

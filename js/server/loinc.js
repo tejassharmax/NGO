@@ -62,7 +62,8 @@ const UNIT_PROPERTIES = [
   [/^(?:u|m)iu\/(?:ml|l)$/, 'ACnc'], // µIU/mL, mIU/L (TSH)
   [/^(?:iu|u)\/l$/, 'CCnc'], // U/L, IU/L (enzymes)
   [/^(?:g|gm|mg|ug|mcg|ng|pg)\/(?:dl|ml|l)$|^(?:g|gm|mg)%$/, 'MCnc'], // mg/dL, ng/mL, gm%
-  [/^mm\/(?:hr|h|1sthr)$/, 'Vel'] // mm/hr (ESR)
+  [/^mm\/(?:hr|h|1sthr)$/, 'Vel'], // mm/hr (ESR)
+  [/^mmol\/mol$/, 'SFr'] // HbA1c in IFCC units; the % codes are mass fractions
 ];
 
 /** The LOINC property a printed unit implies, or '' when the unit does not decide it. */
@@ -152,8 +153,11 @@ function fromIndex(forms, prop, printed) {
   const quantitative = list.filter(t => t.scale === 'Qn');
   if (quantitative.length) list = quantitative;
   if (prop) {
-    const sameProp = list.filter(t => t.prop === prop);
-    if (sameProp.length) list = sameProp;
+    // The printed unit decides the property. No code in that unit means no
+    // match: a code for the same test in another unit would be a wrong code
+    // (HbA1c in mmol/mol is not the HbA1c % code). Staff pick it instead.
+    list = list.filter(t => t.prop === prop);
+    if (!list.length) return { how: 'none', candidates: [] };
   }
   const rank = t => (t.r > 0 ? t.r : Number.MAX_SAFE_INTEGER);
   list.sort((a, b) => indian(b) - indian(a) || systemScore(a.sys, printed) - systemScore(b.sys, printed) || rank(a) - rank(b) || a.n.length - b.n.length);

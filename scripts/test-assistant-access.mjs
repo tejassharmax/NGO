@@ -69,5 +69,28 @@ let threw = false;
 try { await agent.ask('Test Space', { blocks: [], children: [] }, [{ role: 'user', text: 'x' }], null); } catch (e) { threw = true; }
 check('ask() refuses to run without a key', threw);
 
+// A slow model: the question moves straight to the last (fastest) model.
+const models = [agent.MODEL, ...agent.FALLBACK_MODELS];
+const tried = [];
+const slowFirst = async (model, body, key, ms) => {
+  tried.push([model, ms]);
+  if (model === agent.MODEL) throw Object.assign(new Error('slow'), { slow: true });
+  return { ok: model };
+};
+const state = {};
+const out = await agent.callGemini({}, state, 'k', { budgetMs: 55000, mainMs: 25000, call: slowFirst });
+check('after a slow main model, the fastest model answers', out.ok === models[models.length - 1] && state.model === out.ok, JSON.stringify(tried));
+check('only two models are tried', tried.length === 2, JSON.stringify(tried));
+check('the main model gets at most 25 s', tried[0][1] <= 25000);
+check('the fastest model gets the time that is left', tried[1][1] > 25000 && tried[1][1] <= 55000, String(tried[1][1]));
+
+let slowErr = null;
+try { await agent.callGemini({}, {}, 'k', { call: async () => { throw Object.assign(new Error('slow'), { slow: true }); } }); } catch (e) { slowErr = e; }
+check('when every model is slow, the error says so', slowErr && slowErr.slow === true);
+
+const busyTried = [];
+await agent.callGemini({}, {}, 'k', { call: async (model) => { busyTried.push(model); if (busyTried.length === 1) throw Object.assign(new Error('x per day'), { busy: true, retryable: false }); return {}; } });
+check('a used-up model still moves to the next model in order', busyTried[1] === models[1], JSON.stringify(busyTried));
+
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');

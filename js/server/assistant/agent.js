@@ -14,7 +14,12 @@ const MODEL = process.env.ASSISTANT_MODEL || 'gemini-3.6-flash';
 // Tried in order when the main model is busy or rate limited.
 const FALLBACK_MODELS = (process.env.ASSISTANT_FALLBACK_MODELS || 'gemini-3.5-flash,gemini-3-flash-preview,gemini-3.1-flash-lite')
   .split(',').map(s => s.trim()).filter(Boolean);
-const TIMEOUT_MS = 60000;
+// The whole answer must come back within ANSWER_BUDGET_MS. The main model gets
+// MAIN_MODEL_MS of it; if it is slower than that (on 19 Nov 2026 Gemini 3.6 and
+// 3.5 Flash took over two minutes for a 6,500-token question while 3.1 Flash-Lite
+// took 2.5 s), the question goes straight to the last, fastest model.
+const ANSWER_BUDGET_MS = 55000;
+const MAIN_MODEL_MS = 25000;
 
 /** The master switch: Ask Ayusha is off everywhere unless ASSISTANT_ENABLED=true. */
 function isAssistantEnabled() {
@@ -89,16 +94,26 @@ function sourcesText(blocks) {
   return blocks.map(b => `=== SOURCE: ${b.title} ===\n${b.text}\n=== END OF SOURCE: ${b.title} ===`).join('\n\n');
 }
 
-async function callModel(model, body, apiKey) {
+async function callModel(model, body, apiKey, timeoutMs) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(body),
-      signal: ctl.signal
-    });
+    let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(body),
+        signal: ctl.signal
+      });
+    } catch (err) {
+      if (ctl.signal.aborted) {
+        const slow = new Error(`${model} did not answer within ${Math.round(timeoutMs / 1000)} s`);
+        slow.slow = true;
+        throw slow;
+      }
+      throw err;
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error((json.error && json.error.message) || `Model error ${res.status}`);
@@ -117,17 +132,27 @@ async function callModel(model, body, apiKey) {
  * One model per conversation: a model's turns (and thought signatures) only make
  * sense to that model, so once a conversation has started on one, it stays there.
  */
-async function callGemini(body, state, apiKey) {
+async function callGemini(body, state, apiKey, { budgetMs = ANSWER_BUDGET_MS, mainMs = MAIN_MODEL_MS, call = callModel } = {}) {
   const models = state.model ? [state.model] : [MODEL, ...FALLBACK_MODELS];
+  const deadline = Date.now() + budgetMs;
   let lastErr;
-  for (const model of models) {
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const isLast = i === models.length - 1;
     for (let attempt = 0; attempt < 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 1000) { lastErr = lastErr || Object.assign(new Error('No time left'), { slow: true }); break; }
       try {
-        const json = await callModel(model, body, apiKey);
+        const json = await call(model, body, apiKey, isLast ? left : Math.min(mainMs, left));
         state.model = model;
         return json;
       } catch (err) {
         lastErr = err;
+        if (err.slow) {
+          // A slow model will be slow for the next one of its family too: go to the fastest.
+          if (!isLast) i = models.length - 2;
+          break;
+        }
         if (!err.busy) throw err;
         if (!err.retryable) break;
         if (attempt === 0) await new Promise(r => setTimeout(r, 1500));
@@ -161,4 +186,4 @@ async function ask(spaceName, sources, conversation, apiKey) {
   return { answer: answer || 'I could not form an answer from the sources.', refs, sourcesUsed: sources.blocks.map(b => b.id), model: state.model };
 }
 
-module.exports = { ask, accessFor, checkKey, isAssistantEnabled, MODEL, FALLBACK_MODELS };
+module.exports = { ask, accessFor, checkKey, isAssistantEnabled, callGemini, MODEL, FALLBACK_MODELS };

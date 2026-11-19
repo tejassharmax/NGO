@@ -28,6 +28,10 @@ check('specimen word in front', code('Serum Creatinine', 'mg/dL') === '2160-0');
 check('unit decides mass vs moles: mg/dL', code('Glucose Random', 'mg/dL') === '2345-7');
 check('unit decides mass vs moles: mmol/L skips the mg/dL code', code('Glucose', 'mmol/L') === '14749-6', JSON.stringify(first('Glucose', 'mmol/L')));
 check('cholesterol in mmol/L is the moles code', code('Cholesterol', 'mmol/L') === '14647-2', JSON.stringify(first('Cholesterol', 'mmol/L')));
+// Anirudh's report, 19 Nov 2026: HbA1c printed in mmol/mol was given the % code.
+check('mmol/mol is a substance fraction', loinc.propertyForUnit('mmol/mol') === 'SFr');
+check('HbA1c in mmol/mol never takes a % code', first('Glycosylated Hemoglobin', 'mmol/mol').candidates.every(c => !['4548-4', '17856-6'].includes(c.code)), JSON.stringify(first('Glycosylated Hemoglobin', 'mmol/mol')));
+check('HbA1c in % still matches', code('Glycosylated Hemoglobin', '%') === '4548-4');
 check('blood test preferred over urine for a plain name', code('Glucose', 'mg/dL') === '2345-7');
 check('urine named on the report picks the urine code', code('Urine Glucose', 'mg/dL') === '2350-7', JSON.stringify(first('Urine Glucose', 'mg/dL')));
 check('LDL offers both LOINC codes as similar, for staff to choose', (() => {

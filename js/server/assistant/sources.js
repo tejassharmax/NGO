@@ -78,8 +78,8 @@ async function loadSources(slug, spaceName, isFamily, payload, ids) {
   const { integration, client } = defs.some(d => d.sheetKey) ? await connection(slug) : { integration: null, client: null };
   const sheets = client ? google.sheets({ version: 'v4', auth: client }) : null;
 
-  const blocks = [];
-  for (const def of defs) {
+  // The workbooks are read at the same time, not one after another.
+  const blocks = await Promise.all(defs.map(async def => {
     const sheetId = def.sheetKey && integration ? integration[def.sheetKey] : null;
     let block = null;
     if (sheetId && sheets) {
@@ -96,8 +96,8 @@ async function loadSources(slug, spaceName, isFamily, payload, ids) {
       }
     }
     if (!block) block = buildFromRecords(def.id, data, spaceName, def.label);
-    blocks.push({ id: def.id, title: block.title, text: clip(block.text) });
-  }
+    return { id: def.id, title: block.title, text: clip(block.text) };
+  }));
   return { blocks, children: data.children.map(c => ({ id: c.id, name: String(c.name || '').trim() })).filter(c => c.name) };
 }
 

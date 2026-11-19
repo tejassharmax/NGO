@@ -826,6 +826,7 @@ app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (
   } catch (err) {
     console.error('[assistant] Failed:', err.message);
     if (err.busy) return res.status(503).json({ error: 'The assistant has reached its usage limit for now. Please try again in a minute.' });
+    if (err.slow) return res.status(504).json({ error: 'Gemini is taking too long to answer right now. Please try again in a few minutes.' });
     return res.status(502).json({ error: 'The assistant could not answer right now. Please try again.' });
   }
 });

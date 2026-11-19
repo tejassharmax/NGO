@@ -47,7 +47,10 @@ const {
   ALL_RESULTS_TAB_TITLE,
   ALL_RESULTS_HEADERS,
   buildAllResults,
-  buildBloodTestRegister
+  buildBloodTestRegister,
+  OTHER_RESULTS_TITLE,
+  OTHER_RESULTS_HEADERS,
+  buildOtherResultsByPerson
 } = require('./bloodTestRegister');
 
 /**
@@ -914,6 +917,7 @@ async function syncMonthlyRegisterSheet(sheets, client, integration, safeSlug, d
 async function syncBloodTestSheet(sheets, client, integration, safeSlug, displayName, data, shareWith) {
   const { perChild, allRows } = buildBloodTestRegister(data);
   const resultRows = buildAllResults(data);
+  const otherByPerson = buildOtherResultsByPerson(data);
   // A family's summary tab lists members rather than children.
   const allTabTitle = data.family ? 'All Members' : ALL_CHILDREN_TAB_TITLE;
   const allHeaders = data.family ? ['NAME', 'MEMBER ID', ...BLOOD_HEADERS] : ALL_CHILDREN_HEADERS;
@@ -960,7 +964,10 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
     let title = sanitizeSheetTitle(child.name);
     if (used.has(title.toUpperCase())) title = sanitizeSheetTitle(`${String(child.name || '').slice(0, 20)} ${child.id || ''}`);
     used.add(title.toUpperCase());
-    return { child, rows, title };
+    const other = otherByPerson.get(child) || [];
+    // Under the blood count table: a blank row, the section title, then its headers.
+    const otherTitleRow = other.length ? CHILD_TAB_HEADER_ROW + Math.max(rows.length, 1) + 1 : -1;
+    return { child, rows, other, otherTitleRow, title };
   });
   const titles = [allTabTitle, ALL_RESULTS_TAB_TITLE, ...childTabs.map(t => t.title)];
 
@@ -990,13 +997,14 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
       data: [
         { range: `'${allTabTitle}'!A1`, values: [allHeaders, ...(allRows.length ? cells(allRows) : none)] },
         { range: `'${ALL_RESULTS_TAB_TITLE}'!A1`, values: [ALL_RESULTS_HEADERS, ...(resultRows.length ? cells(resultRows) : [['No test results recorded yet.']])] },
-        ...childTabs.map(({ child, rows, title }) => ({
+        ...childTabs.map(({ child, rows, other, title }) => ({
           range: `'${title}'!A1`,
           values: [
             [plainTextCell(String(child.name || '').toUpperCase()), '', plainTextCell(child.id ? `ID: ${child.id}` : '')],
             [],
             BLOOD_HEADERS,
-            ...(rows.length ? cells(rows) : none)
+            ...(rows.length ? cells(rows) : (other.length ? [['No blood count recorded yet.']] : none)),
+            ...(other.length ? [[], [OTHER_RESULTS_TITLE], OTHER_RESULTS_HEADERS, ...cells(other)] : [])
           ]
         }))
       ]
@@ -1078,12 +1086,41 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
       }
     });
   }
-  childTabs.forEach(({ child, title }, i) => {
+  // A person's tab holds the blood count table and, under it, the other tests,
+  // so each column is wide enough for whichever of the two needs more.
+  const otherWidths = [110, 210, 95, 300, 80, 95, 200, 110];
+  const personWidths = widths.map((w, col) => Math.max(w, otherWidths[col] || 0));
+  childTabs.forEach(({ child, title, otherTitleRow }, i) => {
     const tab = tabs.get(title);
     if (!tab) return;
     if (child.id) gids[child.id] = tab.gid;
     if (child.name) gids[child.name] = tab.gid;
-    layout(tab.gid, i + 2, CHILD_TAB_HEADER_ROW - 1, 0, widths, 0);
+    layout(tab.gid, i + 2, CHILD_TAB_HEADER_ROW - 1, 0, personWidths, 0);
+    // The rewrite clears values, not formatting: reset the bold below the blood
+    // count headers, then bold this sync's "Other test results" title and headers.
+    layoutRequests.push({
+      repeatCell: {
+        range: range(tab.gid, CHILD_TAB_HEADER_ROW, 5000, 0, BLOOD_HEADERS.length),
+        cell: { userEnteredFormat: { textFormat: { bold: false, fontSize: 10 }, backgroundColor: { red: 1, green: 1, blue: 1 } } },
+        fields: 'userEnteredFormat(textFormat,backgroundColor)'
+      }
+    });
+    if (otherTitleRow >= 0) {
+      layoutRequests.push({
+        repeatCell: {
+          range: range(tab.gid, otherTitleRow, otherTitleRow + 1, 0, 1),
+          cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 11 } } },
+          fields: 'userEnteredFormat.textFormat'
+        }
+      });
+      layoutRequests.push({
+        repeatCell: {
+          range: range(tab.gid, otherTitleRow + 1, otherTitleRow + 2, 0, OTHER_RESULTS_HEADERS.length),
+          cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 10 }, backgroundColor: { red: 0.95, green: 0.96, blue: 0.98 } } },
+          fields: 'userEnteredFormat(textFormat,backgroundColor)'
+        }
+      });
+    }
     layoutRequests.push({
       repeatCell: {
         range: range(tab.gid, 0, 1, 0, 3),
