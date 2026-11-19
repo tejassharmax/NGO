@@ -8,7 +8,8 @@
  * This file shows the conversation and links each person an answer names to
  * their profile. An answer that compares two readings per person
  * ("22.9 kg → 23.2 kg") is also plotted on one shared scale.
- * It appears only when the server says the assistant is enabled.
+ * It appears when the server says the assistant is enabled, or when this
+ * space may connect its own Gemini but has not yet (then it explains how).
  */
 
 import { apiFetch } from './apiClient.js';
@@ -24,7 +25,9 @@ function reports() {
   return [
     { icon: 'ruler', label: 'Growth', detail: 'Height and weight, last month', prompt: `For every ${person}, show the height and weight change over the last one month.` },
     { icon: 'stethoscope', label: 'Checkups', detail: `Who has had no checkup in 6 months`, prompt: `Which ${people} have had no checkup in the last 6 months?` },
-    { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
+    family
+      ? { icon: 'activity', label: 'Year to year', detail: 'Each test against a year earlier', prompt: 'For each family member, compare their latest blood test results with their results from about a year earlier. For each test give both values with their dates and the change.' }
+      : { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
     { icon: 'calendar', label: 'Appointments', detail: 'Visits coming up in the next 30 days', prompt: 'What appointments are coming up in the next 30 days?' }
   ];
 }
@@ -48,6 +51,8 @@ let startedAt = 0;
 let clock = null;
 let panel = null;
 let closeTimer = null;
+/** True when this space may use Ask Ayusha but has not connected its Gemini yet. */
+let setupNeeded = false;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -55,8 +60,9 @@ export async function initAssistant() {
   try {
     const res = await apiFetch('/api/assistant/status');
     if (!res.ok) return;
-    const { enabled } = await res.json();
-    if (!enabled) return;
+    const { enabled, canConnect } = await res.json();
+    if (!enabled && !canConnect) return;
+    setupNeeded = !enabled;
   } catch {
     return;
   }
@@ -163,7 +169,7 @@ function buildPanel() {
     const past = event.target.closest('[data-ask-history-item]');
     if (past) openConversation(past.dataset.askHistoryItem);
     // The page is covered while Ask Ayusha is open, so close it when a record is opened.
-    if (event.target.closest('a[data-assistant-record]')) closePanel();
+    if (event.target.closest('a[data-assistant-record], a[data-ask-close-link]')) closePanel();
   });
   render();
 }
@@ -192,6 +198,7 @@ function openPanel(trigger) {
   document.body.classList.add('assistant-open');
   document.querySelectorAll('[data-assistant-open]').forEach(b => b.setAttribute('aria-expanded', 'true'));
   if (!messages.length) render();
+  if (setupNeeded) return;
   loadSources();
   focusInput();
 }
@@ -501,9 +508,29 @@ function greeting() {
   return first ? `${part}, ${first}` : part;
 }
 
+/** What a space sees before its Gemini is connected. */
+function setupHTML() {
+  const admin = ((getSession() || {}).role || 'Admin') === 'Admin';
+  return `
+    <div class="ask-hero ask-setup">
+      <span class="ask-hero__mark" aria-hidden="true">${icon('sparkles')}</span>
+      <h3 class="ask-hero__title">Connect your Gemini<span>to start asking about your records.</span></h3>
+      <p class="ask-setup__text">Ask Ayusha runs on your own Gemini from Google. Connecting takes about two minutes and is free.</p>
+      ${admin
+        ? `<a class="button button--primary" href="${pagePath('settings')}?section=ask-ayusha" data-ask-close-link>Connect in Settings</a>`
+        : '<p class="ask-setup__text">Your space’s Admin can connect it in Settings.</p>'}
+    </div>`;
+}
+
 function render() {
   const log = panel.querySelector('[data-ask-log]');
   const cards = panel.querySelector('[data-ask-reports]');
+  panel.classList.toggle('ask--setup', setupNeeded);
+  if (setupNeeded) {
+    log.innerHTML = setupHTML();
+    cards.innerHTML = '';
+    return;
+  }
   panel.classList.toggle('ask--empty', !messages.length);
   panel.classList.toggle('ask--busy', busy);
   if (!messages.length) {

@@ -44,6 +44,9 @@ const {
   ALL_CHILDREN_HEADERS,
   ALL_CHILDREN_TAB_TITLE,
   CHILD_TAB_HEADER_ROW,
+  ALL_RESULTS_TAB_TITLE,
+  ALL_RESULTS_HEADERS,
+  buildAllResults,
   buildBloodTestRegister
 } = require('./bloodTestRegister');
 
@@ -902,13 +905,15 @@ async function syncMonthlyRegisterSheet(sheets, client, integration, safeSlug, d
 
 /**
  * File 4: the Blood Test Reports workbook — an "All Children" tab with every
- * report and the child's name, then one tab per child. Rewritten in full on every
+ * report and the child's name, an "All Results" tab with every test result
+ * under its LOINC code (one row per test), then one tab per child. Rewritten in full on every
  * sync, like the other workbooks, because the app is the source of truth.
  *
  * @returns {Promise<Record<string, number>>} 'all', child id and child name -> tab gid
  */
 async function syncBloodTestSheet(sheets, client, integration, safeSlug, displayName, data, shareWith) {
   const { perChild, allRows } = buildBloodTestRegister(data);
+  const resultRows = buildAllResults(data);
   // A family's summary tab lists members rather than children.
   const allTabTitle = data.family ? 'All Members' : ALL_CHILDREN_TAB_TITLE;
   const allHeaders = data.family ? ['NAME', 'MEMBER ID', ...BLOOD_HEADERS] : ALL_CHILDREN_HEADERS;
@@ -950,14 +955,14 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
 
   // One tab per child, named like the Student Medical Records tabs. Two children
   // with the same name get their ID added so neither overwrites the other.
-  const used = new Set([allTabTitle.toUpperCase()]);
+  const used = new Set([allTabTitle.toUpperCase(), ALL_RESULTS_TAB_TITLE.toUpperCase()]);
   const childTabs = perChild.map(({ child, rows }) => {
     let title = sanitizeSheetTitle(child.name);
     if (used.has(title.toUpperCase())) title = sanitizeSheetTitle(`${String(child.name || '').slice(0, 20)} ${child.id || ''}`);
     used.add(title.toUpperCase());
     return { child, rows, title };
   });
-  const titles = [allTabTitle, ...childTabs.map(t => t.title)];
+  const titles = [allTabTitle, ALL_RESULTS_TAB_TITLE, ...childTabs.map(t => t.title)];
 
   const addRequests = titles.filter(t => !tabs.has(t)).map(title => ({ addSheet: { properties: { title } } }));
   if (addRequests.length > 0) {
@@ -984,6 +989,7 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
       valueInputOption: 'USER_ENTERED',
       data: [
         { range: `'${allTabTitle}'!A1`, values: [allHeaders, ...(allRows.length ? cells(allRows) : none)] },
+        { range: `'${ALL_RESULTS_TAB_TITLE}'!A1`, values: [ALL_RESULTS_HEADERS, ...(resultRows.length ? cells(resultRows) : [['No test results recorded yet.']])] },
         ...childTabs.map(({ child, rows, title }) => ({
           range: `'${title}'!A1`,
           values: [
@@ -1039,12 +1045,45 @@ async function syncBloodTestSheet(sheets, client, integration, safeSlug, display
     gids.all = allTab.gid;
     layout(allTab.gid, 0, 0, 2, [190, 90, ...widths], 2);
   }
+  const resultsTab = tabs.get(ALL_RESULTS_TAB_TITLE);
+  if (resultsTab) {
+    gids.results = resultsTab.gid;
+    if (resultsTab.index !== 1) {
+      layoutRequests.push({ updateSheetProperties: { properties: { sheetId: resultsTab.gid, index: 1 }, fields: 'index' } });
+    }
+    layoutRequests.push({
+      updateSheetProperties: { properties: { sheetId: resultsTab.gid, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' }
+    });
+    [190, 90, 110, 180, 95, 330, 80, 95, 200, 110].forEach((width, col) => {
+      layoutRequests.push({
+        updateDimensionProperties: {
+          range: { sheetId: resultsTab.gid, dimension: 'COLUMNS', startIndex: col, endIndex: col + 1 },
+          properties: { pixelSize: width },
+          fields: 'pixelSize'
+        }
+      });
+    });
+    layoutRequests.push({
+      repeatCell: {
+        range: range(resultsTab.gid, 0, 1, 0, ALL_RESULTS_HEADERS.length),
+        cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 10 }, backgroundColor: { red: 0.95, green: 0.96, blue: 0.98 } } },
+        fields: 'userEnteredFormat(textFormat,backgroundColor)'
+      }
+    });
+    layoutRequests.push({
+      repeatCell: {
+        range: range(resultsTab.gid, 1, 5000, 2, 3),
+        cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd mmm yyyy' } } },
+        fields: 'userEnteredFormat.numberFormat'
+      }
+    });
+  }
   childTabs.forEach(({ child, title }, i) => {
     const tab = tabs.get(title);
     if (!tab) return;
     if (child.id) gids[child.id] = tab.gid;
     if (child.name) gids[child.name] = tab.gid;
-    layout(tab.gid, i + 1, CHILD_TAB_HEADER_ROW - 1, 0, widths, 0);
+    layout(tab.gid, i + 2, CHILD_TAB_HEADER_ROW - 1, 0, widths, 0);
     layoutRequests.push({
       repeatCell: {
         range: range(tab.gid, 0, 1, 0, 3),

@@ -56,6 +56,68 @@ function sanitizeInsurance(entries) {
   return out;
 }
 
+const MAX_LAB_RESULTS = 150;
+const LAB_FLAGS = ['', 'below', 'within', 'above'];
+
+function cleanTo(value, max) {
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+}
+
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * The test results of one blood or lab report other than the blood count
+ * fields (see js/labReportParser.js and the blood test form).
+ *   - must be an array of objects; anything else becomes []
+ *   - each keeps only name, loinc, loincName, value, unit, refLow, refHigh, refText, flag
+ *   - a row without a test name or a value is dropped
+ *   - loinc must look like a LOINC code (digits, hyphen, check digit) or be empty
+ *   - flag is '', 'below', 'within' or 'above'
+ *   - at most MAX_LAB_RESULTS rows
+ * @param {any} rows
+ */
+function sanitizeLabResults(rows) {
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const raw of rows) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const loinc = cleanTo(raw.loinc, 10);
+    const row = {
+      name: cleanTo(raw.name, 80),
+      loinc: /^\d{1,7}-\d$/.test(loinc) ? loinc : '',
+      loincName: cleanTo(raw.loincName, 200),
+      value: cleanTo(raw.value, 20),
+      unit: cleanTo(raw.unit, 20),
+      refLow: finiteOrNull(raw.refLow),
+      refHigh: finiteOrNull(raw.refHigh),
+      refText: cleanTo(raw.refText, 120),
+      flag: LAB_FLAGS.includes(raw.flag) ? raw.flag : ''
+    };
+    if (!row.loinc) row.loincName = '';
+    if (!row.name || !row.value) continue;
+    out.push(row);
+    if (out.length === MAX_LAB_RESULTS) break;
+  }
+  return out;
+}
+
+/**
+ * The health records list as it will be stored: only labResults has rules
+ * here, and a record without it is returned unchanged.
+ * @param {any} records
+ */
+function sanitizeHealthRecords(records) {
+  if (!Array.isArray(records)) return records;
+  return records.map(r => (r && typeof r === 'object' && !Array.isArray(r) && 'labResults' in r
+    ? { ...r, labResults: sanitizeLabResults(r.labResults) }
+    : r));
+}
+
 /**
  * A child or family member record as it will be stored. Only fields with rules
  * here are touched; a record without `insurance` is returned unchanged.
@@ -68,4 +130,4 @@ function sanitizePersonRecord(record) {
   return { ...record, insurance: sanitizeInsurance(record.insurance) };
 }
 
-module.exports = { isISODate, sanitizeInsurance, sanitizePersonRecord, MAX_INSURANCE_ENTRIES, MAX_TEXT_LENGTH };
+module.exports = { isISODate, sanitizeInsurance, sanitizePersonRecord, sanitizeLabResults, sanitizeHealthRecords, MAX_INSURANCE_ENTRIES, MAX_TEXT_LENGTH, MAX_LAB_RESULTS };

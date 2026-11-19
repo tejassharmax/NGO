@@ -11,7 +11,11 @@
  */
 
 import { readReportText } from './reportReader.js';
-import { parseBloodReport } from './bloodReportParser.js';
+import { parseBloodReport, isBloodCountName } from './bloodReportParser.js';
+import { parseLabResults } from './labReportParser.js';
+import { setLabRows } from './labResultsForm.js';
+import { getChildren } from './storage.js';
+import { apiFetch } from './apiClient.js';
 import { escapeHTML, pagePath } from './utils.js';
 import { toast } from './toast.js';
 
@@ -115,6 +119,32 @@ function progressWindow(fileName) {
 }
 
 /**
+ * The LOINC code for each test read, from the server. Only each test's name and
+ * unit are sent: never its result or the person. When matching is not
+ * available the rows stay unmatched, and staff match them in the form.
+ */
+async function matchTests(rows) {
+  if (!rows.length) return rows;
+  let results = [];
+  try {
+    const res = await apiFetch('/api/loinc/match', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: rows.map(r => ({ name: r.name, unit: r.unit })) })
+    });
+    if (res.ok) results = (await res.json()).results || [];
+  } catch (e) {
+    console.warn('[Report reading] Test matching unavailable:', e);
+  }
+  return rows.map((row, i) => {
+    const m = results[i];
+    const best = m && m.name === row.name && m.candidates && m.candidates[0];
+    const { line, ...rest } = row;
+    return { ...rest, loinc: best ? best.code : '', loincName: best ? best.name : '', how: best ? m.how : 'none', fromReport: true };
+  });
+}
+
+/**
  * Read the report and keep the values for the person's blood test form.
  * Never throws: when nothing can be read the upload carries on as usual.
  * @returns {Promise<boolean>} true when values were found
@@ -124,11 +154,19 @@ export async function readReportForForm(file, { childId, childName, title }) {
   try {
     const { text, source } = await readReportText(file, p => progress.update(p));
     const { values, found, date, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
-    if (!found.length) {
-      toast('No blood test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
+    const person = getChildren().find(c => c.id === childId) || {};
+    const labResults = await matchTests(parseLabResults(text, {
+      sex: person.gender || '',
+      dob: person.dob || '',
+      date: date || '',
+      skipName: isBloodCountName,
+      skipLines: Object.values(lines)
+    }));
+    if (!found.length && !labResults.length) {
+      toast('No test values found', 'The report is saved. Add the values yourself on the Checkups & tests tab.', 'info');
       return false;
     }
-    sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, date, lines, source, at: Date.now() }));
+    sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
     sessionStorage.setItem('chm_active_profile_tab', 'clinical');
     return true;
   } catch (err) {
@@ -208,14 +246,27 @@ export function applyReportPrefill() {
   const bloodId = form.querySelector('#prof-blood-id');
   if (bloodId) bloodId.value = '';
 
+  const otherTests = Array.isArray(pending.labResults) ? pending.labResults : [];
+  setLabRows(form, otherTests);
+  const unmatched = otherTests.filter(r => !r.loinc).length;
+  const toCheck = otherTests.filter(r => r.how === 'similar').length;
+
   const count = Object.keys(pending.values).length;
+  const readParts = [
+    count ? `${count} of ${FIELD_COUNT} blood count values` : '',
+    otherTests.length ? `${otherTests.length} other test${otherTests.length === 1 ? '' : 's'}` : ''
+  ].filter(Boolean).join(' and ');
+  const matchNote = [
+    unmatched ? `${unmatched} test${unmatched === 1 ? '' : 's'} could not be matched: use “Which test is this?”.` : '',
+    toCheck ? `${toCheck} match${toCheck === 1 ? '' : 'es'} marked “Check this match” need a look.` : ''
+  ].filter(Boolean).join(' ');
   const banner = document.createElement('div');
   banner.className = 'report-read-banner';
   banner.setAttribute('role', 'status');
   banner.innerHTML = `
     <div>
-      <b>${count} of ${FIELD_COUNT} values read from “${escapeHTML(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
-      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. Nothing is saved until you press <b>Save &amp; Sync to Sheet</b>.</p>
+      <b>${readParts} read from “${escapeHTML(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
+      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML(matchNote)} Nothing is saved until you press <b>Save &amp; Sync to Sheet</b>.</p>
     </div>
     <button type="button" class="button button--ghost button--sm" data-clear-report-read>Clear these values</button>`;
   const anchor = form.querySelector('#prof-edit-banner') || form.firstElementChild;
@@ -227,6 +278,7 @@ export function applyReportPrefill() {
   };
   banner.querySelector('[data-clear-report-read]').addEventListener('click', () => {
     Object.values(FIELD_IDS).forEach(id => { const el = form.querySelector(`#prof-${id}`); if (el) el.value = ''; });
+    setLabRows(form, []);
     forget();
     clearMarks();
   });

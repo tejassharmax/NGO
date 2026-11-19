@@ -3,8 +3,9 @@
  * "Ask Ayusha": answers questions from the sources the user ticked (the space's
  * own workbooks and appointments calendar, see sources.js), the way Gemini in
  * Google Drive answers from "Your sources". Nothing outside those sources is
- * used. Provider: the Gemini API (GEMINI_API_KEY). The request format is the
- * same on Vertex AI, which is where a live version would run.
+ * used. Provider: the Gemini API, with the space's own key (a family connects
+ * its Gemini in Settings, see connectionStore.js) or, for listed test spaces,
+ * the shared GEMINI_API_KEY. The request format is the same on Vertex AI.
  */
 
 const { today } = require('./tools');
@@ -15,20 +16,54 @@ const FALLBACK_MODELS = (process.env.ASSISTANT_FALLBACK_MODELS || 'gemini-3.5-fl
   .split(',').map(s => s.trim()).filter(Boolean);
 const TIMEOUT_MS = 60000;
 
+/** The master switch: Ask Ayusha is off everywhere unless ASSISTANT_ENABLED=true. */
 function isAssistantEnabled() {
-  return process.env.ASSISTANT_ENABLED === 'true' && !!process.env.GEMINI_API_KEY;
+  return process.env.ASSISTANT_ENABLED === 'true';
+}
+
+/** Spaces allowed to use the shared key in GEMINI_API_KEY (ASSISTANT_SPACES, comma-separated). */
+function sharedKeySpaces() {
+  return String(process.env.ASSISTANT_SPACES || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 }
 
 /**
- * Whether Ask Ayusha is on for one space. ASSISTANT_SPACES (comma-separated
- * slugs) limits it to those spaces; unset means every space. On the live site it
- * lists only the test spaces while the key is a free-tier one, because Google's
- * free-tier terms forbid sending personal information.
+ * Which key Ask Ayusha uses for a space, if any.
+ *   - A family space (or a listed test space) whose Admin connected their own
+ *     Gemini key uses that key: the family's own Google account and allowance.
+ *   - A space listed in ASSISTANT_SPACES without its own key uses the shared key.
+ *   - Every other space has no Ask Ayusha. Children's homes cannot connect a
+ *     key: Anirudh asked on 14 Nov 2026 to keep it off for homes.
+ * @param {{slug: string, isFamily: boolean, ownKey?: string|null}} space
+ * @returns {{enabled: boolean, canConnect: boolean, key: string|null, source: 'own'|'shared'|null}}
  */
-function isEnabledForSpace(slug) {
-  if (!isAssistantEnabled()) return false;
-  const list = String(process.env.ASSISTANT_SPACES || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  return !list.length || list.includes(String(slug || '').toLowerCase());
+function accessFor({ slug, isFamily, ownKey = null }) {
+  const on = isAssistantEnabled();
+  const listed = sharedKeySpaces().includes(String(slug || '').toLowerCase());
+  const canConnect = on && (isFamily || listed);
+  if (canConnect && ownKey) return { enabled: true, canConnect, key: ownKey, source: 'own' };
+  if (on && listed && process.env.GEMINI_API_KEY) return { enabled: true, canConnect, key: process.env.GEMINI_API_KEY, source: 'shared' };
+  return { enabled: false, canConnect, key: null, source: null };
+}
+
+/**
+ * Whether a key works, by listing the models it can use (free, no tokens).
+ * @returns {Promise<{ok: true} | {ok: false, reason: 'invalid'|'unreachable'}>}
+ */
+async function checkKey(key) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
+      headers: { 'x-goog-api-key': key },
+      signal: ctl.signal
+    });
+    if (res.ok) return { ok: true };
+    return { ok: false, reason: res.status === 400 || res.status === 401 || res.status === 403 ? 'invalid' : 'unreachable' };
+  } catch (err) {
+    return { ok: false, reason: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function systemPrompt(spaceName, titles) {
@@ -54,13 +89,13 @@ function sourcesText(blocks) {
   return blocks.map(b => `=== SOURCE: ${b.title} ===\n${b.text}\n=== END OF SOURCE: ${b.title} ===`).join('\n\n');
 }
 
-async function callModel(model, body) {
+async function callModel(model, body, apiKey) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(body),
       signal: ctl.signal
     });
@@ -82,13 +117,13 @@ async function callModel(model, body) {
  * One model per conversation: a model's turns (and thought signatures) only make
  * sense to that model, so once a conversation has started on one, it stays there.
  */
-async function callGemini(body, state) {
+async function callGemini(body, state, apiKey) {
   const models = state.model ? [state.model] : [MODEL, ...FALLBACK_MODELS];
   let lastErr;
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const json = await callModel(model, body);
+        const json = await callModel(model, body, apiKey);
         state.model = model;
         return json;
       } catch (err) {
@@ -106,16 +141,18 @@ async function callGemini(body, state) {
  * @param {string} spaceName
  * @param {{blocks: {id: string, title: string, text: string}[], children: {id: string, name: string}[]}} sources
  * @param {{role: 'user'|'assistant', text: string}[]} conversation newest last
+ * @param {string} apiKey the key accessFor() chose for this space
  * @returns {Promise<{answer: string, refs: {id: string, name: string}[], sourcesUsed: string[], model: string}>}
  */
-async function ask(spaceName, sources, conversation) {
+async function ask(spaceName, sources, conversation, apiKey) {
+  if (!apiKey) throw new Error('No Gemini key for this space');
   const contents = conversation.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.text).slice(0, 2000) }] }));
   const state = { model: null };
   const res = await callGemini({
     systemInstruction: { parts: [{ text: systemPrompt(spaceName, sources.blocks.map(b => b.title)) }, { text: sourcesText(sources.blocks) }] },
     contents,
     generationConfig: { temperature: 0.1 }
-  }, state);
+  }, state, apiKey);
   const content = res.candidates && res.candidates[0] && res.candidates[0].content;
   if (!content || !Array.isArray(content.parts)) throw new Error('The model returned no answer');
   const answer = content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
@@ -124,4 +161,4 @@ async function ask(spaceName, sources, conversation) {
   return { answer: answer || 'I could not form an answer from the sources.', refs, sourcesUsed: sources.blocks.map(b => b.id), model: state.model };
 }
 
-module.exports = { ask, isAssistantEnabled, isEnabledForSpace, MODEL, FALLBACK_MODELS };
+module.exports = { ask, accessFor, checkKey, isAssistantEnabled, MODEL, FALLBACK_MODELS };

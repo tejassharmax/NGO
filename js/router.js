@@ -1168,6 +1168,8 @@ export function settingsPage() {
           </div>
         </div>
 
+        <div class="card gemini-card" id="ask-ayusha" data-gemini-card hidden></div>
+
         <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>

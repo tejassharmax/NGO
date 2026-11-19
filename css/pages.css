@@ -2526,3 +2526,78 @@ body.theme-dark .spotlight-footer {
 
 body.theme-dark .report-read-banner { background: #422006; border-color: #b45309; color: #fde68a; }
 body.theme-dark .clinical-input.clinical-input--read { background: #451a03; border-color: #d97706; }
+
+/* ── Other test results (js/labResultsForm.js) ── */
+.lab-results__hint { margin: 0 0 12px; font-size: 12.5px; color: var(--color-text-muted); }
+.lab-results__empty { margin: 4px 0; font-size: 13px; color: var(--color-text-muted); }
+.lab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lab-table th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--color-text-muted); padding: 0 8px 6px; }
+.lab-table td { padding: 8px; border-top: 1px solid var(--color-border); vertical-align: top; }
+.lab-table .clinical-input { min-width: 0; }
+.lab-input--value { width: 80px; }
+.lab-input--unit { width: 90px; }
+.lab-input--range { width: 210px; }
+.lab-test { min-width: 200px; }
+.lab-test__printed { font-weight: 600; color: var(--color-text); }
+.lab-test__loinc { margin-top: 2px; font-size: 12px; color: var(--color-text-muted); line-height: 1.4; }
+.lab-test__code { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab-test__check { display: inline-block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--color-warning); }
+.lab-test__ask,
+.lab-test__change { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--color-primary); cursor: pointer; }
+.lab-test__ask { color: var(--color-warning); }
+.lab-test__ask svg { width: 13px; height: 13px; }
+.lab-test__ask:hover,
+.lab-test__change:hover { text-decoration: underline; }
+.lab-status { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.lab-status--within { background: var(--color-success-soft); color: var(--color-success); }
+.lab-status--below,
+.lab-status--above { background: var(--color-warning-soft); color: var(--color-warning); }
+.lab-status--none { color: var(--color-text-muted); font-weight: 500; }
+.lab-row--read .clinical-input { background: #fef3c7; border-color: #f59e0b; }
+.lab-picker-row td { border-top: 0; padding-top: 0; }
+.lab-picker { padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); display: grid; gap: 8px; }
+.lab-picker__results { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.lab-picker__results button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--color-text); cursor: pointer; }
+.lab-picker__results button:hover,
+.lab-picker__results button:focus-visible { background: var(--color-hover); }
+.lab-picker__results small { flex-shrink: 0; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.lab-picker__none { padding: 8px 10px; font-size: 13px; color: var(--color-text-muted); }
+.lab-picker__actions { display: flex; justify-content: flex-end; gap: 8px; }
+body.theme-dark .lab-row--read .clinical-input { background: #451a03; border-color: #d97706; }
+@media (max-width: 720px) {
+  .lab-table thead { display: none; }
+  .lab-table tr[data-lab-row] { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+  .lab-table tr[data-lab-row] td { border-top: 0; padding: 0; }
+  .lab-table tr[data-lab-row] td.lab-test { grid-column: 1 / -1; }
+  .lab-input--value,
+  .lab-input--unit,
+  .lab-input--range { width: 100%; }
+}
+
+/* ── Ask Ayusha: connect your Gemini (js/geminiConnect.js) ── */
+.gemini-card { grid-column: 1 / -1; padding: 18px 20px; border: 1px solid var(--color-border); background: var(--color-bg); border-radius: 8px; }
+.gemini-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.gemini-card__head b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--color-text); }
+.gemini-card__head svg { width: 18px; height: 18px; color: var(--color-primary); }
+.gemini-card__text { margin: 0 0 12px; font-size: 13.5px; color: var(--color-text-muted); max-width: 62ch; }
+.gemini-card__text--muted { margin: 0; }
+.gemini-connect { width: min(100%, 560px); }
+.gemini-connect__lead { margin: 0 0 16px; color: var(--color-text); }
+.gemini-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 16px; }
+.gemini-steps li { counter-increment: step; display: grid; gap: 6px; padding-left: 36px; position: relative; font-size: 13.5px; }
+.gemini-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary); font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.gemini-steps b { color: var(--color-text); font-size: 14px; }
+.gemini-steps .button { justify-self: start; }
+.gemini-key-row { display: flex; gap: 8px; }
+.gemini-key-row .input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.gemini-consent { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.5; }
+.gemini-consent input { margin-top: 3px; flex-shrink: 0; }
+.gemini-connect__error { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 13px; }
+.gemini-connect__done { text-align: center; padding: 8px 0 4px; color: var(--color-text); }
+.gemini-connect__done p { margin: 6px 0; }
+.gemini-connect__tick { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-success-soft); color: var(--color-success); }
+.ask--setup .ask__dock,
+.ask--setup [data-ask-pop="history"],
+.ask--setup [data-ask-new] { display: none; }
+.ask-setup { text-align: center; }
+.ask-setup__text { margin: 12px auto 18px; max-width: 46ch; color: var(--color-text-muted); font-size: 14px; }
