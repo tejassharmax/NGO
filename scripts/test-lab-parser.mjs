@@ -137,5 +137,70 @@ check('a far-off real value is still flagged (CRP 50 against < 5)', flagFor('50'
 check('a high real value is still flagged (glucose 400 against 70 - 100)', flagFor('400', { low: 70, high: 100 }) === 'above');
 check('a low real value is still flagged (TSH 0.02 against 0.35 - 4.94)', flagFor('0.02', { low: 0.35, high: 4.94 }) === 'below');
 
+// Layouts from Anirudh's three adult reports (19-20 Nov 2026). The lines follow
+// those reports' layout; names, values and ranges are written for these tests.
+const layouts = parseLabResults(`
+*Blood Urea Nitrogen (BUN)   14   mg/dL   8.9-20.6   Urease
+*Glucose-Blood-Fasting   93.0   mg/dL   Normal < 100   Hexokinase
+Gamma Glutamyl Transferase   22   U/L   12-64   L-g-g-3-Carboxy-
+Albumin/Creatinine Ratio   4.69   mg/g   Refer to below table   Calculated
+SGOT/SGPT Ratio   0.70   U/U   >2.0 suggests alcoholic liver
+Mean Blood Glucose   128.37   mg/dL   90 - 120 : Excellent Control   Calculated
+EOSINOPHILS - ABSOLUTE COUNT   0.55   X 10³ / μL   0.02 - 0.5
+SPECIFIC GRAVITY   <1.003   -   1.003-1.030
+LEAD   26.26   μg/L   < 150
+the month before sampling, 25% in the month before that
+130-159 - Borderline High, 160-189 - High, >190 Very High
+CHD or CHD Risk Equivalents < 100 mg/dL
+Troponin I values are raised 4-6 hrs after cardiac symptom onset
+Male: 225 - 535 μg/dl Female: 215 - 535 μg/dl
+Rauscher, E., et coll., Fresenius Z. Analyt. Chem. 324 (1986) 304-305.
+DESIRABLE   <200   <40
+Children (0-4 days): 130-275 mg/dL
+Precision %CV :- Intra assay %CV 4.55 %, Inter assay %CV-0.86 %
+VITAMIN B-12   296 pg/mL
+197 - 771
+SODIUM   PHOTOMETRY   138.7   mmol/L
+Bio. Ref. Interval. :-
+Adults: 136-145 mmol/l
+Method :   Ion Selective Electrode
+FERRITIN   C.M.I.A   54.3   ng/mL
+Bio. Ref. Interval. :
+Men: 21.81 - 274.66 ng/ml
+Women: 4.63 - 204.00 ng/ml
+FASTING BLOOD SUGAR   84.86 mg/dL
+VITAMIN A   LC-MS/MS   435.44   ng/mL
+Bio. Ref. Interval. :-
+1 - 6 Years   200 - 400
+7 - 12 Years   260 - 490
+FASTING BLOOD SUGAR(GLUCOSE)   HEXOKINASE   84.86   mg/dL
+Bio. Ref. Interval. :-
+As per ADA Guidelines
+Normal   70 to 100 mg/dl
+Nucleated Red Blood Cells %   0.01   %   0.0-5.0
+Nucleated Red Blood Cells   0.01   X 10³ / μL   0.0-0.5
+`, { sex: 'male', dob: '1970-01-01', date: '2026-08-21' });
+const L = name => byName(layouts, name);
+check('the method column is not part of the range', L('Blood Urea Nitrogen (BUN)')?.refText === '8.9-20.6' && L('Glucose-Blood-Fasting')?.refText === 'Normal < 100', JSON.stringify([L('Blood Urea Nitrogen (BUN)'), L('Glucose-Blood-Fasting')]));
+check('a method with a digit in it is not part of the range', L('Gamma Glutamyl Transferase')?.refText === '12-64');
+check('a footnote pointer is not a range', L('Albumin/Creatinine Ratio')?.refText === '');
+check('a "*" before the name is dropped', !!L('Blood Urea Nitrogen (BUN)'));
+check('a note is shown but sets no flag (suggests ...)', L('SGOT/SGPT Ratio')?.flag === '' && /suggests/.test(L('SGOT/SGPT Ratio')?.refText));
+check('a control category is not a normal range', L('Mean Blood Glucose')?.flag === '');
+check('a unit with spaces and ³ is the unit, not the range', L('EOSINOPHILS - ABSOLUTE COUNT')?.unit === 'X 10³ / μL' && L('EOSINOPHILS - ABSOLUTE COUNT')?.refText === '0.02 - 0.5' && L('EOSINOPHILS - ABSOLUTE COUNT')?.flag === 'above');
+check('a stray dash before the range is dropped', L('SPECIFIC GRAVITY')?.refText === '1.003-1.030');
+check('an upper limit only (< 150) still flags a plain result', L('LEAD')?.flag === 'within', JSON.stringify(L('LEAD')));
+const junk = ['the month before sampling', '130-159', 'CHD', 'Troponin', 'Male', 'Rauscher', 'DESIRABLE', 'Children', 'Precision'];
+check('footnotes, notes and category rows are not results', !layouts.some(r => junk.some(j => r.name.startsWith(j))), JSON.stringify(layouts.map(r => r.name)));
+check('a range on the next line belongs to the result above', L('VITAMIN B-12')?.refText === '197 - 771' && L('VITAMIN B-12')?.flag === 'within');
+check('a range after "Bio. Ref. Interval" belongs to the result above', L('SODIUM')?.refText === 'Adults: 136-145 mmol/l' && L('SODIUM')?.flag === 'within');
+check('Men / Women lines pick this person\'s range', L('FERRITIN')?.refLow === 21.81 && L('FERRITIN')?.flag === 'within', JSON.stringify(L('FERRITIN')));
+check('an age table for children is not taken as an adult\'s range', L('VITAMIN A')?.refText === '' && L('VITAMIN A')?.flag === '');
+check('a guideline line between the label and the range is passed over', /70 to 100/.test(L('FASTING BLOOD SUGAR(GLUCOSE)')?.refText || ''), JSON.stringify(L('FASTING BLOOD SUGAR(GLUCOSE)')));
+check('a name wrapped on a summary page is one row with the full name', !L('FASTING BLOOD SUGAR') && layouts.filter(r => /^FASTING BLOOD SUGAR/.test(r.name)).length === 1);
+check('two tests with the same value but different units stay two rows', layouts.filter(r => /^Nucleated Red Blood Cells/.test(r.name)).length === 2);
+check('an adult range among children\'s ranges is used for an adult', pickRange('Adults : 200-360 mg/dL  Children (0-4 days): 130-275 mg/dL', { age: 40 }).low === 200 && pickRange('Adults : 200-360 mg/dL  Children (0-4 days): 130-275 mg/dL', { age: 8 }).low === null);
+check('"Sufficiency : 30-100" is the normal one of the vitamin D categories', pickRange('Deficiency : <20 ng/mL  Insufficiency : 20-30 ng/mL  Sufficiency : 30-100 ng/mL').low === 30);
+
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');
