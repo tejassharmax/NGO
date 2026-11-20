@@ -32,6 +32,15 @@ check('cholesterol in mmol/L is the moles code', code('Cholesterol', 'mmol/L') =
 check('mmol/mol is a substance fraction', loinc.propertyForUnit('mmol/mol') === 'SFr');
 check('HbA1c in mmol/mol never takes a % code', first('Glycosylated Hemoglobin', 'mmol/mol').candidates.every(c => !['4548-4', '17856-6'].includes(c.code)), JSON.stringify(first('Glycosylated Hemoglobin', 'mmol/mol')));
 check('HbA1c in % still matches', code('Glycosylated Hemoglobin', '%') === '4548-4');
+// Names from Anirudh's reports, 20 Nov 2026.
+check('"Glycosylated" alone (a wrapped name) is HbA1c in %', code('*Glycosylated', '%') === '4548-4' && code('Glycosylated', 'mmol/mol') !== '4548-4');
+check('APO-A1 as printed', code('APOLIPOPROTEIN - A1 (APO-A1)', 'mg/dL') === '1869-7');
+check('an absolute count in 10³/µL is the count code', code('EOSINOPHILS - ABSOLUTE COUNT', 'X 10³ / μL') === '711-2' && code('Neutrophil-Absolute Count', '10^9/L') === '751-8');
+check('a count unit is a count per volume', loinc.propertyForUnit('X 10³ / μL') === 'NCnc' && loinc.propertyForUnit('/cumm') === 'NCnc' && loinc.propertyForUnit('mg/L') === 'MCnc');
+check('an absolute count printed in % never takes the count code', code('Eosinophils Absolute', '%') !== '711-2');
+check('mean blood glucose is the estimate from HbA1c', code('Mean Blood Glucose', 'mg/dL') === '27353-2');
+check('TT3 and TT4 as printed', code('Tri-Iodothyronine Total (TT3)', 'ng/dL') === '3053-6' && code('Thyroxine - Total (TT4)', 'μg/dL') === '3026-2');
+check('vitamin B-12 with a hyphen', code('VITAMIN B-12', 'pg/mL') === '2132-9');
 check('blood test preferred over urine for a plain name', code('Glucose', 'mg/dL') === '2345-7');
 check('urine named on the report picks the urine code', code('Urine Glucose', 'mg/dL') === '2350-7', JSON.stringify(first('Urine Glucose', 'mg/dL')));
 check('LDL offers both LOINC codes as similar, for staff to choose', (() => {

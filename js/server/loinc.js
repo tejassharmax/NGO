@@ -63,12 +63,22 @@ const UNIT_PROPERTIES = [
   [/^(?:iu|u)\/l$/, 'CCnc'], // U/L, IU/L (enzymes)
   [/^(?:g|gm|mg|ug|mcg|ng|pg)\/(?:dl|ml|l)$|^(?:g|gm|mg)%$/, 'MCnc'], // mg/dL, ng/mL, gm%
   [/^mm\/(?:hr|h|1sthr)$/, 'Vel'], // mm/hr (ESR)
-  [/^mmol\/mol$/, 'SFr'] // HbA1c in IFCC units; the % codes are mass fractions
+  [/^mmol\/mol$/, 'SFr'], // HbA1c in IFCC units; the % codes are mass fractions
+  // Cell counts: x10³/µL, 10^3/uL, /cumm, cells/µL (absolute counts).
+  [/^(?:x?10(?:\^|\*\*?)?[369]|x?10[³⁶⁹])?\/(?:ul|mm3|cumm|cmm|l)$|^cells\/(?:ul|cumm|mm3)$/, 'NCnc']
 ];
+
+/**
+ * A value in % is a fraction of something (mass, volume, number or substance
+ * fraction): it never takes a per-volume code such as an absolute count.
+ */
+function isPercent(unit) {
+  return String(unit || '').trim() === '%';
+}
 
 /** The LOINC property a printed unit implies, or '' when the unit does not decide it. */
 function propertyForUnit(unit) {
-  const u = String(unit || '').toLowerCase().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
+  const u = String(unit || '').toLowerCase().replace(/[µμ]/g, 'u').replace(/[×]/g, 'x').replace(/\s+/g, '');
   const hit = UNIT_PROPERTIES.find(([pattern]) => pattern.test(u));
   return hit ? hit[1] : '';
 }
@@ -132,7 +142,7 @@ function asCandidate(t) {
 }
 
 /** Index codes for one printed name, best first. */
-function fromIndex(forms, prop, printed) {
+function fromIndex(forms, prop, printed, unit = '') {
   const idx = loadIndex();
   if (!idx) return { how: 'none', candidates: [] };
   const hits = new Set();
@@ -152,6 +162,11 @@ function fromIndex(forms, prop, printed) {
   if (!list.length) return { how: 'none', candidates: [] };
   const quantitative = list.filter(t => t.scale === 'Qn');
   if (quantitative.length) list = quantitative;
+  if (isPercent(unit)) {
+    // Never a per-volume code (counts, mass or moles per volume) for a value in %.
+    list = list.filter(t => !/Cnc$/.test(t.prop || ''));
+    if (!list.length) return { how: 'none', candidates: [] };
+  }
   if (prop) {
     // The printed unit decides the property. No code in that unit means no
     // match: a code for the same test in another unit would be a wrong code
@@ -190,11 +205,11 @@ function match(items, remembered = new Map()) {
     for (const f of otherSample ? [] : forms) {
       const c = commonByName.get(f);
       // A common test in another unit (glucose in mmol/L) is a different code.
-      if (c && (!prop || prop === c.prop)) {
+      if (c && (!prop || prop === c.prop) && !(isPercent(unit) && !/Fr$/.test(c.prop))) {
         return { name, unit, how: 'common', candidates: [{ code: c.code, name: c.name }] };
       }
     }
-    return { name, unit, ...fromIndex(forms, prop, printed) };
+    return { name, unit, ...fromIndex(forms, prop, printed, unit) };
   });
 }
 
