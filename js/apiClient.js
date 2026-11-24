@@ -49,5 +49,12 @@ export async function apiFetch(path, options = {}) {
   const token = await getIdToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  return fetch(path, { ...options, headers });
+  const res = await fetch(path, { ...options, headers });
+  // The server's 7-day limit (js/server/auth.js): sign out here too.
+  if (res.status === 401 && token) {
+    res.clone().json().then(body => {
+      if (body && body.code === 'session-expired') window.dispatchEvent(new Event('ayusha:session-expired'));
+    }).catch(() => {});
+  }
+  return res;
 }

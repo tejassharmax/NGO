@@ -11,6 +11,7 @@ import { familyOverviewContent, familyMembersContent, familyMemberContent, famil
 import { clinicalSectionHTML } from './clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
 import { maskedValueHTML, isMaskedValue } from './reveal.js';
+import { canViewFeedback } from './feedback.js';
 
 /* ═══════════════════════════════════════════════════════
    NAVIGATION
@@ -29,7 +30,8 @@ const pageTitles = {
   'register-child': 'Register child',
   documents: 'Health records & documents',
   reports: 'Health reports',
-  settings: 'Settings'
+  settings: 'Settings',
+  feedback: 'Feedback inbox'
 };
 
 /** A family space has its own menu; the routes are the same, so links work in both. */
@@ -45,7 +47,8 @@ const familyPageTitles = {
   'child-profile': 'Health profile',
   'register-child': 'Add family member',
   documents: 'Reports & documents',
-  settings: 'Settings'
+  settings: 'Settings',
+  feedback: 'Feedback inbox'
 };
 
 function navItem(item, active) {
@@ -112,7 +115,7 @@ export function shell(page, content) {
   return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark">${icon('heartPulse')}</span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
-      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a></nav>
+      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a>${canViewFeedback() ? `<a class="nav-item ${page === 'feedback' ? 'nav-item--active' : ''}" href="${pagePath('feedback')}">${icon('mail')}<span class="nav-item__text">Feedback inbox</span></a>` : ''}<button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
       <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(role)}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
@@ -1320,11 +1323,18 @@ function renderFamilyPage(page) {
   if (page === 'login') return loginPage();
   if (page === 'appointments') return appointmentsPage();
   if (page === 'settings') return settingsPage();
+  if (page === 'feedback') return feedbackPage();
   // Children's-home pages (growth charts, reports, medicine stock) open the overview.
   // `page` comes from the URL: only the table's own entries count, never
   // inherited names such as "constructor".
   const key = Object.hasOwn(familyPages, page) ? page : 'dashboard';
   return shell(key === 'child_profile' ? 'child-profile' : key, familyPages[key]());
+}
+
+/** The team's feedback inbox (filled by feedback.js); for feedback viewers only. */
+function feedbackPage() {
+  if (!canViewFeedback()) return shell('dashboard', `${heading('Feedback inbox', 'Only the Ayusha team can read feedback.')}`);
+  return shell('feedback', `${heading('Feedback inbox', 'What testers sent with "Send feedback", newest first, with the page and device it came from.')}<section class="feedback-inbox" data-feedback-inbox></section>`);
 }
 
 export function renderPage(page) {
@@ -1340,6 +1350,7 @@ export function renderPage(page) {
     documents: documentsPage,
     reports: reportsPage,
     settings: settingsPage,
+    feedback: feedbackPage,
     growth: growthPage,
     medicines: medicinesPage
   };

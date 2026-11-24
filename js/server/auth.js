@@ -162,8 +162,18 @@ async function verifyIdToken(token) {
   return {
     uid: payload.sub,
     email: String(payload.email || '').trim().toLowerCase(),
-    emailVerified: payload.email_verified === true
+    emailVerified: payload.email_verified === true,
+    // When the person signed in with Google (seconds). Token refreshes keep it.
+    authTime: typeof payload.auth_time === 'number' ? payload.auth_time : null
   };
+}
+
+/** Each sign-in lasts at most this long, however active (Anirudh, 24 Nov 2026). */
+const MAX_SESSION_SECONDS = 7 * 24 * 60 * 60;
+
+/** True when a sign-in from authTime (seconds) has run past the 7-day limit. */
+function sessionTooOld(authTime, nowSec = Math.floor(Date.now() / 1000)) {
+  return typeof authTime === 'number' && nowSec - authTime > MAX_SESSION_SECONDS;
 }
 
 /**
@@ -271,6 +281,10 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Invalid or expired session' });
   }
 
+  if (sessionTooOld(user.authTime)) {
+    return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'session-expired' });
+  }
+
   if (!user.email || !user.emailVerified) {
     return res.status(403).json({ error: 'A verified Google email is required' });
   }
@@ -297,4 +311,4 @@ function requireRole(role, onDenied) {
   };
 }
 
-module.exports = { requireAuth, requireRole, roleFor, verifyIdToken, isAuthorizedEmail, ALLOWED_EMAILS, IS_PRODUCTION, ROLES };
+module.exports = { requireAuth, requireRole, roleFor, verifyIdToken, isAuthorizedEmail, sessionTooOld, MAX_SESSION_SECONDS, ALLOWED_EMAILS, IS_PRODUCTION, ROLES };

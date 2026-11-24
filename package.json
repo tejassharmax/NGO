@@ -10,7 +10,7 @@
     "start:prod": "npm install --omit=dev --no-audit --no-fund && node server.js",
     "setup:firestore": "node scripts/setupFirestore.js",
     "setup:firestore:dry": "node scripts/setupFirestore.js --dry-run",
-    "test": "node scripts/test-blood-parser.mjs && node scripts/test-blood-parser-more.mjs && node scripts/test-record-validation.mjs && node scripts/test-sheet-insurance.mjs && node scripts/test-field-crypto.mjs && node scripts/test-key-tools.mjs && node scripts/test-assistant-tools.mjs && node scripts/test-assistant-sources.mjs && node scripts/test-lab-parser.mjs && node scripts/test-loinc-match.mjs && node scripts/test-lab-results-validation.mjs && node scripts/test-assistant-access.mjs && node scripts/test-person-id.mjs"
+    "test": "node scripts/test-blood-parser.mjs && node scripts/test-blood-parser-more.mjs && node scripts/test-record-validation.mjs && node scripts/test-sheet-insurance.mjs && node scripts/test-field-crypto.mjs && node scripts/test-key-tools.mjs && node scripts/test-assistant-tools.mjs && node scripts/test-assistant-sources.mjs && node scripts/test-lab-parser.mjs && node scripts/test-loinc-match.mjs && node scripts/test-lab-results-validation.mjs && node scripts/test-assistant-access.mjs && node scripts/test-person-id.mjs && node scripts/test-session-timeout.mjs && node scripts/test-feedback.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
