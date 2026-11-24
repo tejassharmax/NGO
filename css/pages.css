@@ -2655,28 +2655,5 @@ body.theme-dark .file-pick__error { color: #fca5a5; }
 body.theme-dark .session-warning__panel { background: #172234; border: 1px solid var(--color-border); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); }
 @media (max-width: 480px) { .session-warning__actions { flex-direction: column-reverse; } .session-warning__actions .button { width: 100%; } }
 
-/* Feedback (js/feedback.js) */
+/* Feedback button (js/feedback.js) */
 .nav-item--button { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-.feedback-form { display: grid; gap: 14px; }
-.feedback-form__message { min-height: 120px; resize: vertical; }
-.feedback-form__error { margin: 0; color: var(--color-danger); font-size: 13px; }
-.feedback-form__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--color-text-muted); font-size: 12.5px; line-height: 1.45; }
-.feedback-form__note svg { flex: 0 0 15px; width: 15px; margin-top: 1px; }
-.feedback-inbox { display: grid; gap: 12px; }
-.feedback-inbox__count, .feedback-inbox__empty { margin: 0; color: var(--color-text-muted); font-size: 13px; }
-.feedback-item { padding: 16px 18px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-.feedback-item.is-done { opacity: 0.62; }
-.feedback-item__head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.feedback-item__type { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--color-surface-muted, #eef2f7); }
-.feedback-item__type--bug { color: #b42318; background: #fef3f2; }
-.feedback-item__type--idea { color: #175cd3; background: #eff8ff; }
-.feedback-item__who { font-size: 13px; font-weight: 600; }
-.feedback-item__when { color: var(--color-text-muted); font-size: 12.5px; }
-.feedback-item__head .button { margin-left: auto; }
-.feedback-item__message { margin: 10px 0 12px; white-space: pre-wrap; line-height: 1.5; }
-.feedback-item__context { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin: 0; padding-top: 10px; border-top: 1px dashed var(--color-border); font-size: 12px; }
-.feedback-item__context dt { color: var(--color-text-muted); }
-.feedback-item__context dd { margin: 0; overflow-wrap: anywhere; }
-body.theme-dark .feedback-item { background: #172234; }
-body.theme-dark .feedback-item__type--bug { color: #fda29b; background: rgba(180, 35, 24, 0.18); }
-body.theme-dark .feedback-item__type--idea { color: #84caff; background: rgba(23, 92, 211, 0.2); }

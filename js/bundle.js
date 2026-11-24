@@ -39346,7 +39346,7 @@
    */
 
 
-  const FIELDS = ['number', 'insurer', 'startDate', 'expiryDate'];
+  const FIELDS$1 = ['number', 'insurer', 'startDate', 'expiryDate'];
 
   function todayISO() {
     const d = new Date();
@@ -39454,10 +39454,10 @@
     return [...list.querySelectorAll('[data-insurance-row]')]
       .map(row => {
         const entry = { id: row.dataset.insId || newEntryId() };
-        FIELDS.forEach(key => { entry[key] = (row.querySelector(`[data-ins-field="${key}"]`)?.value || '').trim(); });
+        FIELDS$1.forEach(key => { entry[key] = (row.querySelector(`[data-ins-field="${key}"]`)?.value || '').trim(); });
         return entry;
       })
-      .filter(entry => FIELDS.some(key => entry[key]));
+      .filter(entry => FIELDS$1.some(key => entry[key]));
   }
 
   /** An entry with any detail needs its ID, and cannot expire before it starts. */
@@ -39465,7 +39465,7 @@
     const get = key => row.querySelector(`[data-ins-field="${key}"]`);
     const number = get('number');
     const expiry = get('expiryDate');
-    const filled = FIELDS.some(key => get(key)?.value.trim());
+    const filled = FIELDS$1.some(key => get(key)?.value.trim());
     number?.setCustomValidity(filled && !number.value.trim() ? 'Enter the Ayushman or insurance ID, or remove this entry.'
       : partlyEditedMask(number) ? PARTLY_EDITED_MESSAGE : '');
     const start = get('startDate')?.value;
@@ -39858,215 +39858,6 @@
     return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
   }
 
-  /**
-   * feedback.js
-   * "Send feedback" for people testing the app before launch (Anirudh, 24 Nov 2026),
-   * and the inbox where the app team reads it.
-   *
-   * With each message the app sends the context needed to act on it, so testers
-   * are not asked "which page? which phone?": the page, app version, device,
-   * screen size, theme and the last error the app hit. Who sent it and from which
-   * space the server takes from the verified sign-in. Health records are never
-   * attached, and nothing goes into a URL: it is a POST to our own server.
-   */
-
-  const VIEWER_KEY = 'chm-feedback-viewer';
-  let lastError = null;
-
-  /** The version in the bundle's own address (index.html: js/bundle.js?v=3.21.0). */
-  function appVersion(doc = document) {
-    const src = [...doc.scripts].map(s => s.getAttribute('src') || '').find(s => /bundle\.js/.test(s)) || '';
-    return (/[?&]v=([\w.-]+)/.exec(src) || [])[1] || 'unknown';
-  }
-
-  /**
-   * The context sent with a message. Pure apart from what it is given, for tests.
-   * The route keeps its query names but not their values beyond the first 120
-   * characters, and never the page's origin.
-   */
-  function feedbackContext({ hash = '', version = '', userAgent = '', width = 0, height = 0, spaceType = '', online = true, theme = '', error = null, language = '' } = {}) {
-    return {
-      route: String(hash || '#/').slice(0, 120),
-      version: String(version || 'unknown'),
-      userAgent: String(userAgent).slice(0, 300),
-      viewport: width && height ? `${width}x${height}` : '',
-      spaceType,
-      online: online ? 'yes' : 'no',
-      theme,
-      language: String(language || ''),
-      lastError: error ? String(error.message || '').slice(0, 300) : '',
-      lastErrorAt: error ? new Date(error.at).toISOString() : ''
-    };
-  }
-
-  function currentContext() {
-    return feedbackContext({
-      hash: window.location.hash,
-      version: appVersion(),
-      userAgent: navigator.userAgent,
-      width: window.innerWidth,
-      height: window.innerHeight,
-      spaceType: isFamilySpace() ? 'family' : 'home',
-      online: navigator.onLine,
-      theme: document.body.classList.contains('theme-dark') ? 'dark' : 'light',
-      language: navigator.language,
-      error: lastError
-    });
-  }
-
-  function rememberError(message) {
-    if (!message) return;
-    lastError = { message: String(message), at: Date.now() };
-  }
-
-  function openFeedbackDialog() {
-    const body = `
-    <form class="feedback-form" data-feedback-form novalidate>
-      <label class="field"><span class="field__label">What is it about?</span>
-        <select class="select" name="type">
-          <option value="bug">Something isn't working</option>
-          <option value="idea">An idea or a wish</option>
-          <option value="other">Something else</option>
-        </select>
-      </label>
-      <label class="field"><span class="field__label">Tell us what happened *</span>
-        <textarea class="input feedback-form__message" name="message" rows="5" maxlength="2000" required placeholder="What did you do, what did you expect, and what happened instead?"></textarea>
-      </label>
-      <p class="feedback-form__error" data-feedback-error role="alert" hidden></p>
-      <p class="feedback-form__note">${icon('shield')}We also send the page you're on, the app version and your device type, so we can find the problem. No health records are sent.</p>
-    </form>`;
-    modal({
-      title: 'Send feedback',
-      body,
-      confirmText: 'Send',
-      onConfirm: () => {
-        send$1();
-        return false;
-      }
-    });
-    document.querySelector('[data-feedback-form] textarea')?.focus();
-  }
-
-  async function send$1() {
-    const form = document.querySelector('[data-feedback-form]');
-    if (!form) return;
-    const button = document.querySelector('[data-modal-confirm]');
-    const error = form.querySelector('[data-feedback-error]');
-    const message = form.message.value.trim();
-    if (!message) {
-      error.textContent = 'Write a few words about what happened.';
-      error.hidden = false;
-      form.message.focus();
-      return;
-    }
-    error.hidden = true;
-    if (button) { button.disabled = true; button.textContent = 'Sending…'; }
-    try {
-      const res = await apiFetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: form.type.value, message, context: currentContext() })
-      });
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(out.error || 'Your feedback could not be sent. Please try again.');
-      closeModal();
-      toast('Thank you', 'Your feedback has reached the Ayusha team.');
-    } catch (err) {
-      error.textContent = err.message;
-      error.hidden = false;
-      if (button) { button.disabled = false; button.textContent = 'Send'; }
-    }
-  }
-
-  /** Whether this account may read feedback (asked once per tab after sign-in). */
-  function canViewFeedback() {
-    try { return sessionStorage.getItem(VIEWER_KEY) === 'yes'; } catch (e) { return false; }
-  }
-
-  async function loadFeedbackAccess() {
-    try {
-      const res = await apiFetch('/api/feedback/access');
-      const out = await res.json().catch(() => ({}));
-      sessionStorage.setItem(VIEWER_KEY, out.canView ? 'yes' : 'no');
-      return !!out.canView;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  const TYPE_LABELS = { bug: 'Not working', idea: 'Idea', other: 'Other' };
-
-  function when(iso) {
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
-
-  function itemHTML(f) {
-    const c = f.context || {};
-    const details = [
-      ['Page', c.route], ['App version', c.version], ['Space', `${f.spaceName || f.space || ''}${c.spaceType ? ` (${c.spaceType})` : ''}`],
-      ['Screen', c.viewport], ['Theme', c.theme], ['Online', c.online], ['Language', c.language], ['Device', c.userAgent],
-      ['Last error', c.lastError ? `${c.lastError}${c.lastErrorAt ? ` (${when(c.lastErrorAt)})` : ''}` : '']
-    ].filter(([, v]) => v);
-    return `<article class="feedback-item ${f.status === 'done' ? 'is-done' : ''}">
-    <header class="feedback-item__head">
-      <span class="feedback-item__type feedback-item__type--${escapeHTML$1(f.type || 'other')}">${escapeHTML$1(TYPE_LABELS[f.type] || 'Other')}</span>
-      <span class="feedback-item__who">${escapeHTML$1(f.email || '')}${f.role ? ` · ${escapeHTML$1(f.role)}` : ''}</span>
-      <time class="feedback-item__when">${escapeHTML$1(when(f.createdAt))}</time>
-      <button type="button" class="button button--sm ${f.status === 'done' ? '' : 'button--ghost'}" data-feedback-status="${escapeHTML$1(f.id)}" data-next="${f.status === 'done' ? 'new' : 'done'}">${f.status === 'done' ? 'Reopen' : 'Mark done'}</button>
-    </header>
-    <p class="feedback-item__message">${escapeHTML$1(f.message || '')}</p>
-    <dl class="feedback-item__context">${details.map(([k, v]) => `<div><dt>${escapeHTML$1(k)}</dt><dd>${escapeHTML$1(v)}</dd></div>`).join('')}</dl>
-  </article>`;
-  }
-
-  /** Fill the inbox page (router.js draws its frame). */
-  async function loadFeedbackInbox() {
-    const box = document.querySelector('[data-feedback-inbox]');
-    if (!box) return;
-    box.innerHTML = '<p class="feedback-inbox__empty">Loading feedback…</p>';
-    try {
-      const res = await apiFetch('/api/feedback');
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(out.error || 'Could not load feedback.');
-      const items = Array.isArray(out.items) ? out.items : [];
-      const open = items.filter(f => f.status !== 'done').length;
-      box.innerHTML = items.length
-        ? `<p class="feedback-inbox__count">${items.length} message${items.length === 1 ? '' : 's'}, ${open} open</p>${items.map(itemHTML).join('')}`
-        : '<p class="feedback-inbox__empty">No feedback yet. Messages sent with "Send feedback" will appear here.</p>';
-    } catch (err) {
-      box.innerHTML = `<p class="feedback-inbox__empty">${escapeHTML$1(err.message)}</p>`;
-    }
-  }
-
-  let ready$1 = false;
-
-  /** Event handlers (call once). */
-  function initFeedback() {
-    if (ready$1) return;
-    ready$1 = true;
-    window.addEventListener('error', e => rememberError(e && (e.message || (e.error && e.error.message))));
-    window.addEventListener('unhandledrejection', e => rememberError(e && e.reason && (e.reason.message || String(e.reason))));
-    document.addEventListener('click', async event => {
-      if (event.target.closest('[data-feedback-open]')) {
-        event.preventDefault();
-        openFeedbackDialog();
-        return;
-      }
-      const status = event.target.closest('[data-feedback-status]');
-      if (status) {
-        status.disabled = true;
-        const res = await apiFetch(`/api/feedback/${encodeURIComponent(status.dataset.feedbackStatus)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: status.dataset.next })
-        }).catch(() => null);
-        if (!res || !res.ok) toast('Not changed', 'That change could not be saved. Please try again.');
-        loadFeedbackInbox();
-      }
-    });
-  }
-
   /* ═══════════════════════════════════════════════════════
      NAVIGATION
      ═══════════════════════════════════════════════════════ */
@@ -40084,8 +39875,7 @@
     'register-child': 'Register child',
     documents: 'Health records & documents',
     reports: 'Health reports',
-    settings: 'Settings',
-    feedback: 'Feedback inbox'
+    settings: 'Settings'
   };
 
   /** A family space has its own menu; the routes are the same, so links work in both. */
@@ -40101,8 +39891,7 @@
     'child-profile': 'Health profile',
     'register-child': 'Add family member',
     documents: 'Reports & documents',
-    settings: 'Settings',
-    feedback: 'Feedback inbox'
+    settings: 'Settings'
   };
 
   function navItem(item, active) {
@@ -40169,7 +39958,7 @@
     return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark">${icon('heartPulse')}</span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
-      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a>${canViewFeedback() ? `<a class="nav-item ${page === 'feedback' ? 'nav-item--active' : ''}" href="${pagePath('feedback')}">${icon('mail')}<span class="nav-item__text">Feedback inbox</span></a>` : ''}<button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
+      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
       <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(role)}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
@@ -41353,18 +41142,11 @@
     if (page === 'login') return loginPage();
     if (page === 'appointments') return appointmentsPage();
     if (page === 'settings') return settingsPage();
-    if (page === 'feedback') return feedbackPage();
     // Children's-home pages (growth charts, reports, medicine stock) open the overview.
     // `page` comes from the URL: only the table's own entries count, never
     // inherited names such as "constructor".
     const key = Object.hasOwn(familyPages, page) ? page : 'dashboard';
     return shell(key === 'child_profile' ? 'child-profile' : key, familyPages[key]());
-  }
-
-  /** The team's feedback inbox (filled by feedback.js); for feedback viewers only. */
-  function feedbackPage() {
-    if (!canViewFeedback()) return shell('dashboard', `${heading('Feedback inbox', 'Only the Ayusha team can read feedback.')}`);
-    return shell('feedback', `${heading('Feedback inbox', 'What testers sent with "Send feedback", newest first, with the page and device it came from.')}<section class="feedback-inbox" data-feedback-inbox></section>`);
   }
 
   function renderPage(page) {
@@ -41380,7 +41162,6 @@
       documents: documentsPage,
       reports: reportsPage,
       settings: settingsPage,
-      feedback: feedbackPage,
       growth: growthPage,
       medicines: medicinesPage
     };
@@ -42245,6 +42026,100 @@
     } finally {
       clearSession();
     }
+  }
+
+  /**
+   * feedback.js
+   * "Send feedback" for people testing the app before launch (Anirudh, 24 Nov 2026).
+   * Opens the team's Google Form ("Ayusha Health Feedback", responses in a Google
+   * Sheet) with the context already filled in, so testers only write what
+   * happened: the page, the app version, the device and the last error.
+   *
+   * What goes into the link is kept free of personal data, because a link can end
+   * up in browser history and logs: no email (the form collects the verified
+   * Google email itself), no names, and person IDs and query values are removed
+   * from the page.
+   */
+  const FORM_URL = 'https://docs.google.com/forms/d/18I8eJWBfEuyXIB3VTviSwVT_RiRqUtCTfpbggBwQSAQ/viewform';
+  const FIELDS = {
+    page: 'entry.1837478964',
+    version: 'entry.653355074',
+    device: 'entry.765450810',
+    lastError: 'entry.663334118'
+  };
+
+  let lastError = null;
+
+  /** The version in the bundle's own address (index.html: js/bundle.js?v=3.22.0). */
+  function appVersion(doc = document) {
+    const src = [...doc.scripts].map(s => s.getAttribute('src') || '').find(s => /bundle\.js/.test(s)) || '';
+    return (/[?&]v=([\w.-]+)/.exec(src) || [])[1] || 'unknown';
+  }
+
+  /** Person IDs (FM-4631, CH-1234, HR-…) and email addresses, removed from text that goes into a link. */
+  function scrubForLink(text) {
+    return String(text || '')
+      .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+      .replace(/\b(?:FM|CH|HR|GR|AP|DOC)-[\w-]+/gi, '[id]');
+  }
+
+  /** "#/child-profile?id=FM-4631" -> "#/child-profile": the page only. */
+  function pageOnly(hash) {
+    return scrubForLink(String(hash || '#/').split('?')[0]).slice(0, 80) || '#/';
+  }
+
+  /** "Chrome 156 · Windows · 977x800 · dark", from the user agent and screen. */
+  function deviceSummary({ userAgent = '', width = 0, height = 0, theme = '', online = true } = {}) {
+    const ua = String(userAgent);
+    const browser = (/(Edg|OPR|Firefox|Chrome|Safari)\/(\d+)/.exec(ua) || [])
+      .slice(1, 3).join(' ').replace(/^Edg/, 'Edge').replace(/^OPR/, 'Opera');
+    const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    return [browser, os, width && height ? `${width}x${height}` : '', theme, online ? '' : 'offline'].filter(Boolean).join(' · ');
+  }
+
+  /** The pre-filled form address. Pure, for tests. */
+  function feedbackFormUrl({ hash = '', version = '', device = '', error = null } = {}) {
+    const params = new URLSearchParams({ usp: 'pp_url' });
+    params.set(FIELDS.page, pageOnly(hash));
+    params.set(FIELDS.version, String(version || 'unknown'));
+    if (device) params.set(FIELDS.device, device);
+    if (error && error.message) params.set(FIELDS.lastError, scrubForLink(error.message).slice(0, 200));
+    return `${FORM_URL}?${params.toString()}`;
+  }
+
+  function rememberError(message) {
+    if (message) lastError = { message: String(message), at: Date.now() };
+  }
+
+  function openFeedbackForm() {
+    const url = feedbackFormUrl({
+      hash: window.location.hash,
+      version: appVersion(),
+      device: deviceSummary({
+        userAgent: navigator.userAgent,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        theme: document.body.classList.contains('theme-dark') ? 'dark' : 'light',
+        online: navigator.onLine
+      }),
+      error: lastError
+    });
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  let ready$1 = false;
+
+  /** Event handlers (call once). */
+  function initFeedback() {
+    if (ready$1) return;
+    ready$1 = true;
+    window.addEventListener('error', e => rememberError(e && (e.message || (e.error && e.error.message))));
+    window.addEventListener('unhandledrejection', e => rememberError(e && e.reason && (e.reason.message || String(e.reason))));
+    document.addEventListener('click', event => {
+      if (!event.target.closest('[data-feedback-open]')) return;
+      event.preventDefault();
+      openFeedbackForm();
+    });
   }
 
   /**
@@ -44669,7 +44544,6 @@
     stopSessionTimeout();
     return clearLocalRecords().then(logoutUser).then(() => {
       forgetSpaceType();
-      try { sessionStorage.removeItem('chm-feedback-viewer'); } catch (e) { /* nothing stored */ }
       toast(title, message);
       window.location.hash = '#/login';
       if (renderCurrentPage) renderCurrentPage();
@@ -44814,8 +44688,6 @@
 
       startSessionTimeout({ onEnd: endSession, signedInAt });
       initFeedback();
-      // Whether to show the Feedback inbox: asked once per tab.
-      try { if (sessionStorage.getItem('chm-feedback-viewer') === null) await loadFeedbackAccess(); } catch (e) { /* not shown */ }
 
       page = getActivePage();
       if (page === 'login') {
@@ -44883,7 +44755,6 @@
         initFormListeners();
         if (page === 'child-profile') applyReportPrefill();
         if (page === 'settings') initGeminiCard();
-        if (page === 'feedback') loadFeedbackInbox();
         if (page === 'children') {
           // The page is drawn at page 1 in the saved order; match the table state to it.
           currentPage = 1;
@@ -44946,7 +44817,6 @@
         'documents': 'dashboard',
         'reports': 'dashboard',
         'settings': 'dashboard',
-        'feedback': 'dashboard',
         'growth': 'dashboard',
         'medicines': 'dashboard'
       };
