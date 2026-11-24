@@ -10,7 +10,7 @@ import { initChart } from './chart.js';
 import { loginWithGoogle, logoutUser } from './auth.js';
 import { isSessionActive, clearSession, signedInAt } from './session.js';
 import { startSessionTimeout, stopSessionTimeout } from './sessionTimeout.js';
-import { initFeedback, loadFeedbackAccess, loadFeedbackInbox } from './feedback.js';
+import { initFeedback } from './feedback.js';
 import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './space.js';
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
@@ -43,7 +43,6 @@ function signOutNow(title, message) {
   stopSessionTimeout();
   return clearLocalRecords().then(logoutUser).then(() => {
     forgetSpaceType();
-    try { sessionStorage.removeItem('chm-feedback-viewer'); } catch (e) { /* nothing stored */ }
     toast(title, message);
     window.location.hash = '#/login';
     if (renderCurrentPage) renderCurrentPage();
@@ -188,8 +187,6 @@ function endSession(reason) {
 
     startSessionTimeout({ onEnd: endSession, signedInAt });
     initFeedback();
-    // Whether to show the Feedback inbox: asked once per tab.
-    try { if (sessionStorage.getItem('chm-feedback-viewer') === null) await loadFeedbackAccess(); } catch (e) { /* not shown */ }
 
     page = getActivePage();
     if (page === 'login') {
@@ -257,7 +254,6 @@ function endSession(reason) {
       initFormListeners();
       if (page === 'child-profile') applyReportPrefill();
       if (page === 'settings') initGeminiCard();
-      if (page === 'feedback') loadFeedbackInbox();
       if (page === 'children') {
         // The page is drawn at page 1 in the saved order; match the table state to it.
         currentPage = 1;
@@ -320,7 +316,6 @@ document.addEventListener('click', (event) => {
       'documents': 'dashboard',
       'reports': 'dashboard',
       'settings': 'dashboard',
-      'feedback': 'dashboard',
       'growth': 'dashboard',
       'medicines': 'dashboard'
     };
