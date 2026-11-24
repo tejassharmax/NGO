@@ -8,7 +8,9 @@ import { saveChild } from './form.js';
 import { pagePath, icon, escapeHTML, formatDate, showProgressBar, hideProgressBar } from './utils.js';
 import { initChart } from './chart.js';
 import { loginWithGoogle, logoutUser } from './auth.js';
-import { isSessionActive, clearSession } from './session.js';
+import { isSessionActive, clearSession, signedInAt } from './session.js';
+import { startSessionTimeout, stopSessionTimeout } from './sessionTimeout.js';
+import { initFeedback, loadFeedbackAccess, loadFeedbackInbox } from './feedback.js';
 import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './space.js';
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
@@ -35,6 +37,25 @@ let lastSilentPullTime = 0;
 
 // ─── Authentication Guard & Async App Start ───
 let renderCurrentPage = null;
+
+/** Sign out: save what is unsaved, clear this tab's records, return to the login page. */
+function signOutNow(title, message) {
+  stopSessionTimeout();
+  return clearLocalRecords().then(logoutUser).then(() => {
+    forgetSpaceType();
+    try { sessionStorage.removeItem('chm-feedback-viewer'); } catch (e) { /* nothing stored */ }
+    toast(title, message);
+    window.location.hash = '#/login';
+    if (renderCurrentPage) renderCurrentPage();
+  });
+}
+
+/** The session ran its course (sessionTimeout.js). */
+function endSession(reason) {
+  if (reason === 'idle') return signOutNow('Signed out', "You were signed out after 30 minutes without activity, to keep your family's records private.");
+  if (reason === 'expired' || reason === 'server') return signOutNow('Please sign in again', "For your family's privacy, each sign-in lasts 7 days.");
+  return signOutNow('Signed Out', 'You have been signed out.');
+}
 
 (async () => {
   records.setItem('chm-pending-docs', '[]');
@@ -165,6 +186,11 @@ let renderCurrentPage = null;
       return;
     }
 
+    startSessionTimeout({ onEnd: endSession, signedInAt });
+    initFeedback();
+    // Whether to show the Feedback inbox: asked once per tab.
+    try { if (sessionStorage.getItem('chm-feedback-viewer') === null) await loadFeedbackAccess(); } catch (e) { /* not shown */ }
+
     page = getActivePage();
     if (page === 'login') {
       window.location.hash = '#/';
@@ -231,6 +257,7 @@ let renderCurrentPage = null;
       initFormListeners();
       if (page === 'child-profile') applyReportPrefill();
       if (page === 'settings') initGeminiCard();
+      if (page === 'feedback') loadFeedbackInbox();
       if (page === 'children') {
         // The page is drawn at page 1 in the saved order; match the table state to it.
         currentPage = 1;
@@ -293,6 +320,7 @@ document.addEventListener('click', (event) => {
       'documents': 'dashboard',
       'reports': 'dashboard',
       'settings': 'dashboard',
+      'feedback': 'dashboard',
       'growth': 'dashboard',
       'medicines': 'dashboard'
     };
@@ -418,12 +446,7 @@ document.addEventListener('click', (event) => {
   const signOutBtn = target.closest('[data-sign-out]');
   if (signOutBtn) {
     event.preventDefault();
-    clearLocalRecords().then(logoutUser).then(() => {
-      forgetSpaceType();
-      toast('Signed Out', 'You have been signed out.');
-      window.location.hash = '#/login';
-      if (renderCurrentPage) renderCurrentPage();
-    });
+    signOutNow('Signed Out', 'You have been signed out.');
     return;
   }
 

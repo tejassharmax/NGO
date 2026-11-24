@@ -3,6 +3,8 @@
  * Session state manager for Firebase Authentication & Firestore User Context.
  */
 
+import { markActive, forgetActivity } from './sessionTimeout.js';
+
 const SESSION_KEY = 'chm_firebase_user_session';
 
 /**
@@ -24,6 +26,13 @@ export function saveSession(userData) {
   localStorage.setItem('sample-logged-in', 'true');
   localStorage.setItem('google-user-email', userData.email);
   localStorage.setItem('sample-org-name', userData.ngo || 'Partner NGO');
+  markActive();
+}
+
+/** When this browser signed in (ms), for the 7-day limit, or null. */
+export function signedInAt() {
+  const at = Date.parse((getSession() || {}).loginTimestamp || '');
+  return Number.isFinite(at) ? at : null;
 }
 
 /**
@@ -48,6 +57,7 @@ export function clearSession() {
   localStorage.removeItem('sample-logged-in');
   localStorage.removeItem('google-user-email');
   localStorage.removeItem('sample-org-name');
+  forgetActivity();
 }
 
 /**

@@ -831,6 +831,53 @@ app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (
   }
 });
 
+// Feedback from people testing the app (js/server/feedbackStore.js). Anyone
+// signed in may send it; only feedback viewers may read it.
+const feedback = require('./js/server/feedbackStore');
+const feedbackLimiter = createRateLimiter({ windowMs: 60000, max: 5, message: 'Too much feedback at once. Please wait a minute.' });
+
+app.post('/api/feedback', feedbackLimiter, requireAuth, async (req, res) => {
+  try {
+    const entry = feedback.cleanFeedback(req.body);
+    if (entry.error) return res.status(400).json({ error: entry.error });
+    const tenant = await tenantFor(req);
+    const id = await feedback.saveFeedback(entry, { email: req.user.email, role: req.user.role, spaceSlug: tenant.slug, spaceName: tenant.name });
+    audit(req, 'feedback-sent', { id, type: entry.type });
+    res.json({ ok: true, id });
+  } catch (err) {
+    console.error('[feedback] Saving failed:', err.message);
+    res.status(502).json({ error: 'Your feedback could not be sent. Please try again.' });
+  }
+});
+
+app.get('/api/feedback/access', requireAuth, async (req, res) => {
+  try {
+    res.json({ canView: await feedback.isViewer(req.user.email) });
+  } catch (err) {
+    res.json({ canView: false });
+  }
+});
+
+app.get('/api/feedback', requireAuth, async (req, res) => {
+  try {
+    if (!(await feedback.isViewer(req.user.email))) return res.status(403).json({ error: 'Only the app team can read feedback.' });
+    res.json({ items: await feedback.listFeedback() });
+  } catch (err) {
+    console.error('[feedback] Listing failed:', err.message);
+    res.status(502).json({ error: 'Could not load feedback. Please try again.' });
+  }
+});
+
+app.patch('/api/feedback/:id', requireAuth, async (req, res) => {
+  try {
+    if (!(await feedback.isViewer(req.user.email))) return res.status(403).json({ error: 'Only the app team can change feedback.' });
+    await feedback.setStatus(req.params.id, req.body && req.body.status);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: 'That change could not be made.' });
+  }
+});
+
 // The signed-in person's own Ask Ayusha conversations, kept 90 days.
 app.get('/api/assistant/chats', requireAuth, assistantGate, async (req, res) => {
   try {
