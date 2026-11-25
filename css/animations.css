@@ -273,6 +273,12 @@
   font-weight: 700;
   letter-spacing: -0.4px;
   color: #0f172a;
+  margin-bottom: 4px;
+}
+
+.initial-loader__subtitle {
+  font-size: 13px;
+  color: #64748b;
   margin-bottom: 22px;
 }
 
