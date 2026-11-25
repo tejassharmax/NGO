@@ -47,7 +47,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 38px 44px 34px;
+  padding: 32px 36px 28px;
   border-radius: 26px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -64,9 +64,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100px;
-  margin-top: 10px;
-  margin-bottom: 24px;
+  height: 96px;
+  margin: 0 0 20px;
 }
 .typewriter {
   --blue: #5C86FF;
@@ -269,17 +268,21 @@
 }
 
 .initial-loader__title {
-  font-size: 19px;
+  margin: 0 0 6px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.4px;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
   color: #0f172a;
-  margin-bottom: 4px;
 }
 
 .initial-loader__subtitle {
-  font-size: 13px;
+  max-width: 26ch;
+  margin: 0 0 24px;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: #64748b;
-  margin-bottom: 22px;
+  text-wrap: balance;
 }
 
 .initial-loader__track {
@@ -289,7 +292,7 @@
   background: #e2e8f0;
   overflow: hidden;
   position: relative;
-  margin-bottom: 18px;
+  margin: 0 0 16px;
 }
 
 .initial-loader__bar {
@@ -310,6 +313,7 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
   color: #64748b;
 }
 
