@@ -2676,3 +2676,12 @@ body.theme-dark .feedback-frame__panel { background: #172234; border: 1px solid 
 body.theme-dark .error-notice { color: #fec84b; background: #2a1f0a; border-color: #93370d; }
 body.theme-dark .error-notice__text b { color: #fedf89; }
 @media (max-width: 520px) { .error-notice { flex-wrap: wrap; } .error-notice__text { flex-basis: calc(100% - 40px); } }
+
+/* "A new version is ready" (js/appUpdate.js) */
+.update-notice { position: fixed; z-index: 123; right: 20px; bottom: 20px; display: flex; gap: 12px; align-items: center; width: min(460px, calc(100vw - 32px)); padding: 12px 12px 12px 16px; color: #1e3a5f; background: #eff8ff; border: 1px solid #b2ddff; border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); animation: enter 220ms ease both; }
+.update-notice__text { flex: 1; font-size: 13px; line-height: 1.45; }
+.update-notice__text b { display: block; color: #102a43; }
+.update-notice__close { display: grid; width: 28px; height: 28px; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer; place-items: center; }
+body.theme-dark .update-notice { color: #b2ddff; background: #0b2540; border-color: #1849a9; }
+body.theme-dark .update-notice__text b { color: #eff8ff; }
+@media (max-width: 520px) { .update-notice { right: 16px; bottom: 16px; flex-wrap: wrap; } .update-notice__text { flex-basis: calc(100% - 40px); } }

@@ -11,6 +11,7 @@ import { loginWithGoogle, logoutUser } from './auth.js';
 import { isSessionActive, clearSession, signedInAt } from './session.js';
 import { startSessionTimeout, stopSessionTimeout } from './sessionTimeout.js';
 import { initFeedback } from './feedback.js';
+import { initUpdateCheck } from './appUpdate.js';
 import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './space.js';
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
@@ -186,7 +187,10 @@ function endSession(reason) {
     }
 
     startSessionTimeout({ onEnd: endSession, signedInAt });
-    initFeedback();
+    initFeedback({
+      sendErrorLog: entry => apiFetch('/api/client-errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) })
+    });
+    initUpdateCheck();
 
     page = getActivePage();
     if (page === 'login') {

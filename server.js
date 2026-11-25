@@ -831,6 +831,39 @@ app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (
   }
 });
 
+// Crashes in the browser, sent by the app on its own (js/server/clientErrors.js).
+const clientErrors = require('./js/server/clientErrors');
+const clientErrorLimiter = createRateLimiter({ windowMs: 60000, max: 20, message: 'Too many error reports.' });
+
+app.post('/api/client-errors', clientErrorLimiter, requireAuth, async (req, res) => {
+  const entry = clientErrors.cleanError(req.body);
+  if (!entry) return res.status(400).json({ error: 'Nothing to record' });
+  console.warn(`[client-error] v${entry.version} ${entry.page}: ${entry.message}`);
+  try {
+    const tenant = await tenantFor(req);
+    await clientErrors.recordError(entry, { email: req.user.email, space: tenant.slug });
+  } catch (err) {
+    console.error('[client-error] Saving failed:', err.message);
+  }
+  res.json({ ok: true });
+});
+
+// The app version this server is serving, so open tabs can offer "Refresh to
+// update" after a deploy. Read from index.html's bundle address once.
+const SERVED_VERSION = (() => {
+  try {
+    const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+    return (/js\/bundle\.js\?v=([\w.-]+)/.exec(html) || [])[1] || '';
+  } catch (err) {
+    return '';
+  }
+})();
+
+app.get('/api/version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ version: SERVED_VERSION });
+});
+
 // The signed-in person's own Ask Ayusha conversations, kept 90 days.
 app.get('/api/assistant/chats', requireAuth, assistantGate, async (req, res) => {
   try {
