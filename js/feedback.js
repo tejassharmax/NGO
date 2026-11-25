@@ -16,7 +16,7 @@
  */
 import { getSession } from './session.js';
 
-const FORM_URL = 'https://docs.google.com/forms/d/18I8eJWBfEuyXIB3VTviSwVT_RiRqUtCTfpbggBwQSAQ/viewform';
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdywxcizSzYG_HVxAtVDrHozuWYE_CbaaMriO8eJgsKJdGoRw/viewform';
 const FIELDS = {
   about: 'entry.259815930',
   page: 'entry.1837478964',
