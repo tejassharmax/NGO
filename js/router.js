@@ -246,7 +246,7 @@ export function loginPage() {
           <div class="login-card__hero-icon">${icon('stethoscope')}</div>
         </div>
         <h1>Welcome back</h1>
-        <p>Sign in to access the Child Health Management Platform</p>
+        <p>Sign in to your family's or home's health records</p>
 
         <button class="button button--primary tooltip" data-tooltip="Sign in with authorized Google Account" data-google-login type="button" style="width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:12px; font-weight:600; font-size:14px; background: #ffffff; color: #3c4043; border: 1px solid #dadce0; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
           <img src="/google-logo.png" alt="Google Logo" style="width:22px; height:22px; object-fit:contain;" />
