@@ -19,7 +19,7 @@ const url = feedbackFormUrl({
   error: { message: 'Could not save FM-4631 for anirudh@example.com' }
 });
 const q = new URL(url).searchParams;
-check('opens the Ayusha Health Feedback form, pre-filled', url.startsWith('https://docs.google.com/forms/d/18I8eJWBfEuyXIB3VTviSwVT_RiRqUtCTfpbggBwQSAQ/viewform?') && q.get('usp') === 'pp_url');
+check('opens the Ayusha Health Feedback form, pre-filled', url.startsWith('https://docs.google.com/forms/d/e/1FAIpQLSdywxcizSzYG_HVxAtVDrHozuWYE_CbaaMriO8eJgsKJdGoRw/viewform?') && q.get('usp') === 'pp_url');
 check('the page is filled in without its query', q.get('entry.1837478964') === '#/child-profile');
 check('the version and device are filled in', q.get('entry.653355074') === '3.22.0' && /Windows/.test(q.get('entry.765450810')));
 check('the last error is filled in with IDs and emails removed', q.get('entry.663334118') === 'Could not save [id] for [email]');
