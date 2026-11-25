@@ -39,7 +39,7 @@ export function appVersion(doc = document) {
 /** Person IDs (FM-4631, CH-1234, HR-…) and email addresses, removed from text that goes into the form. */
 export function scrubForLink(text) {
   return String(text || '')
-    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+    .replace(/[^\s@()<>\[\],;:"']+@[^\s@()<>\[\],;:"']+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/\b(?:FM|CH|HR|GR|AP|DOC)-[\w-]+/gi, '[id]');
 }
 
@@ -180,18 +180,56 @@ export function offerBugReport(message) {
   window.setTimeout(() => notice.remove(), 14500);
 }
 
+/* ---------- Sent on its own, without anyone pressing "Report it" ---------- */
+
+const MAX_LOGGED_PER_PAGE_LOAD = 10;
+let sendErrorLog = null; // set by initFeedback: posts an entry to /api/client-errors
+const logged = new Set();
+
+/** What the app sends about a crash: the error and where, nothing about anyone's records. Pure, for tests. */
+export function errorLogEntry({ message = '', hash = '', version = '', device = '' } = {}) {
+  return {
+    message: scrubForLink(message).slice(0, 300),
+    page: pageOnly(hash),
+    version: String(version || 'unknown'),
+    device: String(device || '').slice(0, 120)
+  };
+}
+
+function logError(message) {
+  const key = String(message).slice(0, 160);
+  if (logged.has(key) || logged.size >= MAX_LOGGED_PER_PAGE_LOAD) return;
+  logged.add(key);
+  const entry = errorLogEntry({
+    message,
+    hash: window.location.hash,
+    version: appVersion(),
+    device: deviceSummary({ userAgent: navigator.userAgent, width: window.innerWidth, height: window.innerHeight, online: navigator.onLine })
+  });
+  if (!sendErrorLog) return;
+  Promise.resolve()
+    .then(() => sendErrorLog(entry))
+    .catch(() => { /* never let reporting an error cause another */ });
+}
+
 function onError(message, filename) {
   if (!message) return;
   lastError = { message: String(message), at: Date.now() };
-  if (isReportable({ message, filename }, window.location.origin)) offerBugReport(message);
+  if (!isReportable({ message, filename }, window.location.origin)) return;
+  logError(message);
+  offerBugReport(message);
 }
 
 let ready = false;
 
-/** Event handlers (call once). */
-export function initFeedback() {
+/**
+ * Event handlers (call once).
+ * @param {{sendErrorLog?: (entry: object) => Promise<any>}} [options] how crashes reach the server
+ */
+export function initFeedback({ sendErrorLog: send = null } = {}) {
   if (ready) return;
   ready = true;
+  sendErrorLog = send;
   window.addEventListener('error', e => {
     // A failed image or script load is an error event on an element, not code that broke.
     if (!e || e.target !== window && !(e instanceof ErrorEvent)) return;

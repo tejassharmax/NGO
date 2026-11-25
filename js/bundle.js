@@ -34714,7 +34714,7 @@
   const ABSOLUTE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
   const ACTIVITY_KEY$1 = 'chm_last_activity';
-  const CHECK_EVERY_MS = 5000;
+  const CHECK_EVERY_MS$1 = 5000;
   const SAVE_ACTIVITY_EVERY_MS = 15000;
   const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'wheel'];
 
@@ -34750,7 +34750,7 @@
     try { localStorage.removeItem(ACTIVITY_KEY$1); } catch (e) { /* nothing to forget */ }
   }
 
-  let timer = null;
+  let timer$1 = null;
   let lastSaved = 0;
   let onEndCallback = null;
   let getSignedInAt = () => null;
@@ -34801,7 +34801,7 @@
     box.querySelector('[data-session-seconds]').textContent = String(seconds);
   }
 
-  function check() {
+  function check$1() {
     const { state, msLeft } = sessionState({ now: Date.now(), lastActivity: readNumber(ACTIVITY_KEY$1), signedInAt: getSignedInAt() });
     if (state === 'idle' || state === 'expired') { end(state); return; }
     if (state === 'warning') showWarning(msLeft);
@@ -34823,13 +34823,13 @@
   function startSessionTimeout({ onEnd, signedInAt }) {
     onEndCallback = onEnd;
     getSignedInAt = signedInAt;
-    if (timer) return;
+    if (timer$1) return;
     if (!readNumber(ACTIVITY_KEY$1)) markActive();
     ACTIVITY_EVENTS.forEach(type => window.addEventListener(type, onActivity, { passive: true, capture: true }));
-    document.addEventListener('visibilitychange', check);
+    document.addEventListener('visibilitychange', check$1);
     window.addEventListener('ayusha:session-expired', onServerExpired);
-    timer = window.setInterval(check, CHECK_EVERY_MS);
-    check();
+    timer$1 = window.setInterval(check$1, CHECK_EVERY_MS$1);
+    check$1();
   }
 
   function onServerExpired() {
@@ -34837,10 +34837,10 @@
   }
 
   function stopSessionTimeout() {
-    if (timer) window.clearInterval(timer);
-    timer = null;
+    if (timer$1) window.clearInterval(timer$1);
+    timer$1 = null;
     ACTIVITY_EVENTS.forEach(type => window.removeEventListener(type, onActivity, { capture: true }));
-    document.removeEventListener('visibilitychange', check);
+    document.removeEventListener('visibilitychange', check$1);
     window.removeEventListener('ayusha:session-expired', onServerExpired);
     removeWarning();
   }
@@ -42068,7 +42068,7 @@
   /** Person IDs (FM-4631, CH-1234, HR-…) and email addresses, removed from text that goes into the form. */
   function scrubForLink(text) {
     return String(text || '')
-      .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]')
+      .replace(/[^\s@()<>\[\],;:"']+@[^\s@()<>\[\],;:"']+\.[A-Za-z]{2,}/g, '[email]')
       .replace(/\b(?:FM|CH|HR|GR|AP|DOC)-[\w-]+/gi, '[id]');
   }
 
@@ -42209,18 +42209,56 @@
     window.setTimeout(() => notice.remove(), 14500);
   }
 
+  /* ---------- Sent on its own, without anyone pressing "Report it" ---------- */
+
+  const MAX_LOGGED_PER_PAGE_LOAD = 10;
+  let sendErrorLog = null; // set by initFeedback: posts an entry to /api/client-errors
+  const logged = new Set();
+
+  /** What the app sends about a crash: the error and where, nothing about anyone's records. Pure, for tests. */
+  function errorLogEntry({ message = '', hash = '', version = '', device = '' } = {}) {
+    return {
+      message: scrubForLink(message).slice(0, 300),
+      page: pageOnly(hash),
+      version: String(version || 'unknown'),
+      device: String(device || '').slice(0, 120)
+    };
+  }
+
+  function logError(message) {
+    const key = String(message).slice(0, 160);
+    if (logged.has(key) || logged.size >= MAX_LOGGED_PER_PAGE_LOAD) return;
+    logged.add(key);
+    const entry = errorLogEntry({
+      message,
+      hash: window.location.hash,
+      version: appVersion(),
+      device: deviceSummary({ userAgent: navigator.userAgent, width: window.innerWidth, height: window.innerHeight, online: navigator.onLine })
+    });
+    if (!sendErrorLog) return;
+    Promise.resolve()
+      .then(() => sendErrorLog(entry))
+      .catch(() => { /* never let reporting an error cause another */ });
+  }
+
   function onError(message, filename) {
     if (!message) return;
     lastError = { message: String(message), at: Date.now() };
-    if (isReportable({ message, filename }, window.location.origin)) offerBugReport(message);
+    if (!isReportable({ message, filename }, window.location.origin)) return;
+    logError(message);
+    offerBugReport(message);
   }
 
   let ready$1 = false;
 
-  /** Event handlers (call once). */
-  function initFeedback() {
+  /**
+   * Event handlers (call once).
+   * @param {{sendErrorLog?: (entry: object) => Promise<any>}} [options] how crashes reach the server
+   */
+  function initFeedback({ sendErrorLog: send = null } = {}) {
     if (ready$1) return;
     ready$1 = true;
+    sendErrorLog = send;
     window.addEventListener('error', e => {
       // A failed image or script load is an error event on an element, not code that broke.
       if (!e || e.target !== window && !(e instanceof ErrorEvent)) return;
@@ -42235,6 +42273,59 @@
       event.preventDefault();
       openFeedbackForm();
     });
+  }
+
+  /**
+   * appUpdate.js
+   * "A new version is ready" (Tejas, 25 Nov 2026). After a deploy, tabs that are
+   * already open keep running the old app until they reload, and may hit bugs
+   * that are already fixed. Every few minutes, and when the tab comes back into
+   * view, the app asks the server which version it serves (/api/version). When
+   * it differs from the one running, a notice offers "Refresh". It never reloads
+   * on its own: someone may be halfway through typing a record.
+   */
+
+  const CHECK_EVERY_MS = 5 * 60 * 1000;
+  let timer = null;
+  let offered = '';
+
+  /** True when the server serves a different version than the one running. Pure, for tests. */
+  function isNewer(running, served) {
+    return !!served && true && running !== 'unknown' && served !== running;
+  }
+
+  function offer(version) {
+    if (offered === version || document.querySelector('[data-update-notice]')) return;
+    offered = version;
+    const notice = document.createElement('div');
+    notice.className = 'update-notice';
+    notice.setAttribute('data-update-notice', '');
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = `
+    <span class="update-notice__text"><b>A new version of Ayusha is ready.</b> Refresh to get the latest fixes. Your saved records stay as they are.</span>
+    <button type="button" class="button button--primary button--sm" data-update-refresh>Refresh</button>
+    <button type="button" class="update-notice__close" data-update-dismiss aria-label="Later">✕</button>`;
+    notice.querySelector('[data-update-refresh]').addEventListener('click', () => window.location.reload());
+    notice.querySelector('[data-update-dismiss]').addEventListener('click', () => notice.remove());
+    document.body.appendChild(notice);
+  }
+
+  async function check() {
+    if (document.hidden) return;
+    try {
+      const res = await fetch('/api/version', { cache: 'no-store' });
+      if (!res.ok) return;
+      const { version } = await res.json();
+      if (isNewer(appVersion(), version)) offer(version);
+    } catch (e) {
+      /* offline: try again next time */
+    }
+  }
+
+  function initUpdateCheck() {
+    if (timer) return;
+    timer = window.setInterval(check, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   }
 
   /**
@@ -44802,7 +44893,10 @@
       }
 
       startSessionTimeout({ onEnd: endSession, signedInAt });
-      initFeedback();
+      initFeedback({
+        sendErrorLog: entry => apiFetch('/api/client-errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) })
+      });
+      initUpdateCheck();
 
       page = getActivePage();
       if (page === 'login') {

@@ -1,6 +1,10 @@
 // The "Send feedback" link (js/feedback.js): the Google Form opens with the
 // page, version, device and last error filled in, and nothing personal in it.
-import { feedbackFormUrl, pageOnly, scrubForLink, deviceSummary, isReportable } from '../js/feedback.js';
+import { feedbackFormUrl, pageOnly, scrubForLink, deviceSummary, isReportable, errorLogEntry } from '../js/feedback.js';
+import { isNewer } from '../js/appUpdate.js';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const { cleanError, groupId } = require('../js/server/clientErrors.js');
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -39,6 +43,20 @@ check('a browser extension error does not', !isReportable({ message: 'x is not d
 check('"Script error." (no details) does not', !isReportable({ message: 'Script error.' }, origin));
 check('a dropped connection or cancelled request does not', !isReportable({ message: 'TypeError: Failed to fetch' }, origin) && !isReportable({ message: 'AbortError: The user aborted a request.' }, origin));
 check('the ResizeObserver warning does not', !isReportable({ message: 'ResizeObserver loop completed with undelivered notifications.' }, origin));
+
+// Crashes sent on their own (25 Nov 2026).
+const logEntry = errorLogEntry({ message: 'Cannot save FM-4631 (asha@example.com)', hash: '#/child-profile?id=FM-4631', version: '3.24.0', device: 'Chrome 156 · Windows' });
+check('a crash log keeps the error, page, version and device', logEntry.page === '#/child-profile' && logEntry.version === '3.24.0' && /Windows/.test(logEntry.device));
+check('a crash log has no person ID or email', logEntry.message === 'Cannot save [id] ([email])');
+const stored = cleanError({ message: 'x'.repeat(500), page: '#/', version: '3.24.0', records: [1, 2], email: 'someone@else.com' });
+check('the server keeps only the known fields, cut to size', stored.message.length === 300 && !('records' in stored) && !('email' in stored));
+check('the server refuses an empty error', cleanError({ message: ' ' }) === null && cleanError(null) === null);
+check('the same error on the same version is one group', groupId({ version: '3.24.0', message: 'a' }) === groupId({ version: '3.24.0', message: 'a' }) && groupId({ version: '3.24.0', message: 'a' }) !== groupId({ version: '3.25.0', message: 'a' }));
+
+// "A new version is ready".
+check('a different served version offers a refresh', isNewer('3.23.0', '3.24.0'));
+check('the same version does not', !isNewer('3.24.0', '3.24.0'));
+check('an unknown running or served version does not', !isNewer('unknown', '3.24.0') && !isNewer('3.24.0', ''));
 
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');
