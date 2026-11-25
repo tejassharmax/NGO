@@ -39585,6 +39585,25 @@
     </div>`).join('')}</div>`;
   }
 
+  /** One row of "Recent reports": what it is, whose, when, and a way to open it. */
+  function recentReportRow(d) {
+    const person = personLabel(d.childName || d.child || '');
+    const added = d.uploadDate || formatDate(d.timestamp) || '';
+    const meta = [person, d.docType || d.category, added].filter(Boolean).map(escapeHTML$1).join(' · ');
+    const action = d.driveUrl
+      ? `<a class="button button--sm" href="${escapeHTML$1(d.driveUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHTML$1(d.name || 'report')} in Google Drive">${icon('external')}Open</a>`
+      : `<span class="report-list__status">Not in Drive yet</span>`;
+    return `
+    <li class="report-list__item">
+      <span class="report-list__icon" aria-hidden="true">${icon('file')}</span>
+      <span class="report-list__text">
+        <b class="report-list__name">${escapeHTML$1(d.name || 'Report')}</b>
+        ${meta ? `<span class="report-list__meta">${meta}</span>` : ''}
+      </span>
+      ${action}
+    </li>`;
+  }
+
   /* ─── Overview ─── */
 
   function familyOverviewContent() {
@@ -39627,11 +39646,7 @@
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2><p class="card__caption">The latest reports and documents added</p></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
         ? emptyState('file', 'No reports yet', 'Upload a lab report, prescription or scan and it is saved to your Google Drive.')
-        : `<div class="detail-list detail-list--single">${recentDocs.map(d => `
-            <div class="detail-row">
-              <span><b style="color:var(--color-text);">${escapeHTML$1(d.name || 'Report')}</b><br><span style="font-size:12px;">${escapeHTML$1(d.childName || d.child || '')}${d.docType ? ` · ${escapeHTML$1(d.docType)}` : ''}</span></span>
-              ${d.driveUrl ? `<a class="button button--sm button--ghost" href="${escapeHTML$1(d.driveUrl)}" target="_blank" rel="noopener noreferrer">${icon('external')}Open</a>` : `<b style="font-size:12px; color:var(--color-text-muted);">Not in Drive yet</b>`}
-            </div>`).join('')}</div>`}</div>
+        : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Upcoming appointments</h2><p class="card__caption">Doctor visits and tests that are coming up</p></div><a class="button button--sm" href="${pagePath('appointments')}">Calendar</a></header>
