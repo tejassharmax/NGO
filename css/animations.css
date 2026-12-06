@@ -348,8 +348,10 @@
   --dur-exit: 175ms;    /* anything leaving */
 }
 
-/* Page changes are instant (js/app.js swapPage); .page-enter only runs on first load. */
+/* Page changes: the content fades in quickly, nothing slides (js/app.js swapPage). */
 .no-enter .page-enter { animation: none; }
+.no-enter.page-fade .content { animation: page-fade 160ms var(--ease-out) both; }
+@keyframes page-fade { from { opacity: 0; } }
 .page-enter { animation: enter var(--dur-page) var(--ease-out) both; }
 
 /* Dialogs: fade and rise in, fade and settle out. */

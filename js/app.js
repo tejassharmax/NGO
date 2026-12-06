@@ -88,11 +88,13 @@ function userIsBusy() {
 
 /** Put a new page into #app, keeping the sidebar's scroll. Resolves once it is in the DOM. */
 function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
-  // Instant, like a native app's tabs: no fade or slide between pages.
+  // A new page's content fades in quickly (animations.css .page-fade); no slide.
+  // Quiet redraws (keepScroll) stay still so nothing flickers.
   const sidebarNav = app.querySelector('.sidebar__nav');
   const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
   const pageScroll = window.scrollY;
   app.classList.add('no-enter');
+  app.classList.toggle('page-fade', animate && !keepScroll);
   app.innerHTML = html;
   const nav = app.querySelector('.sidebar__nav');
   if (nav) nav.scrollTop = navScroll;
