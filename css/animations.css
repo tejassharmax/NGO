@@ -348,10 +348,20 @@
   --dur-exit: 175ms;    /* anything leaving */
 }
 
-/* Page changes: the content fades in quickly, nothing slides (js/app.js swapPage). */
+/* Page changes (js/app.js swapPage): the old content dissolves into the new,
+   200ms, no slide. Only during html.page-swap, so Ask Ayusha's own transition
+   is untouched. The top bar and sidebar hold still above the content. */
 .no-enter .page-enter { animation: none; }
-.no-enter.page-fade .content { animation: page-fade 160ms var(--ease-out) both; }
-@keyframes page-fade { from { opacity: 0; } }
+html.page-swap .content { view-transition-name: app-content; }
+html.page-swap .topbar { view-transition-name: app-topbar; }
+html.page-swap .sidebar { view-transition-name: app-sidebar; }
+html.page-swap::view-transition-old(root),
+html.page-swap::view-transition-new(root) { animation: none; }
+html.page-swap::view-transition-group(app-content) { animation-name: none; }
+html.page-swap::view-transition-old(app-content),
+html.page-swap::view-transition-new(app-content) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+html.page-swap::view-transition-group(app-topbar),
+html.page-swap::view-transition-group(app-sidebar) { animation: none; z-index: 1; }
 .page-enter { animation: enter var(--dur-page) var(--ease-out) both; }
 
 /* Dialogs: fade and rise in, fade and settle out. */

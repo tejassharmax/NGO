@@ -44240,7 +44240,7 @@
     /** True when this space may use Ask Ayusha but has not connected its Gemini yet. */
     let setupNeeded = false;
 
-    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion$1 = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     async function initAssistant() {
       try {
@@ -44398,7 +44398,7 @@
       };
       document.body.classList.remove('assistant-open');
       document.querySelectorAll('[data-assistant-open]').forEach(b => b.setAttribute('aria-expanded', 'false'));
-      if (reducedMotion()) done();
+      if (reducedMotion$1()) done();
       else {
         panel.classList.remove('ask--opening');
         panel.classList.add('ask--closing');
@@ -44439,7 +44439,7 @@
 
     /** Runs a change that moves the question box (middle of the screen ↔ bottom) as one smooth move. */
     function morph(change) {
-      if (!document.startViewTransition || reducedMotion() || document.hidden) return change();
+      if (!document.startViewTransition || reducedMotion$1() || document.hidden) return change();
       // A transition the browser skips (for example in a background tab) still runs the change.
       const t = document.startViewTransition(change);
       t.ready.catch(() => {});
@@ -45561,21 +45561,37 @@
     }
 
 
-    /** Put a new page into #app, keeping the sidebar's scroll. Resolves once it is in the DOM. */
+    const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /**
+     * Put a new page into #app, keeping the sidebar's scroll. A new page cross-fades
+     * from the old one (View Transitions, styled under html.page-swap in
+     * animations.css): no blank moment, no slide. Quiet redraws (keepScroll),
+     * reduced motion and older browsers swap instantly. Resolves once it is in the DOM.
+     */
     function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
-      // A new page's content fades in quickly (animations.css .page-fade); no slide.
-      // Quiet redraws (keepScroll) stay still so nothing flickers.
       const sidebarNav = app.querySelector('.sidebar__nav');
       const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
       const pageScroll = window.scrollY;
-      app.classList.add('no-enter');
-      app.classList.toggle('page-fade', animate && !keepScroll);
-      app.innerHTML = html;
-      const nav = app.querySelector('.sidebar__nav');
-      if (nav) nav.scrollTop = navScroll;
-      if (keepScroll) window.scrollTo(0, pageScroll);
-      else if (animate) window.scrollTo(0, 0);
-      return Promise.resolve();
+      const update = () => {
+        app.classList.add('no-enter');
+        app.innerHTML = html;
+        const nav = app.querySelector('.sidebar__nav');
+        if (nav) nav.scrollTop = navScroll;
+        if (keepScroll) window.scrollTo(0, pageScroll);
+        else if (animate) window.scrollTo(0, 0);
+      };
+      if (!animate || keepScroll || reducedMotion() || document.hidden || typeof document.startViewTransition !== 'function') {
+        update();
+        return Promise.resolve();
+      }
+      const root = document.documentElement;
+      root.classList.add('page-swap');
+      const transition = document.startViewTransition(update);
+      // Skipped transitions (hidden tab, another one starting) are not errors.
+      transition.ready.catch(() => {});
+      transition.finished.catch(() => {}).finally(() => root.classList.remove('page-swap'));
+      return transition.updateCallbackDone.catch(() => { if (app.innerHTML !== html) update(); });
     }
 
     /**
