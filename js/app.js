@@ -27,6 +27,14 @@ import { apiFetch } from './apiClient.js';
 import { initInsuranceListeners } from './insurance.js';
 import { initRevealListeners, isAdmin } from './reveal.js';
 import { initAssistant } from './assistant.js';
+import { showAccessDenied } from './signup.js';
+import { openBatchUpload } from './batchUpload.js';
+import { maybeShowSetupWizard } from './setupWizard.js';
+
+/** Several reports at once, for a family (batchUpload.js). */
+function openFamilyBatchUpload() {
+  openBatchUpload({ saveReport: saveFamilyReport });
+}
 
 let assistantStarted = false;
 /** Column the children table is sorted by; null keeps the saved (drag-and-drop) order. */
@@ -258,6 +266,9 @@ function endSession(reason) {
       initFormListeners();
       if (page === 'child-profile') applyReportPrefill();
       if (page === 'settings') initGeminiCard();
+      if (page === 'dashboard' && isFamilySpace()) {
+        maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
+      }
       if (page === 'children') {
         // The page is drawn at page 1 in the saved order; match the table state to it.
         currentPage = 1;
@@ -459,19 +470,7 @@ document.addEventListener('click', (event) => {
         window.location.hash = '#/';
         if (renderCurrentPage) renderCurrentPage();
       } else if (res.errorCode === 'ACCESS_DENIED') {
-        modal({
-          title: 'Access Denied',
-          body: `<div style="text-align:center; padding:16px 8px;">
-              <div style="font-size:44px; margin-bottom:8px;">🚫</div>
-              <h3 style="color:var(--color-danger); margin:0 0 8px 0; font-size:18px; font-weight:700;">Access Denied</h3>
-              <p style="font-size:14px; color:var(--color-text); margin:0 0 12px 0; font-weight:600;">This Google account is not authorized.</p>
-              <div style="padding:10px; background:var(--color-bg-alt); border:1px solid var(--color-border); border-radius:6px; font-size:12px; font-weight:500;">
-                Tried account: <code>${res.email || 'Unauthorized Account'}</code>
-              </div>
-            </div>`,
-          confirmText: 'Try Authorized Account',
-          onConfirm: () => { window.location.reload(); }
-        });
+        showAccessDenied(res, () => document.querySelector('[data-google-login]')?.click());
       } else {
         toast('Authentication Info', res.message || 'Google Sign-In popup closed.');
       }
@@ -1334,6 +1333,11 @@ document.addEventListener('click', (event) => {
     window.setTimeout(() => window.location.reload(), 500);
   }
 
+  if (target.closest('[data-open-batch-upload]')) {
+    openFamilyBatchUpload();
+    return;
+  }
+
   // Open Direct Document Upload Modal
   if (target.closest('[data-open-upload-modal]')) {
     const children = getChildren();
@@ -1592,8 +1596,9 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
  * copy. Only when Drive cannot take it is the file kept in the record, to be
  * sent once Google is connected.
  */
-async function saveFamilyReport(file, { title, childName, childId = null, docType }) {
-  toast('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
+async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
+  const say = (...args) => { if (!quiet) toast(...args); };
+  say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
   let driveRes = null;
   try {
     driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
@@ -1605,22 +1610,23 @@ async function saveFamilyReport(file, { title, childName, childId = null, docTyp
     const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
     updateUploadedDoc(doc.id, { childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
     logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-    toast('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
+    say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
   } else {
     const connected = !!getSheetsConfig()?.connected;
     try {
       addUploadedDoc(title, childName, await readFileAsDataURL(file), 'Verified', docType, childId);
       logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-      toast('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
+      say('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
     } catch (storageErr) {
       console.warn('[Upload] Could not keep the file:', storageErr);
-      toast('Could not upload this report', connected
+      say('Could not upload this report', connected
         ? 'Google Drive did not accept it just now. Please try again in a moment.'
         : 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-      return;
+      return false;
     }
   }
-  window.setTimeout(reloadAfterUpload, 300);
+  if (reload) window.setTimeout(reloadAfterUpload, 300);
+  return true;
 }
 
 // ─── Drag-and-Drop Row Reorder (Apple-style) ───

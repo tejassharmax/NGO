@@ -122,7 +122,7 @@ export function familyOverviewContent() {
   const recentDocs = [...docs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 6);
 
   const membersHTML = members.length === 0
-    ? emptyState('users', 'Add the people in your family', 'Start with yourself, then add parents, a spouse or children. Each person gets their own health profile.', addMemberButton())
+    ? emptyState('users', 'Add the people in your family', 'Upload reports and the app adds the people named on them, or add each person yourself.', `<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;"><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>${addMemberButton().replace('button--primary', '')}</div>`)
     : `<div class="document-grid">${members.map(m => `
         <a class="card document-card card--interactive" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}" style="text-decoration:none; color:inherit;">
           <div class="document-card__body" style="padding:16px; display:flex; gap:12px; align-items:center;">
@@ -138,7 +138,7 @@ export function familyOverviewContent() {
           </div>
         </a>`).join('')}</div>`;
 
-  return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<button class="button" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>${addMemberButton()}`)}
+  return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<a class="button" href="${pagePath('register-child')}">${icon('plus')}Add family member</a><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)}
   <div class="stat-grid">
     ${statCard('Family members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports & documents', docs.length.toLocaleString(), 'file', 'cyan')}
@@ -153,7 +153,7 @@ export function familyOverviewContent() {
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2><p class="card__caption">The latest reports and documents added</p></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
-        ? emptyState('file', 'No reports yet', 'Upload a lab report, prescription or scan and it is saved to your Google Drive.')
+        ? emptyState('file', 'No reports yet', 'Upload lab reports, prescriptions or scans, several at once. They are saved to your Google Drive.', `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)
         : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">

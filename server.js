@@ -864,6 +864,38 @@ app.get('/api/version', (req, res) => {
   res.json({ version: SERVED_VERSION });
 });
 
+// Self sign-up with an invite code (js/server/signup.js). Not behind
+// requireAuth: the person has no space yet. The Google token is still verified
+// here, and the 7-day sign-in limit applies.
+const signup = require('./js/server/signup');
+const { verifyIdToken, sessionTooOld } = require('./js/server/auth');
+const signupLimiter = createRateLimiter({ windowMs: 10 * 60000, max: 8, message: 'Too many tries. Please wait a few minutes.' });
+
+app.get('/api/signup/status', (req, res) => {
+  res.json({ open: signup.signupEnabled() });
+});
+
+app.post('/api/signup', signupLimiter, async (req, res) => {
+  const match = (req.headers.authorization || '').match(/^Bearer\s+(\S+)\s*$/i);
+  if (!match) return res.status(401).json({ error: 'Please sign in with Google first.' });
+  let user;
+  try {
+    user = await verifyIdToken(match[1]);
+  } catch (err) {
+    return res.status(401).json({ error: 'Your Google sign-in has expired. Please sign in again.' });
+  }
+  if (sessionTooOld(user.authTime)) return res.status(401).json({ error: 'Please sign in again.' });
+  req.user = { email: user.email, role: null };
+  try {
+    const result = await signup.createFamilySpace(user, req.body || {});
+    audit(req, result.status === 201 ? 'signup' : 'signup-refused', { status: result.status, space: result.body.slug || null, reason: result.body.code || null });
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[signup] Failed:', err.message);
+    res.status(500).json({ error: 'Your space could not be created. Please try again.' });
+  }
+});
+
 // The signed-in person's own Ask Ayusha conversations, kept 90 days.
 app.get('/api/assistant/chats', requireAuth, assistantGate, async (req, res) => {
   try {

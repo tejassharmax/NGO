@@ -34,6 +34,10 @@ export async function loginWithGoogle() {
 
     // 3. Validate existence and active status against Cloud Firestore
     if (!userDoc || !userDoc.active) {
+      // Kept in memory only, for "Create your family's space" (self sign-up).
+      // The server checks it again; it is never stored.
+      let signupToken = null;
+      try { signupToken = await fbUser.getIdToken(); } catch (e) { }
       // Immediately sign out from Firebase if email is not in Firestore authorized_users
       await firebaseSignOut(auth);
       clearSession();
@@ -42,7 +46,8 @@ export async function loginWithGoogle() {
         success: false,
         errorCode: 'ACCESS_DENIED',
         message: `Access Denied\n\nThe Google account (${email}) is not authorized to access this workspace.\nOnly approved NGO admin accounts listed in Cloud Firestore are permitted.`,
-        email: email
+        email: email,
+        signupToken
       };
     }
 

@@ -37288,7 +37288,7 @@
   }
 
   /** "*Glucose", "#Iron": marks some labs put before a test's name. */
-  function cleanName(name) {
+  function cleanName$1(name) {
     return String(name || '').replace(/^[*#•\s]+/, '').replace(/[:\-–]+$/, '').trim();
   }
 
@@ -37305,8 +37305,8 @@
     if ((t.match(/,/g) || []).length >= 2) return false;
     if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) return false; // "Children (0-4 days)" cut inside the bracket
     if (/^[a-z]/.test(t) && t.split(/\s+/).length >= 3) return false;
-    if (CATEGORY_NAME.test(cleanName(t))) return false;
-    return !NOT_A_TEST.test(cleanName(t));
+    if (CATEGORY_NAME.test(cleanName$1(t))) return false;
+    return !NOT_A_TEST.test(cleanName$1(t));
   }
 
   /** Rows of a category table ("Desirable  <200", "High  >240"), which are not results. */
@@ -37431,7 +37431,7 @@
         && (key.startsWith(`${r.key} `) || r.key.startsWith(`${key} `))
         && Math.min(r.key.split(' ').length, key.split(' ').length) >= 2);
       if (wrapped) {
-        if (key.length > wrapped.key.length) { wrapped.name = cleanName(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
+        if (key.length > wrapped.key.length) { wrapped.name = cleanName$1(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
         if (!wrapped.rangeText && row.rangeText) wrapped.rangeText = row.rangeText;
         open = !wrapped.rangeText ? wrapped : null;
         continue;
@@ -37444,7 +37444,7 @@
         if (open && row.rangeText) open.rangeText = row.rangeText;
         continue;
       }
-      const entry = { key, name: cleanName(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
+      const entry = { key, name: cleanName$1(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
       byKey.set(key, entry);
       rows.push(entry);
       open = entry;
@@ -39614,7 +39614,7 @@
     const recentDocs = [...docs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 6);
 
     const membersHTML = members.length === 0
-      ? emptyState('users', 'Add the people in your family', 'Start with yourself, then add parents, a spouse or children. Each person gets their own health profile.', addMemberButton())
+      ? emptyState('users', 'Add the people in your family', 'Upload reports and the app adds the people named on them, or add each person yourself.', `<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;"><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>${addMemberButton().replace('button--primary', '')}</div>`)
       : `<div class="document-grid">${members.map(m => `
         <a class="card document-card card--interactive" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}" style="text-decoration:none; color:inherit;">
           <div class="document-card__body" style="padding:16px; display:flex; gap:12px; align-items:center;">
@@ -39630,7 +39630,7 @@
           </div>
         </a>`).join('')}</div>`;
 
-    return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<button class="button" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>${addMemberButton()}`)}
+    return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<a class="button" href="${pagePath('register-child')}">${icon('plus')}Add family member</a><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)}
   <div class="stat-grid">
     ${statCard('Family members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports & documents', docs.length.toLocaleString(), 'file', 'cyan')}
@@ -39645,7 +39645,7 @@
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2><p class="card__caption">The latest reports and documents added</p></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
-        ? emptyState('file', 'No reports yet', 'Upload a lab report, prescription or scan and it is saved to your Google Drive.')
+        ? emptyState('file', 'No reports yet', 'Upload lab reports, prescriptions or scans, several at once. They are saved to your Google Drive.', `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)
         : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">
@@ -41955,6 +41955,10 @@
 
       // 3. Validate existence and active status against Cloud Firestore
       if (!userDoc || !userDoc.active) {
+        // Kept in memory only, for "Create your family's space" (self sign-up).
+        // The server checks it again; it is never stored.
+        let signupToken = null;
+        try { signupToken = await fbUser.getIdToken(); } catch (e) { }
         // Immediately sign out from Firebase if email is not in Firestore authorized_users
         await signOut(auth);
         clearSession();
@@ -41963,7 +41967,8 @@
           success: false,
           errorCode: 'ACCESS_DENIED',
           message: `Access Denied\n\nThe Google account (${email}) is not authorized to access this workspace.\nOnly approved NGO admin accounts listed in Cloud Firestore are permitted.`,
-          email: email
+          email: email,
+          signupToken
         };
       }
 
@@ -42984,7 +42989,7 @@
 
   const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 
-  function isoDate(y, mo, d) {
+  function isoDate$1(y, mo, d) {
     y = Number(y); mo = Number(mo); d = Number(d);
     if (y < 100) y += 2000;
     if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1990 && y <= 2100)) return null;
@@ -42999,10 +43004,10 @@
     let m;
     while ((m = re.exec(text))) {
       let iso = null;
-      if (m[1]) iso = isoDate(m[1], m[2], m[3]);
-      else if (m[4]) iso = isoDate(m[6], m[5], m[4]);
-      else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
-      else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
+      if (m[1]) iso = isoDate$1(m[1], m[2], m[3]);
+      else if (m[4]) iso = isoDate$1(m[6], m[5], m[4]);
+      else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate$1(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
+      else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate$1(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
       if (iso) out.push(iso);
     }
     return out;
@@ -44749,6 +44754,567 @@
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
+  /**
+   * signup.js
+   * What someone sees when their Google account has no space yet: either
+   * "Create your family's space" with an invite code (when sign-up is open), or
+   * the plain "not authorized" message. The server (js/server/signup.js) does
+   * every check; this only collects the family name and code.
+   */
+
+
+  async function signupOpen() {
+    try {
+      const res = await fetch('/api/signup/status', { cache: 'no-store' });
+      return res.ok && (await res.json()).open === true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function deniedBody(email) {
+    return `<div style="text-align:center; padding:12px 8px;">
+      <p style="font-size:15px; color:var(--color-text); margin:0 0 10px; font-weight:600;">This Google account does not have access yet.</p>
+      <p style="font-size:13px; color:var(--color-text-muted); margin:0 0 12px;">A children's home adds its staff itself. Ask your home's admin to add this email.</p>
+      <div style="padding:10px; background:var(--color-bg-alt); border:1px solid var(--color-border); border-radius:6px; font-size:12px;">Signed in as <code>${escapeHTML$1(email || '')}</code></div>
+    </div>`;
+  }
+
+  /**
+   * Show the right dialog after a sign-in was refused.
+   * @param {{email?: string, signupToken?: string|null}} res from loginWithGoogle
+   * @param {() => void} signInAgain runs the Google sign-in again
+   */
+  async function showAccessDenied(res, signInAgain) {
+    const canSignUp = !!res.signupToken && await signupOpen();
+    if (!canSignUp) {
+      modal({
+        title: 'No access yet',
+        body: deniedBody(res.email),
+        confirmText: 'Try another account',
+        onConfirm: () => { window.location.reload(); }
+      });
+      return;
+    }
+
+    modal({
+      title: 'Create your family’s space',
+      body: `
+      <form id="signup-form" class="upload-form" novalidate>
+        <p style="font-size:13.5px; color:var(--color-text-muted); margin:0 0 14px;">
+          <b style="color:var(--color-text);">${escapeHTML$1(res.email || '')}</b> has no space yet. With an invite code you can create one for your family now. You will be its admin, and can add family members and reports straight away.
+        </p>
+        <label class="field">
+          <span class="field__label">Family name *</span>
+          <input class="input" name="familyName" maxlength="60" placeholder="For example: Sharma Family, Pune" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field__label">Invite code *</span>
+          <input class="input" name="code" maxlength="64" required autocomplete="off" spellcheck="false">
+        </label>
+        <p data-signup-error role="alert" style="display:none; color:var(--color-danger); font-size:13px; margin:4px 0 0;"></p>
+        <p style="font-size:12px; color:var(--color-text-muted); margin:12px 0 0;">Part of a children's home? Don't create a space: ask your home's admin to add this email.</p>
+      </form>`,
+      confirmText: 'Create space',
+      onConfirm: () => {
+        const form = document.querySelector('#signup-form');
+        const error = form.querySelector('[data-signup-error]');
+        const showError = text => { error.textContent = text; error.style.display = 'block'; };
+        const data = new FormData(form);
+        const familyName = String(data.get('familyName') || '').trim();
+        const code = String(data.get('code') || '').trim();
+        if (familyName.length < 2) { showError('Please enter a name for your family space.'); return false; }
+        if (!code) { showError('Please enter your invite code.'); return false; }
+        const confirm = form.closest('.modal')?.querySelector('[data-modal-confirm]');
+        if (confirm) confirm.disabled = true;
+        error.style.display = 'none';
+        fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${res.signupToken}` },
+          body: JSON.stringify({ familyName, code })
+        }).then(async r => {
+          const body = await r.json().catch(() => ({}));
+          if (confirm) confirm.disabled = false;
+          if (r.status === 201) {
+            closeModal();
+            toast('Your space is ready', `${body.name}: signing you in…`);
+            window.setTimeout(signInAgain, 600);
+            return;
+          }
+          showError(body.error || 'Your space could not be created. Please try again.');
+        }).catch(() => {
+          if (confirm) confirm.disabled = false;
+          showError('No connection. Please try again.');
+        });
+        return false;
+      }
+    });
+  }
+
+  /**
+   * reportPerson.js
+   * Who a lab report is for: the name, age, sex and (rarely) date of birth
+   * printed in its header, and which family member that is (US-ONB-605).
+   *
+   * Most Indian lab reports print age, not date of birth ("Age/Sex : 42 Y / M"),
+   * so a new member made from a report usually has an age only, and the person
+   * is asked for the date of birth. Nothing here saves anything: the upload
+   * dialog shows what was read and the person confirms each match.
+   */
+
+  const HONORIFIC = /^(?:mr|mrs|ms|miss|master|mstr|baby|b\/o|dr|smt|shri|sri|kum|kumari|km|md|mx)\.?\s+/i;
+
+  /** Words that end a name on the same line: the next label in the header. */
+  const NEXT_LABEL = /\s{2,}|\s+(?=(?:age|sex|gender|ref(?:erred)?\.?(?:\s+by)?|lab\s*no|uhid|reg(?:istration)?\.?\s*(?:no|id|date)?|sample|d\.?o\.?b|date|collected|received|reported|id\b|patient\s*id|mobile|phone|visit|client|centre|center|bill)\b\s*[:\-./])/i;
+
+  const NAME_LABEL = /(?:^|\s)(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient|name)\s*[:\-]\s*(.+)$/i;
+
+  function titleCase(text) {
+    return text.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+  }
+
+  /** A name as printed, cleaned; '' when it does not look like a person's name. */
+  function cleanName(raw) {
+    let name = String(raw || '').split(NEXT_LABEL)[0];
+    name = name.replace(/\(.*$/, '').replace(/[,;|]+.*$/, '').trim();
+    while (HONORIFIC.test(name)) name = name.replace(HONORIFIC, '');
+    name = name.replace(/\.+$/, '').replace(/\s+/g, ' ').trim();
+    if (!/^[\p{L}][\p{L} .'-]*$/u.test(name)) return '';
+    const words = name.split(' ').filter(Boolean);
+    if (words.length > 5 || name.replace(/[^\p{L}]/gu, '').length < 3 || name.length > 60) return '';
+    if (/^(?:self|na|n\/a|unknown|test|report|sample)$/i.test(name)) return '';
+    return name === name.toUpperCase() || name === name.toLowerCase() ? titleCase(name) : name;
+  }
+
+  function sexFrom(token) {
+    const t = String(token || '').trim().toLowerCase();
+    if (/^(?:m|male)\b/.test(t)) return 'Male';
+    if (/^(?:f|female)\b/.test(t)) return 'Female';
+    return '';
+  }
+
+  /** "12/03/1980", "12-03-1980", "1980-03-12" → "1980-03-12", or ''. */
+  function isoDate(text) {
+    let m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+    if (m) return valid(+m[1], +m[2], +m[3]);
+    m = /(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(text);
+    if (m) return valid(+m[3], +m[2], +m[1]);
+    return '';
+  }
+
+  function valid(y, mo, d) {
+    if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    const date = new Date(Date.UTC(y, mo - 1, d));
+    if (date.getUTCDate() !== d || date > new Date()) return '';
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  /**
+   * Read the patient's details from a report's text. Only the top of the report
+   * is searched, where the header is.
+   * @param {string} text the report text, one printed line per line
+   * @returns {{name: string, age: number|null, sex: string, dob: string}}
+   */
+  function readPerson(text) {
+    const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\t/g, '  ').trim()).filter(Boolean).slice(0, 40);
+    const person = { name: '', age: null, sex: '', dob: '' };
+
+    for (const line of lines) {
+      if (!person.name) {
+        const m = NAME_LABEL.exec(line);
+        if (m && !/^(?:of|id|no)\b/i.test(m[1])) person.name = cleanName(m[1]);
+      }
+      if (person.age === null) {
+        // "Age/Sex : 42 Y / M", "Age : 42 Years", "Age/Gender: 42Y/Female", "(35Y/M)"
+        const m = /\bage\b[^:\d]{0,12}[:\-]?\s*(\d{1,3})\s*(?:y(?:ea)?r?s?|yrs?)?\b(?:\s*\d{1,2}\s*m(?:onths?)?)?(?:\s*[\/,]\s*(male|female|m|f)\b)?/i.exec(line)
+          || /\((\d{1,3})\s*y(?:rs?|ears?)?\s*\/\s*(male|female|m|f)\)/i.exec(line);
+        if (m && +m[1] > 0 && +m[1] < 120) {
+          person.age = +m[1];
+          if (!person.sex && m[2]) person.sex = sexFrom(m[2]);
+        }
+      }
+      if (!person.sex) {
+        const m = /\b(?:sex|gender)\b[^:]{0,6}[:\-]\s*(?:\d{1,3}\s*y\w*\s*\/\s*)?(male|female|m|f)\b/i.exec(line);
+        if (m) person.sex = sexFrom(m[1]);
+      }
+      if (!person.dob) {
+        const m = /\b(?:d\.?o\.?b\.?|date\s+of\s+birth|birth\s*date)\b\s*[:\-]?\s*(.{6,12})/i.exec(line);
+        if (m) person.dob = isoDate(m[1]);
+      }
+    }
+    return person;
+  }
+
+  /** A name reduced for comparing: lower case, no honorifics or punctuation. */
+  function nameKey(name) {
+    let n = String(name || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+    while (HONORIFIC.test(n + ' ') && HONORIFIC.exec(n + ' ')[0].trim() !== n) n = n.replace(HONORIFIC, '');
+    return n;
+  }
+
+  /**
+   * The family member a report belongs to, if any.
+   * 'exact': the same name. 'close': the same words in another order, or the
+   * same first name with one name a shorter form of the other ("Asha" and
+   * "Asha Pandya"), and only when one member fits. Anything less is no match,
+   * so the person chooses.
+   * @param {{name: string}} person from readPerson
+   * @param {Array<{id: string, name: string}>} members
+   * @returns {{member: object, how: 'exact'|'close'} | null}
+   */
+  function matchMember(person, members) {
+    const key = nameKey(person && person.name);
+    if (!key) return null;
+    const list = Array.isArray(members) ? members : [];
+    const exact = list.filter(m => nameKey(m.name) === key);
+    if (exact.length === 1) return { member: exact[0], how: 'exact' };
+    if (exact.length > 1) return null;
+
+    const words = key.split(' ');
+    const sorted = [...words].sort().join(' ');
+    const close = list.filter(m => {
+      const other = nameKey(m.name).split(' ').filter(Boolean);
+      if (!other.length) return false;
+      if ([...other].sort().join(' ') === sorted) return true;
+      if (other[0] !== words[0]) return false;
+      const [short, long] = other.length < words.length ? [other, words] : [words, other];
+      return short.length < long.length && short.every(w => long.includes(w));
+    });
+    return close.length === 1 ? { member: close[0], how: 'close' } : null;
+  }
+
+  /**
+   * batchUpload.js
+   * "Upload reports" for a family: choose several PDFs or photos at once, the
+   * app reads whose report each one is, and the person confirms before anything
+   * is saved (US-ONB-603, 604, 605; 28 Nov 2026 meeting).
+   *
+   * Step 1  choose files (up to MAX_FILES) and a category
+   * Step 2  each file is read in the browser (reportReader.js); the name, age
+   *         and sex in its header are matched to a family member
+   *         (reportPerson.js), or offered as a new member
+   * Step 3  the person checks every row, then Save creates the new members
+   *         once each and saves every file with the normal family upload
+   *
+   * Nothing is saved before Save. A file that cannot be read is still listed,
+   * with the person to choose by hand. Test values are not read here: that
+   * stays in the one-report upload, which opens the blood test form to check
+   * them.
+   */
+
+
+  const MAX_FILES = 20;
+  const NEW = '__new__';
+
+  function titleFromFile(name) {
+    return String(name || 'Report').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Report';
+  }
+
+  function personSummary(p) {
+    if (!p || (!p.name && p.age === null && !p.sex)) return 'No name found on the report';
+    return [p.name, p.age !== null ? `${p.age} yrs` : '', p.sex].filter(Boolean).join(' · ');
+  }
+
+  function memberOptions(members, selected) {
+    return members.map(m => `<option value="${escapeHTML$1(m.id)}" ${m.id === selected ? 'selected' : ''}>${escapeHTML$1(m.name)}</option>`).join('');
+  }
+
+  function rowHTML(item, i, members) {
+    const p = item.person;
+    const choice = item.match ? item.match.member.id : (p.name ? NEW : '');
+    const matchNote = item.match
+      ? `<span class="batch-row__note">${item.match.how === 'exact' ? 'Matched' : 'Looks like'} ${escapeHTML$1(item.match.member.name)}</span>`
+      : '';
+    return `
+    <div class="batch-row" data-batch-row="${i}">
+      <div class="batch-row__head">
+        <span class="batch-row__icon" aria-hidden="true">${icon('file')}</span>
+        <div class="batch-row__file">
+          <b>${escapeHTML$1(item.file.name)}</b>
+          <small>${item.readError ? 'Could not be read. Choose the person below.' : `Read: ${escapeHTML$1(personSummary(p))}`}</small>
+        </div>
+      </div>
+      <div class="batch-row__fields">
+        <label class="field"><span class="field__label">Title</span>
+          <input class="input" name="title" value="${escapeHTML$1(titleFromFile(item.file.name))}" maxlength="80" required></label>
+        <label class="field"><span class="field__label">Whose report</span>
+          <select class="select" name="who" required>
+            <option value="" ${choice ? '' : 'selected'}>Choose…</option>
+            ${memberOptions(members, choice)}
+            <option value="${NEW}" ${choice === NEW ? 'selected' : ''}>New family member…</option>
+          </select>${matchNote}</label>
+      </div>
+      <div class="batch-row__new" data-new-fields ${choice === NEW ? '' : 'hidden'}>
+        <label class="field"><span class="field__label">Full name</span>
+          <input class="input" name="newName" value="${escapeHTML$1(p.name || '')}" maxlength="60"></label>
+        <label class="field"><span class="field__label">Relation to you</span>
+          <select class="select" name="relation"><option value="">Choose…</option>${RELATIONS.map(r => `<option>${r}</option>`).join('')}</select></label>
+        <label class="field"><span class="field__label">Gender</span>
+          <select class="select" name="gender"><option value="">Choose…</option>${['Male', 'Female', 'Other'].map(g => `<option ${g === p.sex ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+        <label class="field"><span class="field__label">Date of birth${p.dob ? '' : ' (optional)'}</span>
+          <input class="input" type="date" name="dob" value="${escapeHTML$1(p.dob || '')}">
+          ${!p.dob && p.age !== null ? `<small class="batch-row__note">The report says ${p.age} years</small>` : ''}</label>
+      </div>
+    </div>`;
+  }
+
+  function chooseStep() {
+    return `
+    <form id="batch-upload-form" class="upload-form" novalidate>
+      <div class="field file-pick" data-batch-pick>
+        <span class="field__label">Reports</span>
+        <input class="file-pick__input" type="file" id="batch-files" name="files" accept=".jpg,.jpeg,.png,.pdf" multiple>
+        <label class="file-pick__zone" for="batch-files" data-batch-zone>
+          <span class="file-pick__icon">${icon('upload')}</span>
+          <span class="file-pick__text"><b>Choose reports</b> or drag them here</span>
+          <span class="file-pick__hint">Up to ${MAX_FILES} PDFs or photos, 15 MB each</span>
+        </label>
+        <ul class="batch-chosen" data-batch-chosen></ul>
+        <p class="file-pick__error" data-batch-error role="alert" hidden></p>
+      </div>
+      <label class="field">
+        <span class="field__label">Category</span>
+        <select class="select" name="docType">${familyCategoryOptions()}</select>
+      </label>
+      <p style="font-size:12.5px; color:var(--color-text-muted); margin:8px 0 0;">The app reads each report on this device to find whose it is. You check everything before it is saved.</p>
+    </form>`;
+  }
+
+  /**
+   * Open the dialog.
+   * @param {{saveReport: (file: File, meta: object, opts: object) => Promise<boolean>, onDone?: () => void}} deps
+   *   saveReport is app.js's family upload (Drive first, then the record).
+   */
+  function openBatchUpload({ saveReport, onDone = () => window.location.reload() }) {
+    let files = [];
+    let items = null; // set after reading
+    let busy = false;
+
+    modal({
+      title: 'Upload reports',
+      body: chooseStep(),
+      confirmText: 'Continue',
+      onConfirm: () => {
+        if (busy) return false;
+        if (!items) { readAll(); return false; }
+        saveAll();
+        return false;
+      }
+    });
+
+    const dialog = document.querySelector('#batch-upload-form')?.closest('.modal');
+    const confirmBtn = dialog?.querySelector('[data-modal-confirm]');
+    const form = () => dialog.querySelector('#batch-upload-form');
+    const input = dialog.querySelector('#batch-files');
+    const zone = dialog.querySelector('[data-batch-zone]');
+    const errorBox = dialog.querySelector('[data-batch-error]');
+
+    function setFiles(list) {
+      const chosen = Array.from(list || []);
+      const problems = [];
+      const ok = [];
+      chosen.forEach(f => {
+        const why = fileProblem(f);
+        if (why) problems.push(`${f.name}: ${why}`);
+        else if (!files.concat(ok).some(x => x.name === f.name && x.size === f.size)) ok.push(f);
+      });
+      files = files.concat(ok);
+      if (files.length > MAX_FILES) {
+        problems.push(`Only ${MAX_FILES} reports at a time. The first ${MAX_FILES} are kept.`);
+        files = files.slice(0, MAX_FILES);
+      }
+      errorBox.textContent = problems.join(' ');
+      errorBox.hidden = !problems.length;
+      dialog.querySelector('[data-batch-chosen]').innerHTML = files.map((f, i) =>
+        `<li><span>${icon('file')}${escapeHTML$1(f.name)}</span><button type="button" class="file-pick__remove" data-batch-remove="${i}" aria-label="Remove ${escapeHTML$1(f.name)}">${icon('x')}</button></li>`).join('');
+      input.value = '';
+    }
+
+    input.addEventListener('change', () => setFiles(input.files));
+    ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('is-dragging'); }));
+    ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('is-dragging'); }));
+    zone.addEventListener('drop', e => setFiles(e.dataTransfer && e.dataTransfer.files));
+    dialog.addEventListener('click', e => {
+      const rm = e.target.closest('[data-batch-remove]');
+      if (rm) { files.splice(+rm.dataset.batchRemove, 1); setFiles([]); }
+    });
+
+    async function readAll() {
+      if (!files.length) {
+        errorBox.textContent = 'Choose at least one report.';
+        errorBox.hidden = false;
+        return;
+      }
+      const docType = new FormData(form()).get('docType');
+      busy = true;
+      confirmBtn.disabled = true;
+      const members = getChildren();
+      const found = [];
+      for (let i = 0; i < files.length; i++) {
+        confirmBtn.textContent = `Reading ${i + 1} of ${files.length}…`;
+        const file = files[i];
+        let person = { name: '', age: null, sex: '', dob: '' };
+        let readError = false;
+        try {
+          const { text } = await readReportText(file);
+          person = readPerson(text);
+        } catch (err) {
+          readError = true;
+        }
+        found.push({ file, person, readError, match: matchMember(person, members) });
+      }
+      items = found;
+      busy = false;
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = `Save ${items.length} report${items.length === 1 ? '' : 's'}`;
+      form().innerHTML = `
+      <input type="hidden" name="docType" value="${escapeHTML$1(docType)}">
+      <p style="font-size:13px; color:var(--color-text-muted); margin:0 0 12px;">Check whose report each one is. New family members are added once, even if several reports name them.</p>
+      <div class="batch-rows">${items.map((it, i) => rowHTML(it, i, members)).join('')}</div>
+      <p class="file-pick__error" data-batch-error role="alert" hidden></p>`;
+      form().addEventListener('change', e => {
+        const sel = e.target.closest('select[name="who"]');
+        if (sel) sel.closest('[data-batch-row]').querySelector('[data-new-fields]').hidden = sel.value !== NEW;
+      });
+    }
+
+    function collectRows() {
+      const rows = [];
+      const problems = [];
+      form().querySelectorAll('[data-batch-row]').forEach(row => {
+        const i = +row.dataset.batchRow;
+        const get = n => (row.querySelector(`[name="${n}"]`)?.value || '').trim();
+        const r = { item: items[i], title: get('title') || titleFromFile(items[i].file.name), who: get('who') };
+        if (!r.who) problems.push(`Choose whose report "${items[i].file.name}" is.`);
+        if (r.who === NEW) {
+          r.newMember = { name: get('newName'), relation: get('relation'), gender: get('gender'), dob: get('dob') };
+          if (r.newMember.name.length < 2) problems.push(`Enter the name for "${items[i].file.name}".`);
+          else if (!r.newMember.relation || !r.newMember.gender) {
+            const missing = [!r.newMember.relation && 'relation', !r.newMember.gender && 'gender'].filter(Boolean).join(' and ');
+            problems.push(`Choose the ${missing} of ${r.newMember.name}.`);
+          }
+        }
+        rows.push(r);
+      });
+      return { rows, problems };
+    }
+
+    async function saveAll() {
+      const { rows, problems } = collectRows();
+      const box = form().querySelector('[data-batch-error]');
+      if (problems.length) {
+        box.textContent = problems[0];
+        box.hidden = false;
+        return;
+      }
+      busy = true;
+      confirmBtn.disabled = true;
+
+      // New members, once per name.
+      const created = new Map();
+      for (const r of rows.filter(x => x.newMember)) {
+        const key = nameKey(r.newMember.name);
+        if (!created.has(key)) created.set(key, createMember(r.newMember));
+        r.member = created.get(key);
+      }
+      const members = getChildren();
+      rows.filter(r => !r.newMember).forEach(r => { r.member = members.find(m => m.id === r.who); });
+
+      let saved = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        confirmBtn.textContent = `Saving ${i + 1} of ${rows.length}…`;
+        const docType = form().querySelector('[name="docType"]').value;
+        const ok = await saveReport(r.item.file, { title: r.title, childName: r.member.name, childId: r.member.id, docType }, { reload: false, quiet: true })
+          .catch(() => false);
+        if (ok) saved++;
+      }
+      busy = false;
+      closeModal();
+      const added = created.size ? ` ${created.size} new family member${created.size === 1 ? '' : 's'} added.` : '';
+      if (saved === rows.length) toast('Reports saved', `${saved} report${saved === 1 ? '' : 's'} saved.${added}`);
+      else toast('Some reports were not saved', `${saved} of ${rows.length} saved.${added} Try the others again in a moment.`);
+      window.setTimeout(onDone, 600);
+    }
+  }
+
+  /** Add a family member from a report, with the same fields the member form saves. */
+  function createMember({ name, relation, gender, dob }) {
+    const id = newPersonId(getChildren().map(c => c && c.id).filter(Boolean), { family: true });
+    const member = {
+      id, name, email: '', gender, blood: '', father: '', mother: '', phone: '', address: '',
+      notes: 'Added from an uploaded report.', registeredDate: new Date().toISOString().slice(0, 10),
+      status: 'Active', dob: dob || '', idNumber: '', height: '', weight: '', medicalConditions: '',
+      allergies: '', medications: '', dentalRemarks: '', hygieneIndex: '', emergencyContact: '',
+      emergencyPhone: '', hospitalName: '', relation
+    };
+    updateChild(member);
+    try { autoSyncChildToGoogleSheets(member); autoSyncToGoogleDocs(); } catch (e) { }
+    return member;
+  }
+
+  /**
+   * setupWizard.js
+   * The first thing a new family sees (US-ONB-602): two ways to start, add the
+   * family yourself or upload reports and let the app add the people from them.
+   *
+   * Shown on the family home page while the space has no members and no
+   * reports, until it is closed once on this device. The home page's own empty
+   * state offers the same two buttons, so closing it loses nothing.
+   */
+
+
+  const KEY = 'ayusha_setup_wizard_closed';
+
+  function closedBefore() {
+    try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function remember() {
+    try { localStorage.setItem(KEY, '1'); } catch (e) { }
+  }
+
+  /**
+   * @param {{members: number, reports: number, openUpload: () => void}} state
+   */
+  function maybeShowSetupWizard({ members, reports, openUpload }) {
+    if (members > 0 || reports > 0 || closedBefore()) return;
+    if (document.querySelector('.modal')) return;
+    remember();
+    modal({
+      title: 'Welcome to Ayusha Health',
+      body: `
+      <p style="font-size:14px; color:var(--color-text-muted); margin:0 0 16px;">Keep your family's lab reports, checkups and appointments in one place. How would you like to start?</p>
+      <div class="wizard-choices">
+        <button type="button" class="wizard-choice" data-wizard-upload>
+          <span class="wizard-choice__icon">${icon('upload')}</span>
+          <b>Upload reports</b>
+          <span>Add several PDFs or photos. The app reads whose they are and adds those people for you to check.</span>
+        </button>
+        <a class="wizard-choice" href="${pagePath('register-child')}" data-wizard-add>
+          <span class="wizard-choice__icon">${icon('users')}</span>
+          <b>Add family members</b>
+          <span>Start with yourself, then parents, a spouse or children.</span>
+        </a>
+      </div>`,
+      confirmText: 'Later',
+      onConfirm: () => true
+    });
+    const dialog = document.querySelector('.wizard-choices')?.closest('.modal');
+    // "Later" is the only way out it needs; Cancel would say the same thing.
+    dialog?.querySelector('.modal__footer [data-modal-close]')?.remove();
+    dialog?.querySelector('[data-wizard-upload]')?.addEventListener('click', () => {
+      closeModal();
+      openUpload();
+    });
+    dialog?.querySelector('[data-wizard-add]')?.addEventListener('click', () => closeModal());
+  }
+
+  /** Several reports at once, for a family (batchUpload.js). */
+  function openFamilyBatchUpload() {
+    openBatchUpload({ saveReport: saveFamilyReport });
+  }
+
   let assistantStarted = false;
   /** Column the children table is sorted by; null keeps the saved (drag-and-drop) order. */
   let activeSort = null;
@@ -44979,6 +45545,9 @@
         initFormListeners();
         if (page === 'child-profile') applyReportPrefill();
         if (page === 'settings') initGeminiCard();
+        if (page === 'dashboard' && isFamilySpace()) {
+          maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
+        }
         if (page === 'children') {
           // The page is drawn at page 1 in the saved order; match the table state to it.
           currentPage = 1;
@@ -45180,19 +45749,7 @@
           window.location.hash = '#/';
           if (renderCurrentPage) renderCurrentPage();
         } else if (res.errorCode === 'ACCESS_DENIED') {
-          modal({
-            title: 'Access Denied',
-            body: `<div style="text-align:center; padding:16px 8px;">
-              <div style="font-size:44px; margin-bottom:8px;">🚫</div>
-              <h3 style="color:var(--color-danger); margin:0 0 8px 0; font-size:18px; font-weight:700;">Access Denied</h3>
-              <p style="font-size:14px; color:var(--color-text); margin:0 0 12px 0; font-weight:600;">This Google account is not authorized.</p>
-              <div style="padding:10px; background:var(--color-bg-alt); border:1px solid var(--color-border); border-radius:6px; font-size:12px; font-weight:500;">
-                Tried account: <code>${res.email || 'Unauthorized Account'}</code>
-              </div>
-            </div>`,
-            confirmText: 'Try Authorized Account',
-            onConfirm: () => { window.location.reload(); }
-          });
+          showAccessDenied(res, () => document.querySelector('[data-google-login]')?.click());
         } else {
           toast('Authentication Info', res.message || 'Google Sign-In popup closed.');
         }
@@ -46055,6 +46612,11 @@
       window.setTimeout(() => window.location.reload(), 500);
     }
 
+    if (target.closest('[data-open-batch-upload]')) {
+      openFamilyBatchUpload();
+      return;
+    }
+
     // Open Direct Document Upload Modal
     if (target.closest('[data-open-upload-modal]')) {
       const children = getChildren();
@@ -46313,8 +46875,9 @@
    * copy. Only when Drive cannot take it is the file kept in the record, to be
    * sent once Google is connected.
    */
-  async function saveFamilyReport(file, { title, childName, childId = null, docType }) {
-    toast('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...');
+  async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
+    const say = (...args) => { if (!quiet) toast(...args); };
+    say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
     let driveRes = null;
     try {
       driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
@@ -46326,22 +46889,23 @@
       const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
       updateUploadedDoc(doc.id, { childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
       logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-      toast('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`);
+      say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
     } else {
       const connected = !!getSheetsConfig()?.connected;
       try {
         addUploadedDoc(title, childName, await readFileAsDataURL(file), 'Verified', docType, childId);
         logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-        toast('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
+        say('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
       } catch (storageErr) {
         console.warn('[Upload] Could not keep the file:', storageErr);
-        toast('Could not upload this report', connected
+        say('Could not upload this report', connected
           ? 'Google Drive did not accept it just now. Please try again in a moment.'
           : 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-        return;
+        return false;
       }
     }
-    window.setTimeout(reloadAfterUpload, 300);
+    if (reload) window.setTimeout(reloadAfterUpload, 300);
+    return true;
   }
 
   // ─── Drag-and-Drop Row Reorder (Apple-style) ───
