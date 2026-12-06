@@ -235,9 +235,13 @@ export function uploadWithReading(form, file, who, save) {
 export function reloadAfterUpload() {
   const pending = pendingPrefill();
   if (pending && pending.childId) {
-    window.location.href = `${pagePath('child-profile')}?id=${encodeURIComponent(pending.childId)}`;
+    const target = `${pagePath('child-profile')}?id=${encodeURIComponent(pending.childId)}`;
+    // Already on that profile: the hash does not change, so draw it again.
+    if (window.location.hash === new URL(target, window.location.href).hash) window.dispatchEvent(new Event('ayusha:refresh-page'));
+    else window.location.href = target;
+    return;
   }
-  window.location.reload();
+  window.dispatchEvent(new Event('ayusha:refresh-page'));
 }
 
 /**

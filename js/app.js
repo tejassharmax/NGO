@@ -47,6 +47,113 @@ let lastSilentPullTime = 0;
 // ─── Authentication Guard & Async App Start ───
 let renderCurrentPage = null;
 
+/**
+ * Show what was just saved without reloading the whole app: the current page
+ * is drawn again from this tab's records, keeping the scroll position. Other
+ * modules ask for it with the 'ayusha:refresh-page' event.
+ */
+function refreshPage() {
+  if (!isSessionActive()) { window.location.reload(); return; }
+  drawPage(page, { animate: false, keepScroll: true }).then(enableColumnResize);
+}
+window.addEventListener('ayusha:refresh-page', refreshPage);
+
+/** True once this tab holds the space's records, so a page can be drawn before syncing. */
+function hasLocalRecords() {
+  return records.getItem('chm-children') !== null;
+}
+
+/** A cheap fingerprint of the records in this tab, to tell whether a sync changed anything. */
+function recordsFingerprint() {
+  let h = 2166136261;
+  for (let i = 0; i < sessionStorage.length; i++) {
+    const key = sessionStorage.key(i);
+    if (!key || !key.startsWith('chm-') || key === 'chm-activity') continue;
+    const value = sessionStorage.getItem(key) || '';
+    const text = key + value.length + value.slice(0, 2000) + value.slice(-2000);
+    for (let j = 0; j < text.length; j++) h = Math.imul(h ^ text.charCodeAt(j), 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Someone is typing, has a dialog open or a menu showing: don't redraw under them. */
+function userIsBusy() {
+  const el = document.activeElement;
+  if (el && el.closest('#app') && el.matches('input, textarea, select, [contenteditable="true"]')) return true;
+  if (document.querySelector('#modal-root .modal, .gcal-popup-backdrop')) return true;
+  return !!document.querySelector('[data-profile-dropdown]:not([hidden]), [data-notif-dropdown]:not([hidden])');
+}
+
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Put a new page into #app. With animate, a View Transition cross-fades the
+ * content while the sidebar and top bar (named in animations.css) stay put.
+ * Browsers without View Transitions, and reduced-motion users, get an
+ * instant swap. Resolves once the new page is in the DOM.
+ */
+function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
+  const sidebarNav = app.querySelector('.sidebar__nav');
+  const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
+  const pageScroll = window.scrollY;
+  const update = () => {
+    app.innerHTML = html;
+    const nav = app.querySelector('.sidebar__nav');
+    if (nav) nav.scrollTop = navScroll;
+    if (keepScroll) window.scrollTo(0, pageScroll);
+    else if (animate) window.scrollTo(0, 0);
+  };
+  if (!animate || reducedMotion() || typeof document.startViewTransition !== 'function') {
+    if (animate) app.classList.remove('no-enter'); else app.classList.add('no-enter');
+    update();
+    return Promise.resolve();
+  }
+  app.classList.add('no-enter');
+  const transition = document.startViewTransition(update);
+  return transition.updateCallbackDone.catch(() => update());
+}
+
+/**
+ * Draw one page into #app, with its listeners. animate: a soft cross-fade of the
+ * content (View Transitions; the sidebar and top bar hold still). keepScroll:
+ * a quiet redraw after fresh data arrived, so the page does not jump.
+ */
+async function drawPage(page, { animate = false, keepScroll = false } = {}) {
+    const app = document.querySelector('#app');
+  if (app) {
+    await swapPage(app, renderPage(page), { animate, keepScroll });
+    applyColumnVisibility();
+    initFormListeners();
+    if (page === 'child-profile') applyReportPrefill();
+    if (page === 'settings') initGeminiCard();
+    if (page === 'dashboard' && isFamilySpace()) {
+      maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
+    }
+    if (page === 'children') {
+      // The page is drawn at page 1 in the saved order; match the table state to it.
+      currentPage = 1;
+      activeSort = null;
+      initDragReorder();
+      initColumnDragReorder();
+      const now = Date.now();
+      if (now - lastSilentPullTime > 180000) {
+        lastSilentPullTime = now;
+        pullChildrenFromGoogleSheets({ silent: true }).then(res => {
+          if (res && res.success && res.addedCount > 0) {
+            updateChildTable();
+          }
+        }).catch(() => {});
+      }
+    }
+  }
+
+  if (page === 'dashboard' || page === 'reports') {
+    initChart();
+  }
+
+}
+
+
 /** Sign out: save what is unsaved, clear this tab's records, return to the login page. */
 function signOutNow(title, message) {
   stopSessionTimeout();
@@ -220,6 +327,28 @@ function endSession(reason) {
       updateInitialLoader(50, 'Syncing...');
     }
 
+    // After the first load, show the page at once from this device's copy and
+    // refresh from the server behind it, like a native app. The page is drawn
+    // again only if the server had something new.
+    if (!isInitialBoot && hasLocalRecords()) {
+      const before = recordsFingerprint();
+      await drawPage(page, { animate: true });
+      enableColumnResize();
+      hideProgressBar();
+      const shown = page;
+      Promise.all([
+        hydrateFromServer().catch(() => {}),
+        fetchSheetsConfig().catch(() => {}),
+        fetchDocsConfig().catch(() => {})
+      ]).then(() => {
+        if (signInExpired()) { renderCurrentPage(); return; }
+        if (getActivePage() !== shown || recordsFingerprint() === before || userIsBusy()) return;
+        drawPage(shown, { animate: false, keepScroll: true });
+        enableColumnResize();
+      });
+      return;
+    }
+
     await Promise.all([
       hydrateFromServer().catch(() => {}),
       fetchSheetsConfig().catch(() => {}),
@@ -259,38 +388,7 @@ function endSession(reason) {
       initAssistant().catch(() => {});
     }
 
-    const app = document.querySelector('#app');
-    if (app) {
-      app.innerHTML = renderPage(page);
-      applyColumnVisibility();
-      initFormListeners();
-      if (page === 'child-profile') applyReportPrefill();
-      if (page === 'settings') initGeminiCard();
-      if (page === 'dashboard' && isFamilySpace()) {
-        maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
-      }
-      if (page === 'children') {
-        // The page is drawn at page 1 in the saved order; match the table state to it.
-        currentPage = 1;
-        activeSort = null;
-        initDragReorder();
-        initColumnDragReorder();
-        const now = Date.now();
-        if (now - lastSilentPullTime > 180000) {
-          lastSilentPullTime = now;
-          pullChildrenFromGoogleSheets({ silent: true }).then(res => {
-            if (res && res.success && res.addedCount > 0) {
-              updateChildTable();
-            }
-          }).catch(() => {});
-        }
-      }
-    }
-
-    if (page === 'dashboard' || page === 'reports') {
-      initChart();
-    }
-
+    await drawPage(page, { animate: !isInitialBoot });
     enableColumnResize();
     dismissInitialLoader();
     hideProgressBar();
@@ -980,7 +1078,7 @@ document.addEventListener('click', (event) => {
       syncSingleDocToDrive(doc)
         .then(() => {
           toast('Google Drive Synced', `${doc.name} backed up in Google Drive.`, 'success');
-          window.setTimeout(() => window.location.reload(), 500);
+          window.setTimeout(refreshPage, 250);
         })
         .catch(err => {
           btn.disabled = false;
@@ -997,7 +1095,7 @@ document.addEventListener('click', (event) => {
     btn.innerHTML = `${icon('refresh')} Syncing...`;
     autoSyncPendingDocuments(true)
       .then(res => {
-        window.setTimeout(() => window.location.reload(), 600);
+        window.setTimeout(refreshPage, 250);
       })
       .catch(err => {
         btn.disabled = false;
@@ -1330,7 +1428,7 @@ document.addEventListener('click', (event) => {
     const alertId = target.closest('[data-dismiss-alert]').dataset.dismissAlert;
     dismissAlert(alertId);
     toast('Alert dismissed', 'The notification has been archived.');
-    window.setTimeout(() => window.location.reload(), 500);
+    window.setTimeout(refreshPage, 250);
   }
 
   if (target.closest('[data-open-batch-upload]')) {
@@ -1966,7 +2064,7 @@ function initFormListeners() {
         weight: parseFloat(values.weight)
       });
       toast('Growth recorded', `Measurement for ${child ? child.name : 'this record'} has been saved.`);
-      window.setTimeout(() => window.location.reload(), 500);
+      window.setTimeout(refreshPage, 250);
     }
   });
 
@@ -1989,7 +2087,7 @@ function initFormListeners() {
       status: 'Active'
     });
     toast('Prescription added', 'Medicine tracking has started.');
-    window.setTimeout(() => window.location.reload(), 500);
+    window.setTimeout(refreshPage, 250);
   });
 
   // Appointment form (legacy & calendar widget)
@@ -2071,7 +2169,7 @@ function initFormListeners() {
 
     window.setTimeout(() => {
       isBookingSubmitting = false;
-      window.location.reload();
+      refreshPage();
     }, 800);
   };
 
@@ -2119,7 +2217,7 @@ function initFormListeners() {
     const calModal = document.querySelector('#cal-booking-modal');
     if (calModal) calModal.remove();
 
-    window.setTimeout(() => window.location.reload(), 500);
+    window.setTimeout(refreshPage, 250);
   });
 
   // Clinical & Blood Test Data Entry form submit (both modal and profile page inline form)

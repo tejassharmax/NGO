@@ -111,7 +111,7 @@ function chooseStep() {
  * @param {{saveReport: (file: File, meta: object, opts: object) => Promise<boolean>, onDone?: () => void}} deps
  *   saveReport is app.js's family upload (Drive first, then the record).
  */
-export function openBatchUpload({ saveReport, onDone = () => window.location.reload() }) {
+export function openBatchUpload({ saveReport, onDone = () => window.dispatchEvent(new Event('ayusha:refresh-page')) }) {
   let files = [];
   let items = null; // set after reading
   let busy = false;

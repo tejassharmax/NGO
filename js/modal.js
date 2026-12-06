@@ -1,6 +1,23 @@
 import { icon, escapeHTML } from './utils.js';
 
-export function closeModal() { document.querySelector('#modal-root').replaceChildren(); }
+/**
+ * Close the open dialog. It fades out (animations.css) and is removed after;
+ * a dialog opened meanwhile replaces it at once, so nothing waits on this.
+ */
+export function closeModal() {
+  const root = document.querySelector('#modal-root');
+  if (!root) return;
+  document.removeEventListener('keydown', onEscape);
+  const open = [...root.children];
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || !open.length) { root.replaceChildren(); return; }
+  open.forEach(node => { node.classList.add('is-closing'); node.setAttribute('aria-hidden', 'true'); });
+  window.setTimeout(() => open.forEach(node => node.remove()), 160);
+}
+
+function onEscape(event) {
+  if (event.key === 'Escape') closeModal();
+}
 
 export function modal({ title, body, confirmText = 'Confirm', confirmClass = 'button--primary', onConfirm }) {
   const root = document.querySelector('#modal-root');
@@ -11,4 +28,6 @@ export function modal({ title, body, confirmText = 'Confirm', confirmClass = 'bu
   // onConfirm returning false keeps the dialog open (a check failed, or work is still running).
   root.querySelector('[data-modal-confirm]').addEventListener('click', () => { if (onConfirm?.() !== false) closeModal(); });
   root.querySelector('[data-modal-close]')?.focus();
+  document.removeEventListener('keydown', onEscape);
+  document.addEventListener('keydown', onEscape);
 }
