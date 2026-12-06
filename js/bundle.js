@@ -44240,7 +44240,7 @@
     /** True when this space may use Ask Ayusha but has not connected its Gemini yet. */
     let setupNeeded = false;
 
-    const reducedMotion$1 = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     async function initAssistant() {
       try {
@@ -44398,7 +44398,7 @@
       };
       document.body.classList.remove('assistant-open');
       document.querySelectorAll('[data-assistant-open]').forEach(b => b.setAttribute('aria-expanded', 'false'));
-      if (reducedMotion$1()) done();
+      if (reducedMotion()) done();
       else {
         panel.classList.remove('ask--opening');
         panel.classList.add('ask--closing');
@@ -44439,7 +44439,7 @@
 
     /** Runs a change that moves the question box (middle of the screen ↔ bottom) as one smooth move. */
     function morph(change) {
-      if (!document.startViewTransition || reducedMotion$1() || document.hidden) return change();
+      if (!document.startViewTransition || reducedMotion() || document.hidden) return change();
       // A transition the browser skips (for example in a background tab) still runs the change.
       const t = document.startViewTransition(change);
       t.ready.catch(() => {});
@@ -44949,10 +44949,12 @@
         onConfirm: () => {
           const form = document.querySelector('#signup-form');
           const error = form.querySelector('[data-signup-error]');
-          const showError = text => { error.textContent = text; error.style.display = 'block'; };
+          const field = form.querySelector('input');
+          const showError = text => { error.textContent = text; error.style.display = 'block'; if (field) field.setAttribute('aria-invalid', 'true'); };
           const confirm = form.closest('.modal')?.querySelector('[data-modal-confirm]');
           if (confirm) confirm.disabled = true;
           error.style.display = 'none';
+          if (field) field.removeAttribute('aria-invalid');
           Promise.resolve(run(form, showError))
             .catch(() => showError('No connection. Please try again.'))
             .finally(() => { if (confirm) confirm.disabled = false; });
@@ -44961,7 +44963,9 @@
       });
       const form = document.querySelector('#signup-form');
       form?.addEventListener('submit', e => { e.preventDefault(); form.closest('.modal')?.querySelector('[data-modal-confirm]')?.click(); });
-      form?.querySelector('input')?.focus();
+      const input = form?.querySelector('input');
+      input?.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+      input?.focus();
     }
 
     function done(name, kind, signInAgain) {
@@ -45556,42 +45560,25 @@
       return !!document.querySelector('[data-profile-dropdown]:not([hidden]), [data-notif-dropdown]:not([hidden])');
     }
 
-    const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    /**
-     * Put a new page into #app. With animate, a View Transition cross-fades the
-     * content while the sidebar and top bar (named in animations.css) stay put.
-     * Browsers without View Transitions, and reduced-motion users, get an
-     * instant swap. Resolves once the new page is in the DOM.
-     */
+    /** Put a new page into #app, keeping the sidebar's scroll. Resolves once it is in the DOM. */
     function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
+      // Instant, like a native app's tabs: no fade or slide between pages.
       const sidebarNav = app.querySelector('.sidebar__nav');
       const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
       const pageScroll = window.scrollY;
-      const update = () => {
-        app.innerHTML = html;
-        const nav = app.querySelector('.sidebar__nav');
-        if (nav) nav.scrollTop = navScroll;
-        if (keepScroll) window.scrollTo(0, pageScroll);
-        else if (animate) window.scrollTo(0, 0);
-      };
-      if (!animate || reducedMotion() || document.hidden || typeof document.startViewTransition !== 'function') {
-        if (animate) app.classList.remove('no-enter'); else app.classList.add('no-enter');
-        update();
-        return Promise.resolve();
-      }
       app.classList.add('no-enter');
-      const transition = document.startViewTransition(update);
-      // The browser skips the animation when the tab is hidden or another
-      // transition starts. That is not an error: the page is still updated.
-      transition.ready.catch(() => {});
-      transition.finished.catch(() => {});
-      return transition.updateCallbackDone.catch(() => { if (!app.querySelector('.content') || app.innerHTML !== html) update(); });
+      app.innerHTML = html;
+      const nav = app.querySelector('.sidebar__nav');
+      if (nav) nav.scrollTop = navScroll;
+      if (keepScroll) window.scrollTo(0, pageScroll);
+      else if (animate) window.scrollTo(0, 0);
+      return Promise.resolve();
     }
 
     /**
-     * Draw one page into #app, with its listeners. animate: a soft cross-fade of the
-     * content (View Transitions; the sidebar and top bar hold still). keepScroll:
+     * Draw one page into #app, with its listeners. animate: a new page (scroll to the
+     * top). keepScroll:
      * a quiet redraw after fresh data arrived, so the page does not jump.
      */
     async function drawPage(page, { animate = false, keepScroll = false } = {}) {

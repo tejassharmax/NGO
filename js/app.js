@@ -85,42 +85,25 @@ function userIsBusy() {
   return !!document.querySelector('[data-profile-dropdown]:not([hidden]), [data-notif-dropdown]:not([hidden])');
 }
 
-const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/**
- * Put a new page into #app. With animate, a View Transition cross-fades the
- * content while the sidebar and top bar (named in animations.css) stay put.
- * Browsers without View Transitions, and reduced-motion users, get an
- * instant swap. Resolves once the new page is in the DOM.
- */
+/** Put a new page into #app, keeping the sidebar's scroll. Resolves once it is in the DOM. */
 function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
+  // Instant, like a native app's tabs: no fade or slide between pages.
   const sidebarNav = app.querySelector('.sidebar__nav');
   const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
   const pageScroll = window.scrollY;
-  const update = () => {
-    app.innerHTML = html;
-    const nav = app.querySelector('.sidebar__nav');
-    if (nav) nav.scrollTop = navScroll;
-    if (keepScroll) window.scrollTo(0, pageScroll);
-    else if (animate) window.scrollTo(0, 0);
-  };
-  if (!animate || reducedMotion() || document.hidden || typeof document.startViewTransition !== 'function') {
-    if (animate) app.classList.remove('no-enter'); else app.classList.add('no-enter');
-    update();
-    return Promise.resolve();
-  }
   app.classList.add('no-enter');
-  const transition = document.startViewTransition(update);
-  // The browser skips the animation when the tab is hidden or another
-  // transition starts. That is not an error: the page is still updated.
-  transition.ready.catch(() => {});
-  transition.finished.catch(() => {});
-  return transition.updateCallbackDone.catch(() => { if (!app.querySelector('.content') || app.innerHTML !== html) update(); });
+  app.innerHTML = html;
+  const nav = app.querySelector('.sidebar__nav');
+  if (nav) nav.scrollTop = navScroll;
+  if (keepScroll) window.scrollTo(0, pageScroll);
+  else if (animate) window.scrollTo(0, 0);
+  return Promise.resolve();
 }
 
 /**
- * Draw one page into #app, with its listeners. animate: a soft cross-fade of the
- * content (View Transitions; the sidebar and top bar hold still). keepScroll:
+ * Draw one page into #app, with its listeners. animate: a new page (scroll to the
+ * top). keepScroll:
  * a quiet redraw after fresh data arrived, so the page does not jump.
  */
 async function drawPage(page, { animate = false, keepScroll = false } = {}) {
