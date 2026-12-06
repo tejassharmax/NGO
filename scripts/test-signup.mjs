@@ -7,7 +7,7 @@ const signup = require('../js/server/signup.js');
 process.env.SIGNUP_CODES = '';
 assert.equal(signup.signupEnabled(), false, 'off with no codes');
 let r = await signup.createFamilySpace({ email: 'a@b.c', emailVerified: true }, { familyName: 'Rao Family', code: 'x' });
-assert.equal(r.status, 403);
+assert.equal(r.status, 403, 'unknown code refused when no server codes are set');
 
 process.env.SIGNUP_CODES = 'SHAKTI-2027, short ,ABCDEFGH';
 assert.equal(signup.signupEnabled(), true);

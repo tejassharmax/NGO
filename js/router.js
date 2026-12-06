@@ -1,3 +1,4 @@
+import { invitesCardHTML } from './invites.js';
 import { icon, initials, pagePath, statusBadge, escapeHTML, formatDate } from './utils.js';
 import { getChildren, getChild, getActivities, timeAgo, getUploadedDocs, getAppointments, getMedicines, getGrowthRecords, getHealthRecords, getAlerts, healthStatus, calculateAge } from './storage.js';
 import { childRows, childTableHeaders } from './table.js';
@@ -1169,6 +1170,8 @@ export function settingsPage() {
         </div>
 
         <div class="card gemini-card" id="ask-ayusha" data-gemini-card hidden></div>
+
+        ${invitesCardHTML()}
 
         <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">

@@ -871,21 +871,43 @@ const signup = require('./js/server/signup');
 const { verifyIdToken, sessionTooOld } = require('./js/server/auth');
 const signupLimiter = createRateLimiter({ windowMs: 10 * 60000, max: 8, message: 'Too many tries. Please wait a few minutes.' });
 
+// Codes come from the app's invites too, so sign-up is always open to someone
+// holding a valid code.
 app.get('/api/signup/status', (req, res) => {
-  res.json({ open: signup.signupEnabled() });
+  res.json({ open: true });
 });
 
-app.post('/api/signup', signupLimiter, async (req, res) => {
+/** The Google account behind a sign-up request, or null after answering 401. */
+async function signupUser(req, res) {
   const match = (req.headers.authorization || '').match(/^Bearer\s+(\S+)\s*$/i);
-  if (!match) return res.status(401).json({ error: 'Please sign in with Google first.' });
+  if (!match) { res.status(401).json({ error: 'Please sign in with Google first.' }); return null; }
   let user;
   try {
     user = await verifyIdToken(match[1]);
   } catch (err) {
-    return res.status(401).json({ error: 'Your Google sign-in has expired. Please sign in again.' });
+    res.status(401).json({ error: 'Your Google sign-in has expired. Please sign in again.' });
+    return null;
   }
-  if (sessionTooOld(user.authTime)) return res.status(401).json({ error: 'Please sign in again.' });
+  if (sessionTooOld(user.authTime)) { res.status(401).json({ error: 'Please sign in again.' }); return null; }
   req.user = { email: user.email, role: null };
+  return user;
+}
+
+app.post('/api/signup/check', signupLimiter, async (req, res) => {
+  const user = await signupUser(req, res);
+  if (!user) return;
+  try {
+    const result = await signup.checkCode(user, req.body || {});
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[signup] Check failed:', err.message);
+    res.status(500).json({ error: 'Please try again.' });
+  }
+});
+
+app.post('/api/signup', signupLimiter, async (req, res) => {
+  const user = await signupUser(req, res);
+  if (!user) return;
   try {
     const result = await signup.createFamilySpace(user, req.body || {});
     audit(req, result.status === 201 ? 'signup' : 'signup-refused', { status: result.status, space: result.body.slug || null, reason: result.body.code || null });
@@ -893,6 +915,58 @@ app.post('/api/signup', signupLimiter, async (req, res) => {
   } catch (err) {
     console.error('[signup] Failed:', err.message);
     res.status(500).json({ error: 'Your space could not be created. Please try again.' });
+  }
+});
+
+// Invites made by a family's Admin (js/server/invites.js). Family spaces only:
+// a children's home adds its staff by hand.
+const invites = require('./js/server/invites');
+const inviteLimiter = createRateLimiter({ windowMs: 10 * 60000, max: 20, message: 'Too many invites at once. Please wait a few minutes.' });
+
+async function familyAdminTenant(req, res) {
+  const tenant = await tenantFor(req);
+  if ((await spaceTypeFor(tenant.slug)) !== 'family') {
+    res.status(403).json({ error: 'Invites are for family spaces.' });
+    return null;
+  }
+  return tenant;
+}
+
+app.get('/api/invites', requireAuth, adminOnly, async (req, res) => {
+  try {
+    const tenant = await familyAdminTenant(req, res);
+    if (!tenant) return;
+    res.json({ invites: await invites.listInvites(tenant.slug) });
+  } catch (err) {
+    console.error('[invites] List failed:', err.message);
+    res.status(500).json({ error: 'Invites could not be loaded.' });
+  }
+});
+
+app.post('/api/invites', inviteLimiter, requireAuth, adminOnly, async (req, res) => {
+  try {
+    const tenant = await familyAdminTenant(req, res);
+    if (!tenant) return;
+    const { kind, role } = req.body || {};
+    const result = await invites.createInvite({ kind, role, slug: tenant.slug, ngo: tenant.name, createdBy: req.user.email });
+    audit(req, 'invite-created', { kind, role: result.body.role || null, status: result.status });
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[invites] Create failed:', err.message);
+    res.status(500).json({ error: 'The invite could not be made. Please try again.' });
+  }
+});
+
+app.delete('/api/invites/:code', requireAuth, adminOnly, async (req, res) => {
+  try {
+    const tenant = await familyAdminTenant(req, res);
+    if (!tenant) return;
+    const result = await invites.revokeInvite(tenant.slug, req.params.code, req.user.email);
+    audit(req, 'invite-revoked', { status: result.status });
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[invites] Revoke failed:', err.message);
+    res.status(500).json({ error: 'The invite could not be cancelled.' });
   }
 });
 

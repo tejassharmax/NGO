@@ -27,7 +27,8 @@ import { apiFetch } from './apiClient.js';
 import { initInsuranceListeners } from './insurance.js';
 import { initRevealListeners, isAdmin } from './reveal.js';
 import { initAssistant } from './assistant.js';
-import { showAccessDenied } from './signup.js';
+import { showAccessDenied, rememberInviteFromUrl } from './signup.js';
+import { initInvitesCard } from './invites.js';
 import { openBatchUpload } from './batchUpload.js';
 import { maybeShowSetupWizard } from './setupWizard.js';
 
@@ -125,7 +126,7 @@ async function drawPage(page, { animate = false, keepScroll = false } = {}) {
     applyColumnVisibility();
     initFormListeners();
     if (page === 'child-profile') applyReportPrefill();
-    if (page === 'settings') initGeminiCard();
+    if (page === 'settings') { initGeminiCard(); initInvitesCard(); }
     if (page === 'dashboard' && isFamilySpace()) {
       maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
     }
@@ -173,6 +174,7 @@ function endSession(reason) {
 }
 
 (async () => {
+  rememberInviteFromUrl();
   records.setItem('chm-pending-docs', '[]');
 
   // Purge legacy preset mock data and test registrations completely
