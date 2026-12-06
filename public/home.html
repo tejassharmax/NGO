@@ -1,77 +1,306 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ayusha Health · Child health records for children's homes</title>
-<meta name="description" content="Ayusha Health keeps every child's health record in one place for children's homes, and syncs it to the home's own Google Sheets and Drive.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<title>Ayusha Health · Your family's health card, filled in for you</title>
+<meta name="description" content="Ayusha Health keeps every family member's lab reports, checkups and visits in one record, reads report values for you, and keeps it all in your own Google Sheets and Drive. Also used by children's homes.">
+<meta name="theme-color" content="#14573b">
+<link rel="preload" href="/assets/home/fonts/archivo-400-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/home/home.css?v=7">
 <script src="/home-redirect.js"></script>
-<style>
-  :root { --ink: #0E2A2F; --muted: #4A5A5E; --paper: #F6F3EC; --card: #FDFCF8; --teal: #0F9D8A; --teal-dark: #0B7A6B; --orange: #E8772E; --line: #E4E0D6; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'IBM Plex Sans', Arial, sans-serif; color: var(--ink); background: radial-gradient(circle at 80% 0%, #E3F3EE 0%, var(--paper) 55%); line-height: 1.6; }
-  a { color: var(--teal-dark); }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 28px 0; }
-  .brand { font-family: 'Manrope', Arial, sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.5px; color: var(--ink); text-decoration: none; }
-  .brand span { color: var(--teal); }
-  .btn { display: inline-block; padding: 14px 28px; border-radius: 999px; background: var(--teal); color: #FBFAF6; font-weight: 600; text-decoration: none; }
-  .btn:hover { background: var(--teal-dark); }
-  .hero { padding: 64px 0 48px; }
-  h1 { font-family: 'Manrope', Arial, sans-serif; font-size: clamp(40px, 7vw, 72px); line-height: 1.05; letter-spacing: -2px; margin: 0 0 20px; }
-  .lead { font-size: 21px; color: var(--muted); max-width: 680px; margin: 0 0 32px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin: 24px 0 56px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; }
-  .card h3 { font-family: 'Manrope', Arial, sans-serif; font-size: 22px; margin: 0 0 8px; }
-  .card p { margin: 0; color: var(--muted); }
-  h2 { font-family: 'Manrope', Arial, sans-serif; font-size: 32px; letter-spacing: -0.5px; margin: 0 0 12px; }
-  section { margin-bottom: 56px; }
-  ul { padding-left: 22px; color: var(--muted); }
-  li { margin-bottom: 8px; }
-  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
-</style>
+<script src="/assets/home/home.js?v=3" defer></script>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <a class="brand" href="/">Ayusha <span>Health</span></a>
-    <a class="btn" href="/app">Sign in</a>
-  </header>
+<a class="skip" href="#how">Skip to how it works</a>
 
-  <div class="hero">
-    <h1>Every child's health record, in one place.</h1>
-    <p class="lead">Ayusha Health is a health record system for children's homes. Staff record each child's checkups, prescriptions, blood tests, vaccinations and documents, and every record is kept in sync with the home's own Google Sheets and Google Drive.</p>
-    <a class="btn" href="/app">Sign in with Google</a>
+<main>
+<section class="stage" data-stage aria-label="How Ayusha Health works">
+  <div class="stage__pin">
+
+    <!-- The inside of the card: five steps, each a printed section with the paper on the left and the app on the right. -->
+    <div class="spread" id="how">
+      <ol class="steps">
+
+        <li class="step" data-step="0" id="step-upload">
+          <div class="step__text">
+            <h2>Drop in every report you have.</h2>
+            <p>PDFs or phone photos, up to 20 at once. Ayusha reads the name and age printed on each report and matches it to the right family member, or adds them.</p>
+          </div>
+          <div class="step__paper" aria-hidden="true">
+            <div class="pile">
+              <div class="sheet sheet--photo"><span class="sheet__file">IMG_2041.jpg</span><span class="mini"><b class="mini__lab">CBC · Vikram R.</b><span class="mini__row"><i>Hb</i><i>14.6</i></span><span class="mini__row"><i>WBC</i><i>6,900</i></span><span class="mini__row"><i>Plt</i><i>2.60</i></span><span class="mini__row"><i>RBC</i><i>5.02</i></span></span></div>
+              <div class="sheet sheet--b"><span class="sheet__file">Thyroid_Nov.pdf</span><span class="mini"><b class="mini__lab">Thyroid · Meera R.</b><span class="mini__row"><i>T3</i><i>1.21</i></span><span class="mini__row"><i>T4</i><i>8.4</i></span><span class="mini__row"><i>TSH</i><i>2.30</i></span></span></div>
+              <div class="sheet sheet--a"><span class="sheet__file">CBC_02Dec.pdf</span><span class="mini"><b class="mini__lab">CBC · Asha R.</b><span class="mini__row"><i>Hb</i><i>11.2</i></span><span class="mini__row"><i>WBC</i><i>7,400</i></span><span class="mini__row"><i>Plt</i><i>1.45</i></span><span class="mini__row"><i>RBC</i><i>4.10</i></span><span class="mini__row"><i>PCV</i><i>35.8</i></span></span></div>
+            </div>
+            <p class="src-stamp" data-beat="4"><span>Read from</span><b>3 reports</b></p>
+          </div>
+          <div class="step__app">
+            <div class="app" role="img" aria-label="Ayusha's upload screen matching three sample reports to family members">
+              <div class="app__bar"><span class="app__mark"></span><b>Upload reports</b><small>3 files</small></div>
+              <div class="app__body">
+                <div class="up-row" data-beat="1"><span class="up-file">CBC_02Dec.pdf</span><span class="up-read">Asha Rao · 64 yrs · Female</span><span class="up-match">Asha Rao, Mother</span></div>
+                <div class="up-row" data-beat="2"><span class="up-file">IMG_2041.jpg</span><span class="up-read">Vikram Rao · 38 yrs · Male</span><span class="up-match">Vikram Rao, Self</span></div>
+                <div class="up-row up-row--new" data-beat="3"><span class="up-file">Thyroid_Nov.pdf</span><span class="up-read">Meera Rao · 9 yrs · Female</span><span class="up-match">New family member</span></div>
+                <div class="app__actions"><span class="app-btn app-btn--ghost">Cancel</span><span class="app-btn">Save 3 reports</span></div>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="step" data-step="1" id="step-read">
+          <div class="step__text">
+            <h2>Every value is read, then checked.</h2>
+            <p>Numbers are taken from the report line by line and shown to you first. Nothing goes into a record until you press Save. Blood count reports today, more tests soon.</p>
+          </div>
+          <div class="step__paper" aria-hidden="true">
+            <div class="report">
+              <div class="report__head"><b>City Diagnostics</b><span>Complete Blood Count</span></div>
+              <div class="report__meta"><span>Patient: Asha Rao</span><span>Age/Sex: 64 / F</span><span>Collected: 02 Dec 2026</span></div>
+              <table class="report__table">
+                <thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Reference</th></tr></thead>
+                <tbody>
+                  <tr data-beat="1"><td>Haemoglobin</td><td>11.2</td><td>g/dL</td><td>12.0 - 15.0</td></tr>
+                  <tr data-beat="2"><td>Total WBC count</td><td>7,400</td><td>/cumm</td><td>4,000 - 10,000</td></tr>
+                  <tr data-beat="3"><td>Platelet count</td><td>1.45</td><td>lakh/cumm</td><td>1.50 - 4.10</td></tr>
+                  <tr data-beat="4"><td>RBC count</td><td>4.10</td><td>mill/cumm</td><td>3.80 - 4.80</td></tr>
+                  <tr data-beat="5"><td>PCV</td><td>35.8</td><td>%</td><td>36.0 - 46.0</td></tr>
+                </tbody>
+              </table>
+              <div class="report__sign"><span></span>Pathologist</div>
+            </div>
+            <p class="src-stamp" data-beat="6"><span>Read from</span><b>CBC_02Dec.pdf</b></p>
+          </div>
+          <div class="step__app">
+            <div class="app" role="img" aria-label="Ayusha's blood test form with five values read from the sample report">
+              <div class="app__bar"><span class="app__mark"></span><b>Blood test · Asha Rao</b><small>Read from report</small></div>
+              <div class="app__body app__body--form">
+                <label class="field" data-beat="1" data-lag><span>Haemoglobin</span><b>11.2 <i>g/dL</i></b></label>
+                <label class="field" data-beat="2" data-lag><span>WBC</span><b>7,400 <i>/cumm</i></b></label>
+                <label class="field" data-beat="3" data-lag><span>Platelets</span><b>1.45 <i>lakh/cumm</i></b></label>
+                <label class="field" data-beat="4" data-lag><span>RBC</span><b>4.10 <i>mill/cumm</i></b></label>
+                <label class="field" data-beat="5" data-lag><span>PCV</span><b>35.8 <i>%</i></b></label>
+                <div class="app__actions"><span class="app-btn app-btn--ghost">Edit</span><span class="app-btn">Save blood test</span></div>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="step" data-step="2" id="step-history">
+          <div class="step__text">
+            <h2>One history for each person.</h2>
+            <p>Checkups, blood tests, vaccinations, appointments and documents, in order, for everyone in the family. A child's height and weight plot against WHO growth charts.</p>
+          </div>
+          <div class="step__paper" aria-hidden="true">
+            <div class="growth">
+              <div class="growth__head"><b>Weight for age</b><span>Meera, girls 5 to 10 years</span></div>
+              <svg class="growth__chart" viewBox="0 0 400 240" preserveAspectRatio="none">
+                <path class="band band--red" d="M0 240 L0 200 C120 186 260 166 400 150 L400 240 Z"/>
+                <path class="band band--orange" d="M0 200 C120 186 260 166 400 150 L400 128 C260 140 120 166 0 182 Z"/>
+                <path class="band band--green" d="M0 182 C120 166 260 140 400 128 L400 44 C260 66 120 104 0 128 Z"/>
+                <path class="band band--yellow" d="M0 128 C120 104 260 66 400 44 L400 20 C260 42 120 84 0 112 Z"/>
+                <g class="growth__grid"><path d="M80 0V240M160 0V240M240 0V240M320 0V240M0 60H400M0 120H400M0 180H400"/></g>
+                <polyline class="growth__line" points="40,166 120,150 200,134 280,118 360,103"/>
+                <g class="growth__dots"><circle data-beat="1" cx="40" cy="166" r="6"/><circle data-beat="2" cx="120" cy="150" r="6"/><circle data-beat="3" cx="200" cy="134" r="6"/><circle data-beat="4" cx="280" cy="118" r="6"/><circle data-beat="5" cx="360" cy="103" r="6"/></g>
+              </svg>
+              <div class="growth__axis"><span>5 yrs</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+            </div>
+            <p class="src-stamp" data-beat="5"><span>Sorted from</span><b>3 reports</b></p>
+          </div>
+          <div class="step__app">
+            <div class="app" role="img" aria-label="Ayusha's family page listing three sample members and their latest records">
+              <div class="app__bar"><span class="app__mark"></span><b>The Rao family</b><small>3 members</small></div>
+              <div class="app__body">
+                <div class="member" data-beat="1"><span class="avatar">AR</span><div><b>Asha Rao</b><small>Mother · 64 yrs</small></div><span class="member__last">Blood test, 02 Dec</span></div>
+                <div class="member" data-beat="2"><span class="avatar avatar--b">VR</span><div><b>Vikram Rao</b><small>Self · 38 yrs</small></div><span class="member__last">Checkup, 18 Nov</span></div>
+                <div class="member" data-beat="3"><span class="avatar avatar--c">MR</span><div><b>Meera Rao</b><small>Daughter · 9 yrs</small></div><span class="member__last">Growth, 30 Nov</span></div>
+                <div class="timeline" data-beat="4">
+                  <p class="timeline__title">Recent reports</p>
+                  <div class="timeline__row"><span>02 Dec</span><b>Complete Blood Count</b><small>Asha</small></div>
+                  <div class="timeline__row"><span>30 Nov</span><b>Height and weight</b><small>Meera</small></div>
+                  <div class="timeline__row"><span>18 Nov</span><b>General checkup</b><small>Vikram</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+
+        <li class="step" data-step="3" id="step-sheets">
+          <div class="step__text">
+            <h2>Your own Google Sheet keeps up.</h2>
+            <p>Connect your Google account and every record is written to workbooks in your own Sheets and Drive. No exports to download, no copies to chase, nothing locked in.</p>
+          </div>
+          <div class="step__paper" aria-hidden="true">
+            <table class="log">
+              <caption>Saved on 02 Dec 2026</caption>
+              <tbody>
+                <tr data-beat="1"><td>10:31</td><td>Blood test saved for Asha Rao</td><td class="log__tick"></td></tr>
+                <tr data-beat="2"><td>10:31</td><td>Row added to Blood Test Reports</td><td class="log__tick"></td></tr>
+                <tr data-beat="3"><td>10:31</td><td>Report filed in Drive, in Asha Rao's folder</td><td class="log__tick"></td></tr>
+              </tbody>
+            </table>
+            <p class="src-stamp" data-beat="3"><span>Written to</span><b>Blood Test Reports</b></p>
+          </div>
+          <div class="step__app">
+            <div class="app app--sheet" role="img" aria-label="A sample Google Sheet with a new blood test row added">
+              <div class="app__bar app__bar--sheet"><img src="/assets/icons/google-sheets-icon.svg" alt="" width="16" height="16"><b>Blood Test Reports</b><small>Your Google Drive</small></div>
+              <div class="grid-sheet">
+                <div class="gs-row gs-row--head"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+                <div class="gs-row gs-row--cols"><span>1</span><span>Name</span><span>Date</span><span>Hb</span><span>WBC</span><span>Platelets</span></div>
+                <div class="gs-row"><span>2</span><span>Vikram Rao</span><span>14 Jun 2026</span><span>14.6</span><span>6,900</span><span>2.60</span></div>
+                <div class="gs-row"><span>3</span><span>Asha Rao</span><span>21 Aug 2026</span><span>11.6</span><span>7,100</span><span>1.62</span></div>
+                <div class="gs-row gs-row--new" data-beat="2"><span>4</span><span>Asha Rao</span><span>02 Dec 2026</span><span>11.2</span><span>7,400</span><span>1.45</span></div>
+                <div class="gs-row"><span>5</span><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="gs-row"><span>6</span><span></span><span></span><span></span><span></span><span></span></div>
+              </div>
+              <div class="gs-tabs"><span>Master Directory</span><span>Medical Records</span><span class="is-on">Blood Test Reports</span></div>
+            </div>
+          </div>
+        </li>
+
+        <li class="step" data-step="4" id="step-invite">
+          <div class="step__text">
+            <h2>Bring the family in.</h2>
+            <p>Make an invite code in Settings and send it on WhatsApp or SMS. They sign in with Google and see the same records. Each code works for 7 days and can be cancelled.</p>
+          </div>
+          <div class="step__paper" aria-hidden="true">
+            <div class="message">
+              <p class="message__bubble" data-beat="2">Join our family on Ayusha Health, where we keep our health records and reports. Open the link and sign in with Google.<b>Code: K7QM-3XPA</b></p>
+              <p class="message__time" data-beat="2">Sent 10:42</p>
+            </div>
+            <p class="src-stamp" data-beat="3"><span>Shared on</span><b>WhatsApp</b></p>
+          </div>
+          <div class="step__app">
+            <div class="app" role="img" aria-label="Ayusha's invite people card with a sample invite code">
+              <div class="app__bar"><span class="app__mark"></span><b>Settings · Invite people</b><small>Admin</small></div>
+              <div class="app__body">
+                <p class="invite__text">Add someone to this family, so they see the same records, or invite another family to start their own space.</p>
+                <div class="invite__buttons"><span class="app-btn">Add someone to my family</span><span class="app-btn app-btn--ghost">Invite another family</span></div>
+                <div class="invite__code" data-beat="1"><div><b>K7QM-3XPA</b><small>Joins this family as a member · until 13 Dec 2026</small></div><span class="app-btn app-btn--ghost">Share</span></div>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ol>
+
+      <p class="spread__sample">Sample family and sample values, not real patient data.</p>
+
+      <nav class="schedule" aria-label="Steps">
+        <button type="button" data-goto="0"><span>Upload</span></button>
+        <button type="button" data-goto="1"><span>Read</span></button>
+        <button type="button" data-goto="2"><span>History</span></button>
+        <button type="button" data-goto="3"><span>Sheets</span></button>
+        <button type="button" data-goto="4"><span>Invite</span></button>
+      </nav>
+    </div>
+
+    <!-- The cover. In the scroll story it hinges up and away to open the card. -->
+    <header class="cover" data-cover>
+      <div class="cover__frame">
+        <div class="cover__bar">
+          <a class="mark" href="/" aria-label="Ayusha Health, home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12.6l-7.5 7.7-7.5-7.7A5 5 0 0 1 7.5 4a5 5 0 0 1 4.5 2.8A5 5 0 0 1 16.5 4a5 5 0 0 1 3 8.6z"/><path d="M3.2 12h4.3l1.5-3 2 6 1.5-3h4.3"/></svg>
+            <span>Ayusha Health</span>
+          </a>
+          <nav class="cover__nav" aria-label="Main">
+            <a href="#how">How it works</a>
+            <a href="#homes">Children's homes</a>
+            <a href="#google">Your data</a>
+            <a class="cover__signin" href="/app">Sign in</a>
+          </nav>
+        </div>
+
+        <div class="cover__body">
+          <div class="cover__title">
+            <h1>The family health card that fills itself&nbsp;in.</h1>
+            <p class="cover__lede">Upload a lab report and Ayusha reads each value into the right person's record, for you to check before it is saved. Visits, growth and documents sit beside it, all kept in your own Google Sheets and Drive.</p>
+            <div class="cover__actions">
+              <a class="btn-google" href="/app"><img src="/google-logo.png" alt="" width="20" height="20">Sign in with Google</a>
+              <a class="invite-link" href="/app">Have an invite code? <span>Sign in, then enter it.</span></a>
+            </div>
+          </div>
+
+          <figure class="card-form" aria-label="Sample health card entry, not real data">
+            <div class="card-form__head"><b>Member record</b><span>No. 03</span></div>
+            <dl class="card-form__rows">
+              <div><dt>Name</dt><dd data-type>Asha Rao</dd></div>
+              <div><dt>Relation</dt><dd data-type>Mother</dd></div>
+              <div><dt>Date of birth</dt><dd data-type>14 Aug 1962</dd></div>
+              <div><dt>Blood group</dt><dd data-type>B+</dd></div>
+              <div><dt>Haemoglobin</dt><dd data-type>11.2 g/dL</dd></div>
+            </dl>
+            <p class="stamp" data-stamp><span>Read from report</span><b>02 Dec 2026</b></p>
+            <figcaption>Sample entry, not real data</figcaption>
+          </figure>
+        </div>
+
+        <p class="cover__issuer">Provided by Empowered Margins Foundation</p>
+      </div>
+    </header>
   </div>
+</section>
 
-  <div class="grid">
-    <div class="card"><h3>One profile per child</h3><p>A complete, ordered health history for every child in the home's care.</p></div>
-    <div class="card"><h3>Reports on demand</h3><p>A monthly checkup register and a date range report, ready for district inspections.</p></div>
-    <div class="card"><h3>In the home's own Google account</h3><p>Workbooks and uploaded documents are created in the home's Google Sheets and Drive.</p></div>
+<section class="homes" id="homes" aria-labelledby="homes-title">
+  <div class="homes__inner">
+    <div class="homes__text">
+      <h2 id="homes-title">Also kept by children's homes.</h2>
+      <p class="homes__lede">Ayusha was built with Ayusha Nilayam, a children's home, for the registers a home has to keep. Staff record each child once, and the home's own Google Sheets stay ready for inspections.</p>
+      <ul class="homes__list">
+        <li><b>A profile for every child.</b> Checkups, growth, blood tests, vaccinations, insurance and documents, in order.</li>
+        <li><b>Reports when you need them.</b> A monthly checkup register and a report for any date range, in the home's workbook.</li>
+        <li><b>ID numbers kept safe.</b> Aadhaar and insurance numbers are encrypted and shown masked, and every reveal is logged.</li>
+        <li><b>Only your staff.</b> People sign in with Google, and only emails the home has added get in.</li>
+      </ul>
+    </div>
+    <figure class="register" aria-label="Sample monthly checkup register, not real data">
+      <div class="register__head"><b>Monthly checkup register</b><span>November 2026</span></div>
+      <table>
+        <thead><tr><th>Child</th><th>Age</th><th>Weight</th><th>Height</th><th>Checked</th></tr></thead>
+        <tbody>
+          <tr><td>Child A</td><td>7</td><td>21.4 kg</td><td>119 cm</td><td>04 Nov</td></tr>
+          <tr><td>Child B</td><td>11</td><td>33.0 kg</td><td>142 cm</td><td>04 Nov</td></tr>
+          <tr><td>Child C</td><td>9</td><td>26.8 kg</td><td>131 cm</td><td>05 Nov</td></tr>
+          <tr><td>Child D</td><td>13</td><td>41.2 kg</td><td>153 cm</td><td>05 Nov</td></tr>
+          <tr><td>Child E</td><td>6</td><td>19.1 kg</td><td>113 cm</td><td>06 Nov</td></tr>
+        </tbody>
+      </table>
+      <figcaption>Sample register, not real data</figcaption>
+    </figure>
   </div>
+</section>
 
-  <section>
-    <h2>Who it is for</h2>
-    <p>Ayusha Health is used by the staff of registered children's homes (child care institutions) in India to keep the health records they are required to maintain. It is not a public service: only staff whose email address a home has authorised can sign in.</p>
-  </section>
+<section class="back" id="google" aria-labelledby="close-title">
+  <div class="back__inner">
+    <div class="back__close">
+      <h2 id="close-title">Start your family's card.</h2>
+      <p>Sign in with Google. If someone sent you an invite code, you'll enter it right after.</p>
+      <a class="btn-google btn-google--dark" href="/app"><img src="/google-logo.png" alt="" width="20" height="20">Sign in with Google</a>
+    </div>
 
-  <section>
-    <h2>Why the app asks for Google access</h2>
-    <ul>
-      <li><b>Sign in with Google</b>: to confirm who the staff member is.</li>
-      <li><b>Google Sheets</b>: to create and update the home's health record workbooks (master directory, medical records, monthly checkup register, blood test reports).</li>
-      <li><b>Google Drive</b>: to store documents uploaded in the app, such as medical reports, in a folder the app creates in the home's Drive. The app only accesses files it created.</li>
-    </ul>
-    <p>Data from Google is used only to provide these features. It is never sold or used for advertising. Read the <a href="/privacy">privacy policy</a> for details.</p>
-  </section>
+    <div class="back__print">
+      <div class="back__col">
+        <h3>Who it is for</h3>
+        <p>Ayusha Health is used by families keeping their own health records, and by the staff of registered children's homes (child care institutions) in India keeping the records they are required to maintain. It is not an open public service: you need an invite code, or a home's authorisation, to sign in.</p>
+        <h3>Your records stay yours</h3>
+        <p>Each family or home has its own separate space. Its workbooks and documents live in its own Google account, so the records stay readable and portable even without Ayusha.</p>
+      </div>
+      <div class="back__col">
+        <h3>Why the app asks for Google access</h3>
+        <ul>
+          <li><b>Sign in with Google</b>, to confirm who you are.</li>
+          <li><b>Google Sheets</b>, to create and update your health record workbooks (master directory, medical records, monthly checkup register, blood test reports).</li>
+          <li><b>Google Drive</b>, to store documents uploaded in the app, such as medical reports, in a folder the app creates in your Drive. The app only accesses files it created.</li>
+        </ul>
+        <p>Data from Google is used only to provide these features. It is never sold or used for advertising. Read the <a href="/privacy">privacy policy</a> for details.</p>
+      </div>
+    </div>
 
-  <footer>
-    <span>© 2026 Ayusha Health · Provided by Empowered Margins Foundation</span>
-    <span><a href="/about">About</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a> · <a href="mailto:tejassachin2010@gmail.com">tejassachin2010@gmail.com</a></span>
-  </footer>
-</div>
+    <footer class="issuer">
+      <span>© 2026 Ayusha Health · Provided by Empowered Margins Foundation</span>
+      <span class="issuer__links"><a href="/about">About</a><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="mailto:tejassachin2010@gmail.com">tejassachin2010@gmail.com</a></span>
+    </footer>
+  </div>
+</section>
+</main>
 </body>
 </html>
