@@ -1,178 +1,178 @@
-/* Ayusha Health landing page: the card opens as you scroll.
-   Without this file (or with reduced motion) the page is complete and static.
-   .is-live   wide screens: the cover hinges open, then five steps play in a pinned spread
-   .is-reveal phones: each step plays once as it scrolls into view */
+/* Ayusha Health landing page.
+   Without this file the page is complete: every step's text shows, and the app window shows its first screen.
+   - Nav gets a solid background once you scroll.
+   - Intro (wide screens, motion allowed): the photo pins, and scrolling moves the camera into the
+     phone in the mother's hand; the app screen grows out of it to full size.
+   - How it works: the app window stays put while the steps scroll past; the step nearest the
+     middle of the free space is the active one, and the window shows its screen.
+   - Sections fade up once as they come into view. */
 (function () {
   const root = document.documentElement;
-  const stage = document.querySelector('[data-stage]');
-  if (!stage) return;
-  const cover = stage.querySelector('[data-cover]');
-  const steps = [...stage.querySelectorAll('[data-step]')];
-  const buttons = [...stage.querySelectorAll('[data-goto]')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const nav = document.querySelector('[data-nav]');
+  const intro = document.querySelector('[data-intro]');
+  const photoImg = intro && intro.querySelector('[data-photo] img');
+  const record = intro && intro.querySelector('.intro__record');
   const wide = window.matchMedia('(min-width: 1000px) and (min-height: 640px)');
+  // Where the phone in her hand sits in the photo, as a fraction of the image, and its rough length.
+  const PHONE_X = 0.496, PHONE_Y = 0.566, PHONE_LEN = 0.054, PHONE_TILT = -30;
+  const PHONE_H = 620;
+  const steps = [...document.querySelectorAll('.how__step')];
+  const screens = [...document.querySelectorAll('.screen')];
+  const stage = document.querySelector('.how__stage');
+  const fitBox = document.querySelector('.device-fit');
+  const device = document.querySelector('[data-device]');
+  const url = document.querySelector('.device__url');
+  const sideItems = [...document.querySelectorAll('.ui-side__item')];
+  const DEVICE_W = 720;
+  const DEVICE_H = 520;
 
-  const OPEN_VH = 80;     // scroll used by the cover opening
-  const STEP_VH = 130;    // scroll per step
-  const TAIL_VH = 40;     // a pause on the last step before the page moves on
-  const stageVh = 100 + OPEN_VH + steps.length * STEP_VH + TAIL_VH;
+  if (!reduced.matches) root.classList.add('has-motion');
 
-  const beatsOf = step => [...step.querySelectorAll('[data-beat]')];
-  // data-lag: a value lands one beat after its source line is highlighted.
-  const beatOf = el => Number(el.dataset.beat) + (el.hasAttribute('data-lag') ? 1 : 0);
-  const maxBeat = step => Math.max(0, ...beatsOf(step).map(beatOf));
+  /* ── App window: scale the 720px layout to its column ── */
+  function fit() {
+    if (!fitBox || !device) return;
+    const s = Math.min(1, fitBox.clientWidth / DEVICE_W);
+    device.style.setProperty('--s', s.toFixed(4));
+    fitBox.style.setProperty('--dh', Math.round(DEVICE_H * s) + 'px');
+  }
 
-  function setBeats(step, now) {
-    beatsOf(step).forEach(el => {
-      const b = beatOf(el);
-      el.classList.toggle('on', b <= now);
-      el.classList.toggle('now', b === now);
+  /* ── How it works ── */
+  let active = -1;
+  function setActive(i) {
+    if (i === active) return;
+    active = i;
+    steps.forEach((s, k) => s.classList.toggle('is-active', k === i));
+    screens.forEach((s, k) => s.classList.toggle('is-active', k === i));
+    if (url && screens[i]) url.textContent = screens[i].dataset.url;
+    sideItems.forEach(item => item.classList.toggle('is-on', item.dataset.navFor.split(' ').includes(String(i))));
+  }
+
+  function pickStep() {
+    if (!steps.length) return;
+    // On phones the window sits stuck at the top, so aim at the middle of the space below it.
+    const stacked = window.innerWidth <= 900;
+    const top = stacked && stage ? stage.getBoundingClientRect().bottom : 0;
+    const line = top + (window.innerHeight - top) * (stacked ? 0.4 : 0.5);
+    let best = 0;
+    let bestDist = Infinity;
+    steps.forEach((s, k) => {
+      const r = s.getBoundingClientRect();
+      const probe = stacked ? r.top + 60 : (r.top + r.bottom) / 2;
+      const d = Math.abs(probe - line);
+      if (d < bestDist) { bestDist = d; best = k; }
     });
-    const max = maxBeat(step) || 1;
-    step.style.setProperty('--draw', Math.min(1, now / max));
+    setActive(best);
   }
 
-  /* ── Cover: the sample entry types itself in, then the stamp lands ── */
-  function typeCover() {
-    const fields = [...document.querySelectorAll('.card-form [data-type]')];
-    const stamp = document.querySelector('[data-stamp]');
-    const texts = fields.map(f => f.textContent);
-    fields.forEach(f => { f.textContent = ''; });
-    stamp.classList.add('is-waiting');
-    let i = 0;
-    const next = () => {
-      if (i >= fields.length) {
-        stamp.classList.remove('is-waiting');
-        stamp.classList.add('is-landing');
-        return;
-      }
-      const field = fields[i];
-      const text = texts[i];
-      let n = 0;
-      const tick = () => {
-        n += 1;
-        field.textContent = text.slice(0, n);
-        if (n < text.length) setTimeout(tick, 28);
-        else { i += 1; setTimeout(next, 140); }
-      };
-      tick();
-    };
-    setTimeout(next, 450);
+  /* ── Intro: camera moves into the phone ── */
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const ease = v => (v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2);
+  let introLive = false;
+  let introDark = false;
+
+  let geo = null;
+  function layoutIntro() {
+    if (!introLive) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const iw = photoImg.naturalWidth || 2000, ih = photoImg.naturalHeight || 1104;
+    const cs = Math.max(vw / iw, vh / ih);
+    const px = (vw - iw * cs) * 0.44 + PHONE_X * iw * cs;
+    const py = (vh - ih * cs) * 0.45 + PHONE_Y * ih * cs;
+    const fx = vw * 0.66, fy = vh * 0.5;
+    geo = { dx: px - fx, dy: py - fy, s0: (PHONE_LEN * iw * cs) / PHONE_H, pf: Math.min(1, (vh * 0.82) / PHONE_H) };
+    intro.style.setProperty('--ox', px.toFixed(1) + 'px');
+    intro.style.setProperty('--oy', py.toFixed(1) + 'px');
+    intro.style.setProperty('--fx', fx.toFixed(1) + 'px');
   }
 
-  /* ── Live: pinned scroll story ── */
-  let live = false;
+  function updateIntro() {
+    if (!introLive || !geo) return;
+    const r = intro.getBoundingClientRect();
+    const p = clamp(-r.top / (r.height - window.innerHeight));
+    const a = clamp(p / 0.14);                   // headline leaves
+    const grow = ease(clamp(p / 0.22));          // the photo frame grows to fill the screen
+    const zin = ease(clamp((p - 0.2) / 0.4));    // camera moves into her phone
+    const lift = ease(clamp((p - 0.56) / 0.28)); // the app phone lifts out to full size
+    const f = clamp((p - 0.8) / 0.16);           // record copy and notes arrive
+    const zoom = 1 + 4.5 * zin;
+    const lerp = (x, y, k) => x + (y - x) * k;
+    const st = intro.style;
+    st.setProperty('--a', a.toFixed(4));
+    st.setProperty('--e', grow.toFixed(4));
+    introDark = grow > 0.92;
+    st.setProperty('--z', (zoom + 1.5 * lift).toFixed(4));
+    st.setProperty('--sh', Math.min(0.95, 0.22 * zin + 0.73 * lift).toFixed(4));
+    st.setProperty('--mx', (geo.dx * (1 - lift)).toFixed(1) + 'px');
+    st.setProperty('--my', (geo.dy * (1 - lift)).toFixed(1) + 'px');
+    st.setProperty('--mr', (PHONE_TILT * (1 - lift)).toFixed(2) + 'deg');
+    st.setProperty('--ms', lerp(geo.s0 * zoom, geo.pf, lift).toFixed(4));
+    st.setProperty('--mo', clamp((zin - 0.12) / 0.3).toFixed(4));
+    st.setProperty('--f', f.toFixed(4));
+    record.classList.toggle('is-ready', f > 0.6);
+  }
+
+  function chooseIntro() {
+    const on = !!intro && wide.matches && !reduced.matches;
+    if (on === introLive) return;
+    introLive = on;
+    root.classList.toggle('intro-live', on);
+    if (!on && intro) intro.removeAttribute('style');
+    layoutIntro();
+    updateIntro();
+  }
+
+  /* ── Scroll ── */
   let ticking = false;
-  let current = -1;
-
-  function stageTop() { return stage.getBoundingClientRect().top + window.scrollY; }
-  function vh() { return window.innerHeight / 100; }
-
   function update() {
     ticking = false;
-    if (!live) return;
-    const scrolled = window.scrollY - stageTop();
-    const unit = vh();
-    const open = Math.min(1, Math.max(0, scrolled / (OPEN_VH * unit)));
-    stage.style.setProperty('--open', open.toFixed(4));
-    cover.classList.toggle('is-gone', open >= 0.999);
-    cover.inert = open > 0.5;
-
-    const inSteps = scrolled - OPEN_VH * unit;
-    const index = Math.min(steps.length - 1, Math.max(0, Math.floor(inSteps / (STEP_VH * unit))));
-    const t = inSteps < 0 ? 0 : Math.min(1, (inSteps - index * STEP_VH * unit) / (STEP_VH * unit * 0.8));
-
-    if (index !== current) {
-      steps.forEach((s, i) => {
-        s.classList.toggle('is-active', i === index);
-        s.setAttribute('aria-hidden', i === index ? 'false' : 'true');
-      });
-      buttons.forEach((b, i) => {
-        b.classList.toggle('is-active', i === index);
-        b.classList.toggle('is-done', i < index);
-        if (i === index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-      });
-      current = index;
-    }
-    const step = steps[index];
-    const max = maxBeat(step);
-    // Beats land one by one through the first 80% of the step's scroll.
-    const now = open < 1 || t <= 0.06 ? 0 : Math.min(max, Math.ceil((t - 0.06) / 0.8 * max));
-    setBeats(step, now);
-    if (index === steps.length - 1 && t >= 1) buttons[index].classList.add('is-done');
+    updateIntro();
+    // Light nav only while the dark, pinned part of the intro fills the screen.
+    const over = introLive && introDark && intro.getBoundingClientRect().bottom >= window.innerHeight - 2;
+    nav.classList.toggle('is-over', over);
+    nav.classList.toggle('is-scrolled', !over && window.scrollY > 8);
+    pickStep();
   }
-
   function onScroll() {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
   }
 
-  function scrollToStep(i) {
-    const unit = vh();
-    const y = stageTop() + OPEN_VH * unit + i * STEP_VH * unit + STEP_VH * unit * 0.85;
-    window.scrollTo({ top: y, behavior: 'smooth' });
-  }
-
-  function startLive() {
-    live = true;
-    root.classList.add('is-live');
-    root.classList.remove('is-reveal');
-    stage.style.setProperty('--stage-h', stageVh + 'vh');
-    current = -1;
-    update();
-  }
-
-  function stopLive() {
-    live = false;
-    root.classList.remove('is-live');
-    cover.inert = false;
-    cover.classList.remove('is-gone');
-    steps.forEach(s => { s.classList.remove('is-active'); s.removeAttribute('aria-hidden'); });
-  }
-
-  /* ── Reveal: each step plays once on entering the view ── */
-  let observer = null;
-  function startReveal() {
-    root.classList.add('is-reveal');
-    steps.forEach(s => setBeats(s, 0));
-    // Steps are taller than a phone screen, so watch the app window, not the whole step.
-    const played = new Set();
-    observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        const step = entry.target.closest('[data-step]');
-        observer.unobserve(entry.target);
-        if (played.has(step)) return;
-        played.add(step);
-        const max = maxBeat(step);
-        for (let b = 1; b <= max; b++) setTimeout(() => setBeats(step, b), 260 * b);
+  /* ── Reveals ── */
+  function startReveals() {
+    const items = [...document.querySelectorAll('[data-reveal]')];
+    if (reduced.matches || !('IntersectionObserver' in window)) return;
+    // Anything already on screen shows at once, so nothing blinks out on load.
+    items.forEach(el => { if (el.getBoundingClientRect().top < window.innerHeight * 0.92) el.classList.add('is-in'); });
+    root.classList.add('reveal-on');
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        const siblings = [...e.target.parentElement.children].filter(c => c.hasAttribute('data-reveal'));
+        const delay = Math.max(0, siblings.indexOf(e.target)) * 70;
+        e.target.style.transitionDelay = delay + 'ms';
+        e.target.classList.add('is-in');
+        io.unobserve(e.target);
       });
-    }, { threshold: 0.3 });
-    steps.forEach(s => observer.observe(s.querySelector('.step__app')));
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    items.forEach(el => { if (!el.classList.contains('is-in')) io.observe(el); });
   }
 
-  function showAll() {
-    if (observer) { observer.disconnect(); observer = null; }
-    root.classList.remove('is-reveal');
-    steps.forEach(s => setBeats(s, 99));
+  /* ── A link to #google opens that question ── */
+  function openHashedDetails() {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    if (target && target.tagName === 'DETAILS') target.open = true;
   }
 
-  function choose() {
-    if (reduced.matches) { stopLive(); showAll(); return; }
-    if (wide.matches) { if (!live) { showAll(); startLive(); } }
-    else { if (live) stopLive(); if (!observer) startReveal(); }
-  }
-
-  buttons.forEach((b, i) => b.addEventListener('click', () => scrollToStep(i)));
-  document.querySelectorAll('a[href="#how"]').forEach(a => a.addEventListener('click', e => {
-    if (!live) return;
-    e.preventDefault();
-    scrollToStep(0);
-  }));
-
+  reduced.addEventListener('change', () => { root.classList.toggle('has-motion', !reduced.matches); chooseIntro(); update(); });
+  wide.addEventListener('change', () => { chooseIntro(); update(); });
+  if (photoImg && !photoImg.complete) photoImg.addEventListener('load', layoutIntro);
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  reduced.addEventListener('change', choose);
-  wide.addEventListener('change', choose);
-  choose();
-  if (!reduced.matches) typeCover();
+  window.addEventListener('resize', () => { fit(); layoutIntro(); onScroll(); });
+  window.addEventListener('hashchange', openHashedDetails);
+  fit();
+  chooseIntro();
+  setActive(0);
+  update();
+  startReveals();
+  openHashedDetails();
 })();
