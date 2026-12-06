@@ -104,14 +104,18 @@ function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
     if (keepScroll) window.scrollTo(0, pageScroll);
     else if (animate) window.scrollTo(0, 0);
   };
-  if (!animate || reducedMotion() || typeof document.startViewTransition !== 'function') {
+  if (!animate || reducedMotion() || document.hidden || typeof document.startViewTransition !== 'function') {
     if (animate) app.classList.remove('no-enter'); else app.classList.add('no-enter');
     update();
     return Promise.resolve();
   }
   app.classList.add('no-enter');
   const transition = document.startViewTransition(update);
-  return transition.updateCallbackDone.catch(() => update());
+  // The browser skips the animation when the tab is hidden or another
+  // transition starts. That is not an error: the page is still updated.
+  transition.ready.catch(() => {});
+  transition.finished.catch(() => {});
+  return transition.updateCallbackDone.catch(() => { if (!app.querySelector('.content') || app.innerHTML !== html) update(); });
 }
 
 /**

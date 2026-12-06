@@ -337,18 +337,22 @@
    One easing and three durations, like the large apps: quick for presses,
    medium for dialogs, a little longer for page changes. */
 :root {
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --dur-quick: 120ms;
-  --dur-medium: 200ms;
-  --dur-page: 240ms;
+  /* Curves and timings from Meta's Astryx motion foundations
+     (astryx.atmeta.com/docs/motion): one decelerating curve for things
+     arriving, a quicker accelerating one for things leaving. */
+  --ease-out: cubic-bezier(0.24, 1, 0.4, 1);
+  --ease-in: cubic-bezier(0.3, 0, 0.6, 0.6);
+  --dur-quick: 130ms;   /* presses, hovers */
+  --dur-medium: 230ms;  /* dialogs in */
+  --dur-page: 310ms;    /* page content in */
+  --dur-exit: 175ms;    /* anything leaving */
 }
 
 /* Page changes: the sidebar and top bar hold still, only the content moves. */
 .sidebar { view-transition-name: app-sidebar; }
 .topbar { view-transition-name: app-topbar; }
 .content { view-transition-name: app-content; }
-::view-transition-old(app-content) { animation: page-out var(--dur-medium) var(--ease-in) both; }
+::view-transition-old(app-content) { animation: page-out var(--dur-exit) var(--ease-in) both; }
 ::view-transition-new(app-content) { animation: page-in var(--dur-page) var(--ease-out) both; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-medium); }
 ::view-transition-group(app-sidebar), ::view-transition-group(app-topbar) { animation: none; }
@@ -360,8 +364,8 @@
 /* Dialogs: fade and rise in, fade and settle out. */
 .modal-backdrop { animation: fade-in var(--dur-medium) var(--ease-out) both; }
 .modal { animation: dialog-in var(--dur-medium) var(--ease-out) both; }
-.modal-backdrop.is-closing { animation: fade-out 150ms var(--ease-in) both; pointer-events: none; }
-.modal-backdrop.is-closing .modal { animation: dialog-out 150ms var(--ease-in) both; }
+.modal-backdrop.is-closing { animation: fade-out var(--dur-exit) var(--ease-in) both; pointer-events: none; }
+.modal-backdrop.is-closing .modal { animation: dialog-out var(--dur-exit) var(--ease-in) both; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
@@ -372,14 +376,50 @@
   transition-timing-function: var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
-.button:active, .icon-button:active, .nav-item:active, .wizard-choice:active { transform: scale(.97); transition-duration: var(--dur-quick); }
+.button:active, .icon-button:active, .nav-item:active, .wizard-choice:active { transform: scale(.98); transition-duration: var(--dur-quick); }
 .card--interactive { transition: transform var(--dur-medium) var(--ease-out), box-shadow var(--dur-medium) var(--ease-out), border-color var(--dur-medium) var(--ease-out); }
 .card--interactive:active { transform: scale(.99); }
 
 /* The thin bar at the top: glides instead of jumping. */
 #global-progress-bar { transition: width var(--dur-page) var(--ease-out), opacity var(--dur-medium) var(--ease-out); }
 
+/* Reduced motion keeps a short fade but removes all travel (Astryx). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ─── UI fundamentals (6 Dec 2026), from Meta's Astryx design conventions ───
+   Plain-CSS versions of the rules; the app stays vanilla JS. */
+
+/* Focus: a solid 2px ring, 3px out, only for keyboard users. Fields keep
+   their own border-and-glow focus (components.css). */
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.input:focus-visible, .select:focus-visible, select.input:focus-visible, .textarea:focus-visible { outline: none; }
+
+/* Disabled: looks unavailable and cannot be pressed or lifted. */
+.button:disabled, .button[aria-disabled="true"], .icon-button:disabled {
+  opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; pointer-events: none;
+}
+
+/* Busy buttons (aria-busy): keep their size, show they are working. */
+.button[aria-busy="true"] { cursor: progress; opacity: .8; }
+
+/* Touch screens: 44px targets and 16px field text, so iPhones do not zoom
+   into a field when it is tapped. */
+@media (pointer: coarse) {
+  .icon-button, .icon-button--small { min-width: 44px; min-height: 44px; }
+  .button { min-height: 44px; }
+  .input, .select, select.input, .textarea { font-size: 16px; }
+  .file-pick__remove { min-width: 44px; min-height: 44px; }
+}
+
+/* Field errors: a red border and soft red ring, set with aria-invalid="true"
+   so screen readers hear it too (Astryx field states). */
+.input[aria-invalid="true"], .select[aria-invalid="true"], select.input[aria-invalid="true"], .textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+.input[aria-invalid="true"]:focus, .select[aria-invalid="true"]:focus, select.input[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3.5px var(--color-danger-soft);
 }
