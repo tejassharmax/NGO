@@ -56,10 +56,12 @@ function stepDialog({ title, body, confirmText, run }) {
     onConfirm: () => {
       const form = document.querySelector('#signup-form');
       const error = form.querySelector('[data-signup-error]');
-      const showError = text => { error.textContent = text; error.style.display = 'block'; };
+      const field = form.querySelector('input');
+      const showError = text => { error.textContent = text; error.style.display = 'block'; if (field) field.setAttribute('aria-invalid', 'true'); };
       const confirm = form.closest('.modal')?.querySelector('[data-modal-confirm]');
       if (confirm) confirm.disabled = true;
       error.style.display = 'none';
+      if (field) field.removeAttribute('aria-invalid');
       Promise.resolve(run(form, showError))
         .catch(() => showError('No connection. Please try again.'))
         .finally(() => { if (confirm) confirm.disabled = false; });
@@ -68,7 +70,9 @@ function stepDialog({ title, body, confirmText, run }) {
   });
   const form = document.querySelector('#signup-form');
   form?.addEventListener('submit', e => { e.preventDefault(); form.closest('.modal')?.querySelector('[data-modal-confirm]')?.click(); });
-  form?.querySelector('input')?.focus();
+  const input = form?.querySelector('input');
+  input?.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+  input?.focus();
 }
 
 function done(name, kind, signInAgain) {
