@@ -6,7 +6,7 @@
 import { icon, escapeHTML } from './utils.js';
 import { getSession } from './session.js';
 
-export const heading = (title, description, actions) => `<div class="page-heading"><div class="page-heading__copy"><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div>${actions ? `<div class="page-heading__actions">${actions}</div>` : ''}</div>`;
+export const heading = (title, description, actions) => `<div class="page-heading"><div class="page-heading__copy"><h1>${title}</h1><p>${description}</p></div>${actions ? `<div class="page-heading__actions">${actions}</div>` : ''}</div>`;
 
 export const statCard = (label, value, glyph, color = 'blue') => `
   <article class="stat-card stat-card--${color}">
