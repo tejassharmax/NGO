@@ -41994,66 +41994,30 @@
 
     function dashboardPage() {
       const children = getChildren();
-      const today = new Date().toISOString().slice(0, 10);
-      const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-      const monthStart = today.slice(0, 8) + '01';
-      const profile = id => `${pagePath('child-profile')}?id=${encodeURIComponent(id)}`;
+      const totalChildren = children.length;
+      const growthCount = getGrowthRecords().length;
+      const medicinesCount = getMedicines().length;
+      const uploadedDocsCount = getUploadedDocs().length;
 
-      // Children with a flag, most serious first.
-      const flagged = children
-        .map(child => ({ child, hs: healthStatus(child) }))
-        .filter(x => x.hs.level !== 'good')
-        .sort((a, b) => (a.hs.level === 'critical' ? 0 : 1) - (b.hs.level === 'critical' ? 0 : 1));
+      // Flagged children for alerts
+      const flaggedChildren = children.filter(c => healthStatus(c).level !== 'good');
+      if (flaggedChildren.length === 0) ; else {
+        flaggedChildren.slice(0, 4).map(child => {
+          const hs = healthStatus(child);
+          return `<tr><td><a class="table-person" href="${pagePath('child-profile')}?id=${encodeURIComponent(child.id)}"><span class="table-avatar">${escapeHTML$1(initials(child.name))}</span><span class="table-person__info"><b class="table-person__name">${escapeHTML$1(child.name)}</b><span class="table-person__id">${child.id}</span></span></a></td><td>${calculateAge(child.dob) || '—'}</td><td class="hide-tablet">${hs.flags.join(', ')}</td><td>${statusBadge(hs.level === 'critical' ? 'Critical' : 'Pending')}</td></tr>`;
+        }).join('');
+      }
 
-      const upcoming = getAppointments()
-        .filter(a => a.date >= today && a.date <= in14 && a.status !== 'Cancelled' && computeAppointmentStatus(a) !== 'Completed')
-        .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-
-      const reportsThisMonth = getHealthRecords().filter(r => (r.date || '') >= monthStart).length;
-
-      const attentionRows = flagged.slice(0, 8).map(({ child, hs }) => `<tr>
-      <td><a class="table-person" href="${profile(child.id)}"><span class="table-avatar">${escapeHTML$1(initials(child.name))}</span><span class="table-person__info"><b class="table-person__name">${escapeHTML$1(child.name)}</b><span class="table-person__id">${escapeHTML$1(child.id)}</span></span></a></td>
-      <td>${escapeHTML$1(hs.flags.join(', '))}</td>
-      <td class="dash-cell--end">${hs.level === 'critical' ? '<span class="badge badge--danger">Urgent</span>' : '<span class="badge badge--warning">Review</span>'}</td>
-    </tr>`).join('');
-
-      const attention = `<section class="card dash-panel">
-    <header class="card__header"><div><h2 class="card__title">Needs attention</h2><p class="card__caption">${flagged.length ? `${flagged.length} of ${children.length} ${children.length === 1 ? 'child' : 'children'}` : 'Nothing flagged'}</p></div><a class="button button--compact" href="${pagePath('children')}">View all</a></header>
-    ${flagged.length
-      ? `<div class="table-wrap"><table class="dash-table"><thead><tr><th>Child</th><th>Reason</th><th class="dash-cell--end">Status</th></tr></thead><tbody>${attentionRows}</tbody></table></div>`
-      : `<p class="dash-empty">No child has an overdue checkup, low haemoglobin or low BMI right now.</p>`}
-  </section>`;
-
-      const upcomingRows = upcoming.slice(0, 7).map(a => {
-        const d = new Date(`${a.date}T00:00:00`);
-        const detail = [a.type, a.time ? formatSingleDisplayTime(a.time) : '', a.clinicName || a.doctorName || a.doctor].filter(Boolean).join(' · ');
-        return `<li class="dash-appt"><a href="${a.childId ? profile(a.childId) : pagePath('appointments')}">
-      <span class="dash-appt__date"><b>${d.getDate()}</b>${d.toLocaleDateString('en-IN', { month: 'short' })}</span>
-      <span class="dash-appt__body"><b>${escapeHTML$1(a.childName || 'Appointment')}</b><span>${escapeHTML$1(detail)}</span></span>
-    </a></li>`;
-      }).join('');
-
-      const schedule = `<section class="card dash-panel">
-    <header class="card__header"><div><h2 class="card__title">Next 14 days</h2><p class="card__caption">${upcoming.length ? `${upcoming.length} ${upcoming.length === 1 ? 'appointment' : 'appointments'}` : 'No appointments booked'}</p></div><a class="button button--compact" href="${pagePath('appointments')}">Calendar</a></header>
-    ${upcoming.length ? `<ul class="dash-appts">${upcomingRows}</ul>` : `<p class="dash-empty">Book checkups from the calendar, or plan the whole year under Appointments.</p>`}
-  </section>`;
-
-      const activityRows = getActivities().slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 6)
-        .map(a => `<li class="dash-activity__row"><span>${escapeHTML$1(a.title || (a.type ? a.type.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Update'))}${a.subject ? ` <span class="muted">· ${escapeHTML$1(a.subject)}</span>` : ''}</span><time>${a.timestamp ? escapeHTML$1(timeAgo(a.timestamp)) : ''}</time></li>`).join('');
-      const activity = `<section class="card dash-panel">
-    <header class="card__header"><div><h2 class="card__title">Recent activity</h2></div></header>
-    ${activityRows ? `<ul class="dash-activity">${activityRows}</ul>` : `<p class="dash-empty">Changes made by your team will show here.</p>`}
-  </section>`;
-
-      return shell('dashboard', `${heading('Overview', new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), `<a class="button" href="${pagePath('camp')}">Medical camp entry</a><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a>`)}
+      return shell('dashboard', `${heading('Overview', new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), `<a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a>`)}
   <div class="stat-grid">
-    ${statCard('Children', children.length.toLocaleString(), 'users', 'blue')}
-    ${statCard('Need attention', flagged.length.toLocaleString(), 'alert', 'amber')}
-    ${statCard('Appointments, next 14 days', upcoming.length.toLocaleString(), 'calendar', 'blue')}
-    ${statCard('Lab reports this month', reportsThisMonth.toLocaleString(), 'file', 'blue')}
+    ${statCard('Total Children', totalChildren.toLocaleString(), 'users', 'blue')}
+    ${statCard('Growth Records', growthCount.toLocaleString(), 'ruler', 'amber')}
+    ${statCard('Prescriptions', medicinesCount.toLocaleString(), 'pill', 'violet')}
+    ${statCard('Uploaded Documents', uploadedDocsCount.toLocaleString(), 'file', 'cyan')}
   </div>
-  <div class="dash-grid">${attention}${schedule}</div>
-  ${activity}`);
+  <div>
+    ${calendarCard()}
+  </div>`);
     }
 
     /* ═══════════════════════════════════════════════════════
