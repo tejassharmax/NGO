@@ -142,7 +142,7 @@ export function familyOverviewContent() {
           </div>
         </a>`).join('')}</div>`;
 
-  return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<a class="button" href="${pagePath('register-child')}">${icon('plus')}Add family member</a><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)}
+  return `${heading('Family overview', 'Health records, reports and appointments for everyone in your family.', `<a class="button" href="${pagePath('register-child')}">${icon('plus')}Add family member</a><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)}
   <div class="stat-grid">
     ${statCard('Family members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports & documents', docs.length.toLocaleString(), 'file', 'cyan')}
