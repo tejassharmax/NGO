@@ -62,7 +62,8 @@ p { margin: 0; }
 .nav.is-scrolled { background: var(--bg); box-shadow: 0 1px 0 var(--line); }
 .nav__inner { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--pad); height: 68px; display: flex; align-items: center; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
-.brand svg { width: 30px; height: 30px; padding: 6px; border-radius: 9px; background: var(--green); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.brand__mark { width: 46px; height: 29px; color: var(--green); stroke: none; flex: none; }
+.nav.is-over .brand__mark { color: #fff; }
 .nav__links { display: flex; gap: 4px; margin-left: auto; }
 .nav__links a { text-decoration: none; font-size: 15px; font-weight: 500; color: var(--ink-2); padding: 10px 14px; border-radius: 999px; transition: color .2s, background-color .2s; }
 .nav__links a:hover { color: var(--ink); background: rgb(18 36 27 / 5%); }
@@ -72,7 +73,7 @@ p { margin: 0; }
    Static: headline on the left, the family photo in a rounded frame on the right, then a green band
    with the phone. .intro-live (wide screens, motion allowed): the section pins; scrolling grows the
    frame to fill the screen (--e), moves the camera into the phone in her hand (--z), and the app
-   phone lifts out of it (--mx/--my/--mr/--ms/--mo). --a fades the headline, --sh darkens the photo,
+   phone lifts out of it (--mt is its full matrix, --mo its opacity, --sc the screen turning on). --a fades the headline, --sh darkens the photo,
    --f brings in the record copy. home.js sets them, plus the zoom origin --ox/--oy. */
 .intro { position: relative; background: var(--bg); }
 .intro__pin { position: relative; }
@@ -84,6 +85,7 @@ p { margin: 0; }
 .intro__title em { font-style: italic; color: var(--green); }
 .intro__lede { margin-top: 26px; max-width: 30em; font-size: clamp(17px, 1.3vw, 19px); color: var(--ink-2); text-wrap: pretty; }
 .intro__actions { margin-top: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; }
+.intro__invite { margin: 14px 0 0; font-size: 14px; color: var(--ink-3); }
 .intro__points { list-style: none; margin: 44px 0 0; padding: 22px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; color: var(--ink-2); }
 .intro__points li { display: inline-flex; align-items: center; gap: 8px; }
 .intro__points li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
@@ -101,7 +103,8 @@ p { margin: 0; }
 .intro__after .intro__sample { margin-top: 14px; font-size: 13px; color: #8fa898; }
 
 .phone-wrap { position: relative; width: 300px; justify-self: center; }
-.phone { width: 300px; height: 620px; border-radius: 48px; background: #0c0e0d; padding: 10px; box-shadow: inset 0 0 0 1.5px #343a36, 0 50px 90px -30px rgb(0 0 0 / 60%); }
+.phone { position: relative; width: 300px; height: 620px; border-radius: 48px; background: #0c0e0d; padding: 10px; box-shadow: inset 0 0 0 1.5px #343a36; }
+.phone::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: 0 50px 90px -30px rgb(0 0 0 / 60%); opacity: var(--lf, 1); pointer-events: none; }
 .phone__screen { position: relative; height: 100%; border-radius: 38px; background: #f5f6f8; overflow: hidden; display: flex; flex-direction: column; font-family: var(--sans); color: #111827; }
 .phone__screen::before { content: ""; position: absolute; left: 50%; top: 10px; width: 92px; height: 26px; margin-left: -46px; border-radius: 20px; background: #0c0e0d; }
 .m-status { height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 4px 26px 0 30px; font-size: 14px; }
@@ -109,8 +112,8 @@ p { margin: 0; }
 .m-status__icons i { width: 4px; border-radius: 1px; background: #111827; }
 .m-status__icons i:nth-child(1) { height: 6px; } .m-status__icons i:nth-child(2) { height: 9px; } .m-status__icons i:nth-child(3) { height: 12px; }
 .m-head { display: flex; align-items: center; gap: 10px; padding: 10px 18px 14px; }
-.m-head__mark { width: 34px; height: 34px; border-radius: 10px; background: var(--green); display: grid; place-items: center; flex: none; }
-.m-head__mark svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.2; }
+.m-head__mark { width: 34px; height: 34px; border-radius: 10px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; flex: none; }
+.m-head__mark svg { width: 26px; height: 17px; stroke: none; }
 .m-head__title { display: grid; line-height: 1.2; flex: 1; }
 .m-head__title small { font-size: 11.5px; color: #6b7280; }
 .m-head__title b { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
@@ -149,6 +152,8 @@ p { margin: 0; }
 .float--a { left: calc(100% - 28px); top: 92px; }
 .float--b { left: calc(100% - 28px); top: 318px; }
 .float--c { right: calc(100% - 22px); bottom: 36px; }
+/* Without the intro (reduced motion, or the photo did not load) the phone sits in the grid: leave room for its notes on the right. */
+@media (min-width: 901px) { html:not(.intro-live) .intro__record .phone-wrap { margin-right: 262px; } }
 
 /* Live intro */
 .intro-live .intro { height: 330vh; }
@@ -166,7 +171,42 @@ p { margin: 0; }
 .intro-live .intro__record { position: absolute; inset: 0; display: block; padding: 0; pointer-events: none; color: #fff; background: transparent; }
 .intro-live .intro__after { position: absolute; left: max(var(--pad), calc((100% - var(--wrap)) / 2 + var(--pad))); top: 50%; width: min(500px, 38vw); opacity: var(--f, 0); transform: translateY(calc(-50% + (1 - var(--f, 0)) * 28px)); }
 .intro-live .intro__record.is-ready { pointer-events: auto; }
-.intro-live .phone-wrap { position: absolute; left: var(--fx, 64%); top: 50%; opacity: var(--mo, 0); transform: translate(-50%, -50%) translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg)) scale(var(--ms, 1)); will-change: transform, opacity; }
+.intro-live .phone-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: var(--mt, none); will-change: transform; }
+/* A real body. In her hands the camera sees the phone's back, as in any photo of someone reading
+   their phone; it turns around to show you the screen. The edge is stacked slices of the outline. */
+.phone__body { display: none; }
+.intro-live .phone-wrap, .intro-live .phone, .intro-live .phone__body { transform-style: preserve-3d; }
+.intro-live .phone__screen { backface-visibility: hidden; }
+.intro-live .phone__body { display: block; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* Each slice is lit like the frame: the top edge catches the window light, the long sides stay in shade. */
+.intro-live .phone__body > i { position: absolute; inset: 0; border-radius: inherit; --rim: #8c857b; --side: #3e3b37; background: linear-gradient(var(--rim) 0 34px, var(--side) 70px); }
+.intro-live .phone__body > i:nth-child(1) { transform: translateZ(-3px); --rim: #6e6860; --side: #2c2a28; }
+.intro-live .phone__body > i:nth-child(2) { transform: translateZ(-8px); --rim: #a49b8f; }
+.intro-live .phone__body > i:nth-child(3) { transform: translateZ(-13px); --rim: #b9b0a3; --side: #4a4642; }
+.intro-live .phone__body > i:nth-child(4) { transform: translateZ(-18px); --rim: #b9b0a3; --side: #4a4642; }
+.intro-live .phone__body > i:nth-child(5) { transform: translateZ(-23px); --rim: #a49b8f; }
+.intro-live .phone__body > i:nth-child(6) { transform: translateZ(-27px); --rim: #5a554f; --side: #2c2a28; }
+/* Graphite glass back with a soft reflection of the room, and a column of three lenses and a flash, as on the phone in the photo. */
+.intro-live .phone__back { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, #2e2f30 0%, #232425 38%, #2a2b2c 62%, #1d1e1f 100%); box-shadow: inset 0 0 0 3px #34322f; transform: translateZ(-28px) rotateY(180deg); backface-visibility: hidden; }
+.intro-live .phone__cam { position: absolute; left: 0; top: 0; }
+.intro-live .phone__cam i { position: absolute; left: 59px; width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #59626a 0 3px, #101213 5px, #050606 60%); box-shadow: 0 0 0 4px #4a4641, 0 0 0 6px #1a1b1c; }
+.intro-live .phone__cam i:nth-child(1) { top: 52px; }
+.intro-live .phone__cam i:nth-child(2) { top: 122px; }
+.intro-live .phone__cam i:nth-child(3) { top: 192px; }
+.intro-live .phone__cam b { position: absolute; left: 77px; top: 262px; width: 14px; height: 14px; border-radius: 50%; background: #cfc6b4; box-shadow: 0 0 0 2px #3a3733; }
+/* While the phone is in her hand, the screen takes the room's warm evening light. */
+.intro-live .phone__screen::after { content: ""; position: absolute; inset: 0; z-index: 3; background: #e9b47a; mix-blend-mode: multiply; opacity: var(--warm, 0); pointer-events: none; }
+/* Nothing is drawn over the photo until it has loaded. */
+.intro-live:not(.photo-ready) .intro__hand, .intro-live:not(.photo-ready) .phone-wrap { visibility: hidden; }
+.intro__hand { display: none; }
+.intro-live .intro__hand { display: block; position: absolute; inset: 0; opacity: var(--ho, 0); pointer-events: none; }
+.intro-live .intro__hand img, .intro-live .intro__hand-shade { position: absolute; left: 0; top: 0; width: 200px; height: 130px; max-width: none; transform-origin: 0 0; transform: var(--ht, none); will-change: transform; }
+/* Her fingers dim with the room: the same green as the photo's shade, cut to the fingers' outline. */
+.intro-live .intro__hand-shade { background: var(--green-deep); opacity: var(--sh, 0); -webkit-mask: url("/assets/home/img/family-hand.png?v=3") 0 0 / 100% 100%; mask: url("/assets/home/img/family-hand.png?v=3") 0 0 / 100% 100%; }
+/* The phone and her fingers are drawn over the photo, so the photo must not drift on load. Both arrive with the frame. */
+.intro-live .intro__photo img { animation: none; }
+.intro-live .intro__record { animation: fade-in .9s ease both .7s; }
+@keyframes fade-in { from { opacity: 0; } }
 .intro-live .float { opacity: var(--f, 0); translate: 0 calc((1 - var(--f, 0)) * 14px); }
 
 /* Nav over the dark intro */
@@ -394,7 +434,7 @@ p { margin: 0; }
 .footer { padding: 56px var(--pad) 40px; }
 .footer__inner { max-width: var(--wrap); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; font-size: 14px; color: var(--ink-3); }
 .brand--small { font-size: 15px; color: var(--ink); }
-.brand--small svg { width: 26px; height: 26px; padding: 5px; border-radius: 8px; }
+.brand--small .brand__mark { width: 38px; height: 24px; }
 .footer__links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .footer__links a { text-decoration: none; color: var(--ink-2); display: inline-flex; min-height: 44px; align-items: center; }
 .footer__links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -405,6 +445,7 @@ p { margin: 0; }
   .intro__title .line:nth-child(2) > * { animation-delay: .22s; }
   .intro__lede { animation: fade-up .9s var(--ease) both .45s; }
   .intro__actions { animation: fade-up .9s var(--ease) both .57s; }
+  .intro__invite { animation: fade-up .9s var(--ease) both .6s; }
   .intro__points { animation: fade-up .9s var(--ease) both .7s; }
   .intro__frame { animation: frame-in 1.4s var(--ease) both .2s; }
   .intro__photo img { animation: photo-in 2.4s var(--ease) both .2s; }

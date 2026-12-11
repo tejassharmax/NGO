@@ -35,20 +35,6 @@
   --transition: 200ms ease;
 }
 
-body.theme-dark {
-  --color-bg: #0b0f19;
-  --color-bg-alt: #111827;
-  --color-surface: #172234;
-  --color-text: #f8fafc;
-  --color-text-muted: #94a3b8;
-  --color-border: #243146;
-  --color-hover: #1e2d42;
-  --color-primary-soft: #1e3a5f;
-  --color-success-soft: #064e3b;
-  --color-warning-soft: #451a03;
-  --color-danger-soft: #4c0519;
-}
-
 * { box-sizing: border-box; }
 html { background: var(--color-bg); }
 body { min-width: 320px; margin: 0; color: var(--color-text); background: var(--color-bg); font: 400 14px/1.55 var(--font); -webkit-font-smoothing: antialiased; }

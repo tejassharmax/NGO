@@ -16,7 +16,7 @@
 
 const { google } = require('googleapis');
 const { getClientForNgo, getNgoIntegration } = require('../googleOAuth');
-const { toolData, today, ageYears } = require('./tools');
+const { toolData, today, ageYears, labComparisonText } = require('./tools');
 
 const MAX_SOURCE_CHARS = 250000;
 const CACHE_MS = 60 * 1000;
@@ -96,6 +96,12 @@ async function loadSources(slug, spaceName, isFamily, payload, ids) {
       }
     }
     if (!block) block = buildFromRecords(def.id, data, spaceName, def.label);
+    // Year-to-year lab comparisons are worked out here, in code, from the records, and sit
+    // beside the blood source (also when it was read from Google Sheets), scrubbed like the rest.
+    if (def.id === 'blood') {
+      const cmp = labComparisonText(data);
+      if (cmp) block = { ...block, text: `${block.text}\n\n### Test-by-test comparison across report dates (computed by the app; tests matched by LOINC code, else by name; each range is the one printed on that report)\n${scrub(cmp)}` };
+    }
     return { id: def.id, title: block.title, text: clip(block.text) };
   }));
   return { blocks, children: data.children.map(c => ({ id: c.id, name: String(c.name || '').trim() })).filter(c => c.name) };

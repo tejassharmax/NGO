@@ -40,7 +40,7 @@ export function isAdmin() {
 export function maskedValueHTML(value, childId, field, entryId = '') {
   const text = `<span data-reveal-text>${escapeHTML(value)}</span>`;
   if (!isMaskedValue(value)) return text;
-  return `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${text}<button class="button button--sm button--ghost" type="button" data-reveal-id="${escapeHTML(childId)}" data-reveal-field="${field}" data-reveal-entry="${escapeHTML(entryId)}" aria-label="Reveal the full number" style="min-height:26px; padding:0 8px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px;">${icon('eye')}Reveal</button></span>`;
+  return `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${text}<button class="button button--sm button--ghost" type="button" data-reveal-id="${escapeHTML(childId)}" data-reveal-field="${field}" data-reveal-entry="${escapeHTML(entryId)}" aria-label="Reveal the full number" style="min-height:26px; padding:0 8px; font-size: 12px; display:inline-flex; align-items:center; gap:4px;">${icon('eye')}Reveal</button></span>`;
 }
 
 let ready = false;

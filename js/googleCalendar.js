@@ -173,6 +173,7 @@ export function bookAppointment(data) {
     clinicName: data.clinicName || '',
     doctorName: data.doctorName || '',
     notes: data.notes || '',
+    ...(data.checkupKind ? { checkupKind: data.checkupKind } : {}),
     status: 'Upcoming'
   });
 
@@ -246,7 +247,9 @@ export function renderCalendarGrid(year, month, selectedDay = null) {
     const prevDayNum = prevMonthTotalDays - i;
     cellsHTML += `
       <div class="gcal-day-cell gcal-day-cell--outside">
-        <span class="gcal-day-num">${prevDayNum}</span>
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${prevDayNum}</span>
+        </div>
       </div>`;
   }
 
@@ -292,7 +295,9 @@ export function renderCalendarGrid(year, month, selectedDay = null) {
   for (let day = 1; day <= nextMonthDays; day++) {
     cellsHTML += `
       <div class="gcal-day-cell gcal-day-cell--outside">
-        <span class="gcal-day-num">${day}</span>
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${day}</span>
+        </div>
       </div>`;
   }
 
@@ -594,11 +599,11 @@ export function renderEventDetailsModalMarkup(eventId) {
                   <span class="gcal-event-chip gcal-event-chip--${typeColor(appt.type)}" style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:12px; display:inline-flex;">
                     ${escapeHTML(appt.type || 'Appointment')}
                   </span>
-                  ${appt.childId ? `<span style="font-size:11px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
+                  ${appt.childId ? `<span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
                 </div>
                 <h2 class="gcal-popover-title" style="font-size:20px; font-weight:700; color:var(--color-text); margin:0; line-height:1.3;">${escapeHTML(appt.childName)}</h2>
               </div>
-              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size:11px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
+              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size: 12px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
                 ${currentStatus.toUpperCase()}
               </span>
             </div>
@@ -656,11 +661,11 @@ export function renderEventDetailsModalMarkup(eventId) {
           <!-- Notes Card with Dedicated Inline Edit -->
           <div class="gcal-popover-notes-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
+              <div style="display:flex; align-items:center; gap:6px; font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
                 Clinical Notes
               </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
+              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 <span>Edit</span>
               </button>
@@ -669,8 +674,8 @@ export function renderEventDetailsModalMarkup(eventId) {
             <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
               <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1a73e8; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
               <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
-                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size:11px;">Cancel</button>
-                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size:11px; gap:4px;">
+                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
+                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
                   <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                   Save Notes
                 </button>
@@ -963,13 +968,13 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
           <div style="position:absolute; bottom:12px; left:20px; color:#fff; z-index:3;">
-            <div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
+            <div style="font-size: 12px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               Clinical Details &amp; Google Sheet Sync
             </div>
             <div style="font-size:18px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px;">
               <span>${escapeHTML(childName)}</span>
-              ${childId ? `<span style="font-size:11px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
+              ${childId ? `<span style="font-size: 12px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
               <span style="font-size:12px; font-weight:500; opacity:0.85;">· ${subTitle}</span>
             </div>
           </div>

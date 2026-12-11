@@ -25,7 +25,10 @@ const ALERTS_KEY = 'chm-alerts';
 const HEALTH_RECORDS_KEY = 'chm-health-records';
 const DELETED_KEY = 'chm-deleted';
 
-/** Record keys start with "chm-"; "sample-org-" keys are the home's settings. */
+/** The space's yearly checkup plan, kept with the home's settings. */
+const CHECKUP_PLAN_KEY = 'sample-org-checkup-plan';
+
+/** Record keys start with "chm-";"sample-org-" keys are the home's settings. */
 const isRecordKey = key => key.startsWith('chm-');
 
 /**
@@ -401,6 +404,33 @@ export function deleteAppointment(id) {
   return true;
 }
 
+/* ─── Yearly checkup plan (US-INST-105): a setting of the space, synced with the records ─── */
+
+/** The tab's space name in the form used for the tenant, to tag the stored plan. */
+export function checkupPlanSpace() {
+  const session = getSession();
+  const raw = session && (session.ngoSlug || session.ngo);
+  return raw ? String(raw).toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-') : '';
+}
+
+/** The saved plan as an object, or null when none was saved for this space. */
+export function getCheckupPlan() {
+  try {
+    const plan = JSON.parse(localStorage.getItem(CHECKUP_PLAN_KEY) || 'null');
+    if (!plan || typeof plan !== 'object') return null;
+    const space = checkupPlanSpace();
+    if (space && plan.space && plan.space !== space) return null;
+    return plan;
+  } catch (e) { return null; }
+}
+
+export function saveCheckupPlan(plan) {
+  const saved = { ...plan, space: checkupPlanSpace(), updatedAt: Date.now() };
+  localStorage.setItem(CHECKUP_PLAN_KEY, JSON.stringify(saved));
+  triggerSync();
+  return saved;
+}
+
 /* ─── Health Records (Lab results, test reports) ─── */
 
 export function getHealthRecords(childId) {
@@ -624,6 +654,11 @@ function guardTenantCache() {
   if (!raw) return;
   const tenant = String(raw).toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-');
   const cached = records.getItem(TENANT_KEY);
+  // A checkup plan left in this browser by another space must never be sent to this one.
+  try {
+    const plan = JSON.parse(localStorage.getItem(CHECKUP_PLAN_KEY) || 'null');
+    if (plan && plan.space !== tenant) localStorage.removeItem(CHECKUP_PLAN_KEY);
+  } catch (e) { localStorage.removeItem(CHECKUP_PLAN_KEY); }
   if (cached === tenant) return;
   if (cached) TENANT_DATA_KEYS.forEach(key => records.removeItem(key));
   writeQuietly(TENANT_KEY, tenant);
@@ -735,7 +770,8 @@ export async function syncWithServer() {
       CHILDREN_KEY, ACTIVITY_KEY, PENDING_KEY, DOCS_KEY, GROWTH_KEY,
       NUTRITION_KEY, MEDICINES_KEY, APPOINTMENTS_KEY, EMERGENCY_KEY,
       EXPENSES_KEY, ALERTS_KEY, HEALTH_RECORDS_KEY, DELETED_KEY,
-      'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone'
+      'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone',
+      CHECKUP_PLAN_KEY
     ];
 
     // Pack local state

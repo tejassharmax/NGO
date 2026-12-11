@@ -26553,7 +26553,7 @@
         }
     }
 
-    class M extends Stage {
+    let M$1 = class M extends Stage {
         get _name() {
             return "distinct";
         }
@@ -26575,7 +26575,7 @@
         _readUserData(e) {
             super._readUserData(e), __PRIVATE_readUserDataHelper(this.groups, e);
         }
-    }
+    };
 
     class X extends Stage {
         get _name() {
@@ -26609,7 +26609,7 @@
         }
     }
 
-    class Y extends Stage {
+    let Y$1 = class Y extends Stage {
         get _name() {
             return "collection_group";
         }
@@ -26639,7 +26639,7 @@
         _readUserData(e) {
             super._readUserData(e);
         }
-    }
+    };
 
     class Z extends Stage {
         get _name() {
@@ -26873,7 +26873,7 @@
             return function getPipelineFlavor(e) {
                 let t = "exact";
                 return e.stages.forEach(((n, r) => {
-                    n._name !== M.name && n._name !== O.name || (t = "keyless"), n._name === x.name && "exact" === t && (t = "augmented"), 
+                    n._name !== M$1.name && n._name !== O.name || (t = "keyless"), n._name === x.name && "exact" === t && (t = "augmented"), 
                     // TODO(pipeline): verify the last stage is addFields, and it is added by the SDK.
                     n._name === w.name && r < e.stages.length - 1 && "exact" === t && (t = "augmented");
                 })), t;
@@ -26901,7 +26901,7 @@
 
     function getPipelineSourceType(e) {
         const t = e.stages[0];
-        return t instanceof X || t instanceof Y || t instanceof Z || t instanceof sa ? t._name : "unknown";
+        return t instanceof X || t instanceof Y$1 || t instanceof Z || t instanceof sa ? t._name : "unknown";
     }
 
     function getPipelineCollection(e) {
@@ -28800,9 +28800,9 @@
             return e.groups.size > 0 && (t += `grouping(${__PRIVATE_canonifyExprMap(e.groups)})`), 
             t;
         }
-        if (e instanceof M) return `${e._name}(${__PRIVATE_canonifyExprMap(e.groups)})`;
+        if (e instanceof M$1) return `${e._name}(${__PRIVATE_canonifyExprMap(e.groups)})`;
         if (e instanceof X) return `${e._name}(${e.hr})`;
-        if (e instanceof Y) return `${e._name}(${e.collectionId})`;
+        if (e instanceof Y$1) return `${e._name}(${e.collectionId})`;
         if (e instanceof Z) return `${e._name}()`;
         if (e instanceof sa) return `${e._name}(${e.Tr.sort()})`;
         if (e instanceof A) return `${e._name}(${__PRIVATE_canonifyExpr(e.condition)})`;
@@ -29339,7 +29339,7 @@
                 return void 0 !== r && __PRIVATE_valueEquals$1(r, Je);
             }));
         }(e, t, n);
-        if (t instanceof Y) return function __PRIVATE_evaluateCollectionGroup(e, t, n) {
+        if (t instanceof Y$1) return function __PRIVATE_evaluateCollectionGroup(e, t, n) {
             // return those records in input whose collection id is stage.collectionId
             return n.filter((e => e.isFoundDocument() && e.key.getCollectionPath().lastSegment() === t.collectionId));
         }(0, t, n);
@@ -29806,7 +29806,7 @@
                 let s = documentMap();
                 return this.indexManager.getCollectionParents(t, e).next((_ => PersistencePromise.forEach(_, (_ => {
                     const o = function __PRIVATE_asCollectionPipelineAtPath(e, t) {
-                        const n = e.stages.map((e => e instanceof Y ? new X(t.canonicalString(), {}) : e));
+                        const n = e.stages.map((e => e instanceof Y$1 ? new X(t.canonicalString(), {}) : e));
                         return new CorePipeline(e.serializer, n);
                     }(n, _.child(e));
                     return this.getDocumentsMatchingPipeline(t, o, r, i).next((e => {
@@ -35111,14 +35111,14 @@
     function maskedValueHTML(value, childId, field, entryId = '') {
       const text = `<span data-reveal-text>${escapeHTML$1(value)}</span>`;
       if (!isMaskedValue(value)) return text;
-      return `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${text}<button class="button button--sm button--ghost" type="button" data-reveal-id="${escapeHTML$1(childId)}" data-reveal-field="${field}" data-reveal-entry="${escapeHTML$1(entryId)}" aria-label="Reveal the full number" style="min-height:26px; padding:0 8px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px;">${icon('eye')}Reveal</button></span>`;
+      return `<span style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">${text}<button class="button button--sm button--ghost" type="button" data-reveal-id="${escapeHTML$1(childId)}" data-reveal-field="${field}" data-reveal-entry="${escapeHTML$1(entryId)}" aria-label="Reveal the full number" style="min-height:26px; padding:0 8px; font-size: 12px; display:inline-flex; align-items:center; gap:4px;">${icon('eye')}Reveal</button></span>`;
     }
 
-    let ready$2 = false;
+    let ready$3 = false;
 
     function initRevealListeners() {
-      if (ready$2) return;
-      ready$2 = true;
+      if (ready$3) return;
+      ready$3 = true;
 
       document.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-reveal-id]');
@@ -35208,7 +35208,7 @@
       return `${window.location.origin}/app?invite=${encodeURIComponent(code)}`;
     }
 
-    function rowHTML$1(inv) {
+    function rowHTML$2(inv) {
       const what = inv.kind === 'join'
         ? `Joins this family as ${inv.role === 'Admin' ? 'Admin' : 'a member'}`
         : `Another family starts their own space · ${inv.uses} of ${inv.maxUses} used`;
@@ -35221,14 +35221,14 @@
   </li>`;
     }
 
-    async function load(card) {
+    async function load$1(card) {
       const list = card.querySelector('[data-invites-list]');
       try {
         const r = await apiFetch('/api/invites');
         const body = await r.json();
         if (!r.ok) throw new Error(body.error);
         list.innerHTML = body.invites.length
-          ? `<ul class="invites-card__list">${body.invites.map(rowHTML$1).join('')}</ul>`
+          ? `<ul class="invites-card__list">${body.invites.map(rowHTML$2).join('')}</ul>`
           : '<p class="invites-card__empty">No open invites.</p>';
       } catch (e) {
         list.innerHTML = '<p class="invites-card__empty">Invites could not be loaded. Refresh to try again.</p>';
@@ -35258,7 +35258,7 @@
     function initInvitesCard() {
       const card = document.querySelector('[data-invites-card]');
       if (!card) return;
-      load(card);
+      load$1(card);
       card.addEventListener('click', async e => {
         const create = e.target.closest('[data-invite-create]');
         const shareBtn = e.target.closest('[data-invite-share]');
@@ -35271,7 +35271,7 @@
             const r = await apiFetch('/api/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, role }) });
             const body = await r.json();
             if (!r.ok) throw new Error(body.error || 'The invite could not be made.');
-            await load(card);
+            await load$1(card);
             await share(body.code, kind);
           } catch (err) {
             toast('Invite not made', err.message || 'Please try again.');
@@ -35285,7 +35285,100 @@
           const r = await apiFetch(`/api/invites/${encodeURIComponent(revoke.dataset.inviteRevoke)}`, { method: 'DELETE' }).catch(() => null);
           if (r && r.ok) toast('Invite cancelled', 'That code no longer works.');
           else toast('Not cancelled', 'Please try again.');
-          load(card);
+          load$1(card);
+        }
+      });
+    }
+
+    /**
+     * yourData.js
+     * Settings → "Your data": where this space's records live in its own Google
+     * account (Sheets, Drive folder) and the daily full backup saved to that Drive.
+     * An Admin can also save a backup now. The server does the work
+     * (js/server/spaceBackup.js, /api/data/backup).
+     *
+     * "Delete my space" is a future item and is not offered here.
+     */
+
+
+    /**
+     * @param {{label: string, url: string}[]} sheets the space's workbooks (links that exist)
+     */
+    function yourDataCardHTML(sheets = []) {
+      const links = sheets.filter(s => s && s.url)
+        .map(s => `<li><a href="${escapeHTML$1(s.url)}" target="_blank" rel="noopener">${escapeHTML$1(s.label)} ↗</a></li>`).join('');
+      return `<div class="card gemini-card your-data-card" id="your-data" data-your-data-card>
+    <div class="gemini-card__head"><b>${icon('shield')}Your data</b></div>
+    <p class="gemini-card__text">Your records stay in your own Google account. Each day a full copy is also saved as a file in your Google Drive, so you always have everything, even if you stop using Ayusha. Aadhaar and insurance numbers in that copy show only the last four digits; the full numbers are in your sheets.</p>
+    ${links ? `<ul class="your-data-card__links">${links}<li data-your-data-folder hidden></li></ul>` : '<ul class="your-data-card__links"><li data-your-data-folder hidden></li></ul>'}
+    <p class="your-data-card__status" data-your-data-status>Checking the last backup…</p>
+    <div class="invites-card__actions" data-your-data-actions hidden>
+      <button type="button" class="button button--sm" data-your-data-backup>${icon('download')}Back up now</button>
+    </div>
+  </div>`;
+    }
+
+    function whenText$1(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    function render$3(card, s) {
+      const status = card.querySelector('[data-your-data-status]');
+      const folder = card.querySelector('[data-your-data-folder]');
+      const actions = card.querySelector('[data-your-data-actions]');
+      const folderUrl = s.backupFolderUrl || s.documentsFolderUrl;
+      if (folder && folderUrl) {
+        folder.innerHTML = `<a href="${escapeHTML$1(folderUrl)}" target="_blank" rel="noopener">${s.backupFolderUrl ? 'Backups folder in Google Drive' : 'Documents folder in Google Drive'} ↗</a>`;
+        folder.hidden = false;
+      }
+      if (!s.connected) {
+        status.textContent = 'Connect Google above to start daily backups to your Drive.';
+        actions.hidden = true;
+        return;
+      }
+      let text = s.lastBackupAt ? `Last backup: ${whenText$1(s.lastBackupAt)}. The newest ${s.keep || 30} are kept.` : 'No backup yet. The first one is saved within a day.';
+      if (s.lastBackupError && (!s.lastBackupAt || s.lastBackupError.at > s.lastBackupAt)) text += ' The last attempt did not finish; it will try again.';
+      status.textContent = text;
+      if (s.lastBackupFileUrl) {
+        status.insertAdjacentHTML('beforeend', ` <a href="${escapeHTML$1(s.lastBackupFileUrl)}" target="_blank" rel="noopener">Open the file ↗</a>`);
+      }
+      actions.hidden = !(s.canBackUp && isAdmin$1());
+    }
+
+    async function load(card) {
+      try {
+        const r = await apiFetch('/api/data/backup');
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error);
+        render$3(card, body);
+      } catch (e) {
+        card.querySelector('[data-your-data-status]').textContent = 'The backup status could not be loaded. Refresh to try again.';
+      }
+    }
+
+    function initYourDataCard() {
+      const card = document.querySelector('[data-your-data-card]');
+      if (!card) return;
+      load(card);
+      card.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-your-data-backup]');
+        if (!btn) return;
+        btn.disabled = true;
+        const label = btn.innerHTML;
+        btn.textContent = 'Saving…';
+        try {
+          const r = await apiFetch('/api/data/backup', { method: 'POST' });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(body.error || 'Please try again later.');
+          toast('Backup saved', 'A full copy is in your Google Drive.', 'success');
+          await load(card);
+        } catch (err) {
+          toast('Backup not saved', err.message || 'Please try again later.');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = label;
         }
       });
     }
@@ -35345,7 +35438,10 @@
     const HEALTH_RECORDS_KEY = 'chm-health-records';
     const DELETED_KEY = 'chm-deleted';
 
-    /** Record keys start with "chm-"; "sample-org-" keys are the home's settings. */
+    /** The space's yearly checkup plan, kept with the home's settings. */
+    const CHECKUP_PLAN_KEY = 'sample-org-checkup-plan';
+
+    /** Record keys start with "chm-";"sample-org-" keys are the home's settings. */
     const isRecordKey = key => key.startsWith('chm-');
 
     /**
@@ -35721,6 +35817,33 @@
       return true;
     }
 
+    /* ─── Yearly checkup plan (US-INST-105): a setting of the space, synced with the records ─── */
+
+    /** The tab's space name in the form used for the tenant, to tag the stored plan. */
+    function checkupPlanSpace() {
+      const session = getSession();
+      const raw = session && (session.ngoSlug || session.ngo);
+      return raw ? String(raw).toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-') : '';
+    }
+
+    /** The saved plan as an object, or null when none was saved for this space. */
+    function getCheckupPlan() {
+      try {
+        const plan = JSON.parse(localStorage.getItem(CHECKUP_PLAN_KEY) || 'null');
+        if (!plan || typeof plan !== 'object') return null;
+        const space = checkupPlanSpace();
+        if (space && plan.space && plan.space !== space) return null;
+        return plan;
+      } catch (e) { return null; }
+    }
+
+    function saveCheckupPlan(plan) {
+      const saved = { ...plan, space: checkupPlanSpace(), updatedAt: Date.now() };
+      localStorage.setItem(CHECKUP_PLAN_KEY, JSON.stringify(saved));
+      triggerSync();
+      return saved;
+    }
+
     /* ─── Health Records (Lab results, test reports) ─── */
 
     function getHealthRecords(childId) {
@@ -35944,6 +36067,11 @@
       if (!raw) return;
       const tenant = String(raw).toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-');
       const cached = records.getItem(TENANT_KEY);
+      // A checkup plan left in this browser by another space must never be sent to this one.
+      try {
+        const plan = JSON.parse(localStorage.getItem(CHECKUP_PLAN_KEY) || 'null');
+        if (plan && plan.space !== tenant) localStorage.removeItem(CHECKUP_PLAN_KEY);
+      } catch (e) { localStorage.removeItem(CHECKUP_PLAN_KEY); }
       if (cached === tenant) return;
       if (cached) TENANT_DATA_KEYS.forEach(key => records.removeItem(key));
       writeQuietly(TENANT_KEY, tenant);
@@ -36055,7 +36183,8 @@
           CHILDREN_KEY, ACTIVITY_KEY, PENDING_KEY, DOCS_KEY, GROWTH_KEY,
           NUTRITION_KEY, MEDICINES_KEY, APPOINTMENTS_KEY, EMERGENCY_KEY,
           EXPENSES_KEY, ALERTS_KEY, HEALTH_RECORDS_KEY, DELETED_KEY,
-          'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone'
+          'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone',
+          CHECKUP_PLAN_KEY
         ];
 
         // Pack local state
@@ -36260,13 +36389,13 @@
       }).join('');
     }
 
-    function updateChildTable(children) {
+    function updateChildTable(children, pageSize) {
       const list = (children && Array.isArray(children)) ? children : (getChildren() || []);
       const body = document.querySelector('#child-table-body');
       if (body) body.innerHTML = childRows(list);
       const count = document.querySelector('#child-count');
       if (count) {
-        const totalPages = Math.ceil(list.length / 5) || 1;
+        const totalPages = Math.ceil(list.length / pageSize) || 1;
         count.textContent = `${list.length} children (Page 1 of ${totalPages})`;
       }
     }
@@ -36294,7 +36423,7 @@
       const pctChange = prevValue > 0 ? Math.round((currentValue - prevValue) / prevValue * 100) : (currentValue > 0 ? 100 : 0);
       const changeText = pctChange >= 0 ? `+${pctChange}%` : `${pctChange}%`;
 
-      return `<div class="chart-summary"><b>${currentValue}</b><span>${changeText} vs. last month</span></div>
+      return `<div class="chart-summary${pctChange < 0 ? ' chart-summary--down' : ''}"><b>${currentValue}</b><span>${changeText} vs. last month</span></div>
   <div class="chart-interactive" id="registration-chart">
     <svg class="chart-canvas" viewBox="0 0 640 180" preserveAspectRatio="none" aria-label="Children registered chart">
       <defs>
@@ -36798,7 +36927,7 @@
 
       const headerColsHTML = EXACT_SHEET_COLUMNS.map((col, idx) => `
     <th style="padding: 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; font-weight: 700; color: #334155; text-align: left; font-size: 12px; white-space: nowrap; user-select: none;">
-      <div style="font-size: 10px; color: #94a3b8; font-weight: 700; letter-spacing:0.05em; text-transform: uppercase; margin-bottom: 2px;">${colLetters[idx]}</div>
+      <div style="font-size: 12px; color: #94a3b8; font-weight: 700; letter-spacing:0.05em; text-transform: uppercase; margin-bottom: 2px;">${colLetters[idx]}</div>
       ${col}
     </th>
   `).join('');
@@ -36815,7 +36944,7 @@
             const badgeColor = isVerified ? '#15803d' : '#b45309';
             return `
           <td style="padding: 8px 14px; border: 1px solid #e2e8f0; font-size: 12.5px; ${bgStyle} white-space: nowrap;">
-            <span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size:11.5px; font-weight:600; background:${badgeBg}; color:${badgeColor};">${escapeHTML$1(String(val))}</span>
+            <span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size: 12px; font-weight:600; background:${badgeBg}; color:${badgeColor};">${escapeHTML$1(String(val))}</span>
           </td>
         `;
           }
@@ -36829,7 +36958,7 @@
 
         return `
       <tr>
-        <td style="padding: 8px 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #64748b; text-align: center; user-select: none;">${rowIdx + 1}</td>
+        <td style="padding: 8px 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 12px; font-weight: 700; color: #64748b; text-align: center; user-select: none;">${rowIdx + 1}</td>
         ${cellHTML}
       </tr>
     `;
@@ -36848,7 +36977,7 @@
             <div>
               <div style="font-weight:700; font-size:16px; display:flex; align-items:center; gap:10px; color:white;">
                 Child_Health_Records_${ngoName.replace(/[^a-zA-Z0-9]/g, '_')}
-                <span style="font-size:11px; background:rgba(255,255,255,0.22); backdrop-filter:blur(4px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+                <span style="font-size: 12px; background:rgba(255,255,255,0.22); backdrop-filter:blur(4px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
                   <span style="width:6px; height:6px; border-radius:50%; background:#4ade80; box-shadow:0 0 6px #4ade80;"></span>
                   Live Auto-Synced File
                 </span>
@@ -36969,7 +37098,7 @@
         </a>
       </div>
 
-      <div id="sync-footer-note" style="font-size:11px; color:var(--color-text-muted); display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px;">
+      <div id="sync-footer-note" style="font-size: 12px; color:var(--color-text-muted); display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px;">
         <span style="width:6px; height:6px; border-radius:50%; background:#10b981;"></span>
         <span id="sync-footer-label">${term('liveSheetLabel')}</span>
       </div>
@@ -37826,13 +37955,13 @@
       return section._labRows;
     }
 
-    function save(section) {
+    function save$1(section) {
       section.querySelector('[data-lab-json]').value = JSON.stringify(rowsOf(section).filter(r => r.name && r.value).map(storedRow));
     }
 
     function render$2(section) {
       section.querySelector('[data-lab-rows]').innerHTML = rowsHTML(rowsOf(section));
-      save(section);
+      save$1(section);
     }
 
     /** Replace the rows (after a report is read, or an old entry is loaded). */
@@ -37856,7 +37985,7 @@
       row.flag = /^[<>≤≥]/.test(String(row.value).trim()) ? '' : flagFor(row.value, range);
       const cell = section.querySelector(`[data-lab-status="${i}"]`);
       if (cell) cell.innerHTML = statusHTML$1(row.flag, row);
-      save(section);
+      save$1(section);
     }
 
     function pickerHTML(row) {
@@ -38186,6 +38315,7 @@
         clinicName: data.clinicName || '',
         doctorName: data.doctorName || '',
         notes: data.notes || '',
+        ...(data.checkupKind ? { checkupKind: data.checkupKind } : {}),
         status: 'Upcoming'
       });
 
@@ -38259,7 +38389,9 @@
         const prevDayNum = prevMonthTotalDays - i;
         cellsHTML += `
       <div class="gcal-day-cell gcal-day-cell--outside">
-        <span class="gcal-day-num">${prevDayNum}</span>
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${prevDayNum}</span>
+        </div>
       </div>`;
       }
 
@@ -38305,7 +38437,9 @@
       for (let day = 1; day <= nextMonthDays; day++) {
         cellsHTML += `
       <div class="gcal-day-cell gcal-day-cell--outside">
-        <span class="gcal-day-num">${day}</span>
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${day}</span>
+        </div>
       </div>`;
       }
 
@@ -38607,11 +38741,11 @@
                   <span class="gcal-event-chip gcal-event-chip--${typeColor(appt.type)}" style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:12px; display:inline-flex;">
                     ${escapeHTML(appt.type || 'Appointment')}
                   </span>
-                  ${appt.childId ? `<span style="font-size:11px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
+                  ${appt.childId ? `<span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
                 </div>
                 <h2 class="gcal-popover-title" style="font-size:20px; font-weight:700; color:var(--color-text); margin:0; line-height:1.3;">${escapeHTML(appt.childName)}</h2>
               </div>
-              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size:11px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
+              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size: 12px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
                 ${currentStatus.toUpperCase()}
               </span>
             </div>
@@ -38669,11 +38803,11 @@
           <!-- Notes Card with Dedicated Inline Edit -->
           <div class="gcal-popover-notes-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
+              <div style="display:flex; align-items:center; gap:6px; font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
                 Clinical Notes
               </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
+              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 <span>Edit</span>
               </button>
@@ -38682,8 +38816,8 @@
             <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
               <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1a73e8; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
               <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
-                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size:11px;">Cancel</button>
-                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size:11px; gap:4px;">
+                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
+                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
                   <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                   Save Notes
                 </button>
@@ -38976,13 +39110,13 @@
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
           <div style="position:absolute; bottom:12px; left:20px; color:#fff; z-index:3;">
-            <div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
+            <div style="font-size: 12px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               Clinical Details &amp; Google Sheet Sync
             </div>
             <div style="font-size:18px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px;">
               <span>${escapeHTML(childName)}</span>
-              ${childId ? `<span style="font-size:11px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
+              ${childId ? `<span style="font-size: 12px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
               <span style="font-size:12px; font-weight:500; opacity:0.85;">· ${subTitle}</span>
             </div>
           </div>
@@ -39314,6 +39448,231 @@
       return `Good evening, ${firstName}`;
     }
 
+    /* ═══════════════════════════════════════════════════════
+       WHO GROWTH STANDARDS (US-FAM-202)
+       Height, weight and BMI against WHO curves, with percentiles.
+
+       Source of every number in LMS below (downloaded from who.int, Dec 2026):
+       - WHO Child Growth Standards (2006), 0–5 years, monthly z-score tables:
+         https://www.who.int/tools/child-growth-standards/standards
+           lhfa_{boys,girls}_0-to-2-years_zscores.xlsx  (length, months 0–23)
+           lhfa_{boys,girls}_2-to-5-years_zscores.xlsx  (height, months 24–60)
+           wfa_{boys,girls}_0-to-5-years_zscores.xlsx   (weight, months 0–60)
+           bmi_{boys,girls}_0-to-2-years_z(s)cores.xlsx (BMI, months 0–23)
+           bmi_{boys,girls}_2-to-5-years_zscores.xlsx   (BMI, months 24–60)
+       - WHO Growth Reference (2007), 5–19 years, monthly tables:
+         https://www.who.int/tools/growth-reference-data-for-5to19-years
+           hfa-{boys,girls}-z-who-2007-exp.xlsx         (height, months 61–228)
+           weight-for-age (5–10 y) file, same naming    (weight, months 61–120)
+           bmi-{boys,girls}-z-who-2007-exp.xlsx         (BMI, months 61–228)
+       Each row is [L, M, S] for completed month = array index, copied unchanged.
+       z = ((x/M)^L − 1) / (L·S); for weight and BMI beyond ±3 SD the WHO
+       restricted formula is used (as in WHO Anthro / igrowup).
+       ═══════════════════════════════════════════════════════ */
+
+    const LMS = {
+      male: {
+        height: [[1,49.8842,0.03795],[1,54.7244,0.03557],[1,58.4249,0.03424],[1,61.4292,0.03328],[1,63.886,0.03257],[1,65.9026,0.03204],[1,67.6236,0.03165],[1,69.1645,0.03139],[1,70.5994,0.03124],[1,71.9687,0.03117],[1,73.2812,0.03118],[1,74.5388,0.03125],[1,75.7488,0.03137],[1,76.9186,0.03154],[1,78.0497,0.03174],[1,79.1458,0.03197],[1,80.2113,0.03222],[1,81.2487,0.0325],[1,82.2587,0.03279],[1,83.2418,0.0331],[1,84.1996,0.03342],[1,85.1348,0.03376],[1,86.0477,0.0341],[1,86.941,0.03445],[1,87.1161,0.03507],[1,87.972,0.03542],[1,88.8065,0.03576],[1,89.6197,0.0361],[1,90.412,0.03642],[1,91.1828,0.03674],[1,91.9327,0.03704],[1,92.6631,0.03733],[1,93.3753,0.03761],[1,94.0711,0.03787],[1,94.7532,0.03812],[1,95.4236,0.03836],[1,96.0835,0.03858],[1,96.7337,0.03879],[1,97.3749,0.039],[1,98.0073,0.03919],[1,98.631,0.03937],[1,99.2459,0.03954],[1,99.8515,0.03971],[1,100.4485,0.03986],[1,101.0374,0.04002],[1,101.6186,0.04016],[1,102.1933,0.04031],[1,102.7625,0.04045],[1,103.3273,0.04059],[1,103.8886,0.04073],[1,104.4473,0.04086],[1,105.0041,0.041],[1,105.5596,0.04113],[1,106.1138,0.04126],[1,106.6668,0.04139],[1,107.2188,0.04152],[1,107.7697,0.04165],[1,108.3198,0.04177],[1,108.8689,0.0419],[1,109.417,0.04202],[1,109.9638,0.04214],[1,110.2647,0.04164],[1,110.8006,0.04172],[1,111.3338,0.0418],[1,111.8636,0.04187],[1,112.3895,0.04195],[1,112.911,0.04203],[1,113.428,0.04211],[1,113.941,0.04218],[1,114.45,0.04226],[1,114.9547,0.04234],[1,115.4549,0.04241],[1,115.9509,0.04249],[1,116.4432,0.04257],[1,116.9325,0.04264],[1,117.4196,0.04272],[1,117.9046,0.0428],[1,118.388,0.04287],[1,118.87,0.04295],[1,119.3508,0.04303],[1,119.8303,0.04311],[1,120.3085,0.04318],[1,120.7853,0.04326],[1,121.2604,0.04334],[1,121.7338,0.04342],[1,122.2053,0.0435],[1,122.675,0.04358],[1,123.1429,0.04366],[1,123.6092,0.04374],[1,124.0736,0.04382],[1,124.5361,0.0439],[1,124.9964,0.04398],[1,125.4545,0.04406],[1,125.9104,0.04414],[1,126.364,0.04422],[1,126.8156,0.0443],[1,127.2651,0.04438],[1,127.7129,0.04446],[1,128.159,0.04454],[1,128.6034,0.04462],[1,129.0466,0.0447],[1,129.4887,0.04478],[1,129.93,0.04487],[1,130.3705,0.04495],[1,130.8103,0.04503],[1,131.2495,0.04511],[1,131.6884,0.04519],[1,132.1269,0.04527],[1,132.5652,0.04535],[1,133.0031,0.04543],[1,133.4404,0.04551],[1,133.877,0.04559],[1,134.313,0.04566],[1,134.7483,0.04574],[1,135.1829,0.04582],[1,135.6168,0.04589],[1,136.0501,0.04597],[1,136.4829,0.04604],[1,136.9153,0.04612],[1,137.3474,0.04619],[1,137.7795,0.04626],[1,138.2119,0.04633],[1,138.6452,0.0464],[1,139.0797,0.04647],[1,139.5158,0.04654],[1,139.954,0.04661],[1,140.3948,0.04667],[1,140.8387,0.04674],[1,141.2859,0.0468],[1,141.7368,0.04686],[1,142.1916,0.04692],[1,142.6501,0.04698],[1,143.1126,0.04703],[1,143.5795,0.04709],[1,144.0511,0.04714],[1,144.5276,0.04719],[1,145.0093,0.04723],[1,145.4964,0.04728],[1,145.9891,0.04732],[1,146.4878,0.04736],[1,146.9927,0.0474],[1,147.5041,0.04744],[1,148.0224,0.04747],[1,148.5478,0.0475],[1,149.0807,0.04753],[1,149.6212,0.04755],[1,150.1694,0.04758],[1,150.7256,0.04759],[1,151.2899,0.04761],[1,151.8623,0.04762],[1,152.4425,0.04763],[1,153.0298,0.04763],[1,153.6234,0.04764],[1,154.2223,0.04763],[1,154.8258,0.04763],[1,155.4329,0.04762],[1,156.0426,0.0476],[1,156.6539,0.04758],[1,157.266,0.04756],[1,157.8775,0.04754],[1,158.4871,0.04751],[1,159.0937,0.04747],[1,159.6962,0.04744],[1,160.2939,0.0474],[1,160.8861,0.04735],[1,161.472,0.0473],[1,162.0505,0.04725],[1,162.6207,0.0472],[1,163.1816,0.04714],[1,163.7321,0.04707],[1,164.2717,0.04701],[1,164.7994,0.04694],[1,165.3145,0.04687],[1,165.8165,0.04679],[1,166.305,0.04671],[1,166.7799,0.04663],[1,167.2415,0.04655],[1,167.6899,0.04646],[1,168.1255,0.04637],[1,168.5482,0.04628],[1,168.958,0.04619],[1,169.3549,0.04609],[1,169.7389,0.04599],[1,170.1099,0.04589],[1,170.468,0.04579],[1,170.8136,0.04569],[1,171.1468,0.04559],[1,171.468,0.04548],[1,171.7773,0.04538],[1,172.0748,0.04527],[1,172.3606,0.04516],[1,172.6345,0.04506],[1,172.8967,0.04495],[1,173.147,0.04484],[1,173.3856,0.04473],[1,173.6126,0.04462],[1,173.828,0.04451],[1,174.0321,0.0444],[1,174.2251,0.04429],[1,174.4071,0.04418],[1,174.5784,0.04407],[1,174.7392,0.04396],[1,174.8896,0.04385],[1,175.0301,0.04375],[1,175.1609,0.04364],[1,175.2824,0.04353],[1,175.3951,0.04343],[1,175.4995,0.04332],[1,175.5959,0.04322],[1,175.685,0.04311],[1,175.7672,0.04301],[1,175.8432,0.04291],[1,175.9133,0.04281],[1,175.9781,0.04271],[1,176.038,0.04261],[1,176.0935,0.04251],[1,176.1449,0.04241],[1,176.1925,0.04232],[1,176.2368,0.04222],[1,176.2779,0.04213],[1,176.3162,0.04204],[1,176.3518,0.04195],[1,176.3851,0.04185],[1,176.4162,0.04177],[1,176.4453,0.04168],[1,176.4724,0.04159],[1,176.4976,0.0415],[1,176.5211,0.04142],[1,176.5432,0.04134]],
+        weight: [[0.3487,3.3464,0.14602],[0.2297,4.4709,0.13395],[0.197,5.5675,0.12385],[0.1738,6.3762,0.11727],[0.1553,7.0023,0.11316],[0.1395,7.5105,0.1108],[0.1257,7.934,0.10958],[0.1134,8.297,0.10902],[0.1021,8.6151,0.10882],[0.0917,8.9014,0.10881],[0.082,9.1649,0.10891],[0.073,9.4122,0.10906],[0.0644,9.6479,0.10925],[0.0563,9.8749,0.10949],[0.0487,10.0953,0.10976],[0.0413,10.3108,0.11007],[0.0343,10.5228,0.11041],[0.0275,10.7319,0.11079],[0.0211,10.9385,0.11119],[0.0148,11.143,0.11164],[0.0087,11.3462,0.11211],[0.0029,11.5486,0.11261],[-28e-4,11.7504,0.11314],[-83e-4,11.9514,0.11369],[-0.0137,12.1515,0.11426],[-0.0189,12.3502,0.11485],[-0.024,12.5466,0.11544],[-0.0289,12.7401,0.11604],[-0.0337,12.9303,0.11664],[-0.0385,13.1169,0.11723],[-0.0431,13.3,0.11781],[-0.0476,13.4798,0.11839],[-0.052,13.6567,0.11896],[-0.0564,13.8309,0.11953],[-0.0606,14.0031,0.12008],[-0.0648,14.1736,0.12062],[-0.0689,14.3429,0.12116],[-0.0729,14.5113,0.12168],[-0.0769,14.6791,0.1222],[-0.0808,14.8466,0.12271],[-0.0846,15.014,0.12322],[-0.0883,15.1813,0.12373],[-0.092,15.3486,0.12425],[-0.0957,15.5158,0.12478],[-0.0993,15.6828,0.12531],[-0.1028,15.8497,0.12586],[-0.1063,16.0163,0.12643],[-0.1097,16.1827,0.127],[-0.1131,16.3489,0.12759],[-0.1165,16.515,0.12819],[-0.1198,16.6811,0.1288],[-0.123,16.8471,0.12943],[-0.1262,17.0132,0.13005],[-0.1294,17.1792,0.13069],[-0.1325,17.3452,0.13133],[-0.1356,17.5111,0.13197],[-0.1387,17.6768,0.13261],[-0.1417,17.8422,0.13325],[-0.1447,18.0073,0.13389],[-0.1477,18.1722,0.13453],[-0.1506,18.3366,0.13517],[-0.2026,18.5057,0.12988],[-0.213,18.6802,0.13028],[-0.2234,18.8563,0.13067],[-0.2338,19.034,0.13105],[-0.2443,19.2132,0.13142],[-0.2548,19.394,0.13178],[-0.2653,19.5765,0.13213],[-0.2758,19.7607,0.13246],[-0.2864,19.9468,0.13279],[-0.2969,20.1344,0.13311],[-0.3075,20.3235,0.13342],[-0.318,20.5137,0.13372],[-0.3285,20.7052,0.13402],[-0.339,20.8979,0.13432],[-0.3494,21.0918,0.13462],[-0.3598,21.287,0.13493],[-0.3701,21.4833,0.13523],[-0.3804,21.681,0.13554],[-0.3906,21.8799,0.13586],[-0.4007,22.08,0.13618],[-0.4107,22.2813,0.13652],[-0.4207,22.4837,0.13686],[-0.4305,22.6872,0.13722],[-0.4402,22.8915,0.13759],[-0.4499,23.0968,0.13797],[-0.4594,23.3029,0.13838],[-0.4688,23.5101,0.1388],[-0.4781,23.7182,0.13923],[-0.4873,23.9272,0.13969],[-0.4964,24.1371,0.14016],[-0.5053,24.3479,0.14065],[-0.5142,24.5595,0.14117],[-0.5229,24.7722,0.1417],[-0.5315,24.9858,0.14226],[-0.5399,25.2005,0.14284],[-0.5482,25.4163,0.14344],[-0.5564,25.6332,0.14407],[-0.5644,25.8513,0.14472],[-0.5722,26.0706,0.14539],[-0.5799,26.2911,0.14608],[-0.5873,26.5128,0.14679],[-0.5946,26.7358,0.14752],[-0.6017,26.9602,0.14828],[-0.6085,27.1861,0.14905],[-0.6152,27.4137,0.14984],[-0.6216,27.6432,0.15066],[-0.6278,27.875,0.15149],[-0.6337,28.1092,0.15233],[-0.6393,28.3459,0.15319],[-0.6446,28.5854,0.15406],[-0.6496,28.8277,0.15493],[-0.6543,29.0731,0.15581],[-0.6585,29.3217,0.1567],[-0.6624,29.5736,0.1576],[-0.6659,29.8289,0.1585],[-0.6689,30.0877,0.1594],[-0.6714,30.3501,0.16031],[-0.6735,30.616,0.16122],[-0.6752,30.8854,0.16213],[-0.6764,31.1586,0.16305]],
+        bmi: [[-0.3053,13.4069,0.0956],[0.2708,14.9441,0.09027],[0.1118,16.3195,0.08677],[0.0068,16.8987,0.08495],[-0.0727,17.1579,0.08378],[-0.137,17.2919,0.08296],[-0.1913,17.3422,0.08234],[-0.2385,17.3288,0.08183],[-0.2802,17.2647,0.0814],[-0.3176,17.1662,0.08102],[-0.3516,17.0488,0.08068],[-0.3828,16.9239,0.08037],[-0.4115,16.7981,0.08009],[-0.4382,16.6743,0.07982],[-0.463,16.5548,0.07958],[-0.4863,16.4409,0.07935],[-0.5082,16.3335,0.07913],[-0.5289,16.2329,0.07892],[-0.5484,16.1392,0.07873],[-0.5669,16.0528,0.07854],[-0.5846,15.9743,0.07836],[-0.6014,15.9039,0.07818],[-0.6174,15.8412,0.07802],[-0.6328,15.7852,0.07786],[-0.6187,16.0189,0.07785],[-0.584,15.98,0.07792],[-0.5497,15.9414,0.078],[-0.5166,15.9036,0.07808],[-0.485,15.8667,0.07818],[-0.4552,15.8306,0.07829],[-0.4274,15.7953,0.07841],[-0.4016,15.7606,0.07854],[-0.3782,15.7267,0.07867],[-0.3572,15.6934,0.07882],[-0.3388,15.661,0.07897],[-0.3231,15.6294,0.07914],[-0.3101,15.5988,0.07931],[-0.3,15.5693,0.0795],[-0.2927,15.541,0.07969],[-0.2884,15.514,0.0799],[-0.2869,15.4885,0.08012],[-0.2881,15.4645,0.08036],[-0.2919,15.442,0.08061],[-0.2981,15.421,0.08087],[-0.3067,15.4013,0.08115],[-0.3174,15.3827,0.08144],[-0.3303,15.3652,0.08174],[-0.3452,15.3485,0.08205],[-0.3622,15.3326,0.08238],[-0.3811,15.3174,0.08272],[-0.4019,15.3029,0.08307],[-0.4245,15.2891,0.08343],[-0.4488,15.2759,0.0838],[-0.4747,15.2633,0.08418],[-0.5019,15.2514,0.08457],[-0.5303,15.24,0.08496],[-0.5599,15.2291,0.08536],[-0.5905,15.2188,0.08577],[-0.6223,15.2091,0.08617],[-0.6552,15.2,0.08659],[-0.6892,15.1916,0.087],[-0.7387,15.2641,0.0839],[-0.7621,15.2616,0.08414],[-0.7856,15.2604,0.08439],[-0.8089,15.2605,0.08464],[-0.8322,15.2619,0.0849],[-0.8554,15.2645,0.08516],[-0.8785,15.2684,0.08543],[-0.9015,15.2737,0.0857],[-0.9243,15.2801,0.08597],[-0.9471,15.2877,0.08625],[-0.9697,15.2965,0.08653],[-0.9921,15.3062,0.08682],[-1.0144,15.3169,0.08711],[-1.0365,15.3285,0.08741],[-1.0584,15.3408,0.08771],[-1.0801,15.354,0.08802],[-1.1017,15.3679,0.08833],[-1.123,15.3825,0.08865],[-1.1441,15.3978,0.08898],[-1.1649,15.4137,0.08931],[-1.1856,15.4302,0.08964],[-1.206,15.4473,0.08998],[-1.2261,15.465,0.09033],[-1.246,15.4832,0.09068],[-1.2656,15.5019,0.09103],[-1.2849,15.521,0.09139],[-1.304,15.5407,0.09176],[-1.3228,15.5608,0.09213],[-1.3414,15.5814,0.09251],[-1.3596,15.6023,0.09289],[-1.3776,15.6237,0.09327],[-1.3953,15.6455,0.09366],[-1.4126,15.6677,0.09406],[-1.4297,15.6903,0.09445],[-1.4464,15.7133,0.09486],[-1.4629,15.7368,0.09526],[-1.479,15.7606,0.09567],[-1.4947,15.7848,0.09609],[-1.5101,15.8094,0.09651],[-1.5252,15.8344,0.09693],[-1.5399,15.8597,0.09735],[-1.5542,15.8855,0.09778],[-1.5681,15.9116,0.09821],[-1.5817,15.9381,0.09864],[-1.5948,15.9651,0.09907],[-1.6076,15.9925,0.09951],[-1.6199,16.0205,0.09994],[-1.6318,16.049,0.10038],[-1.6433,16.0781,0.10082],[-1.6544,16.1078,0.10126],[-1.6651,16.1381,0.1017],[-1.6753,16.1692,0.10214],[-1.6851,16.2009,0.10259],[-1.6944,16.2333,0.10303],[-1.7032,16.2665,0.10347],[-1.7116,16.3004,0.10391],[-1.7196,16.3351,0.10435],[-1.7271,16.3704,0.10478],[-1.7341,16.4065,0.10522],[-1.7407,16.4433,0.10566],[-1.7468,16.4807,0.10609],[-1.7525,16.5189,0.10652],[-1.7578,16.5578,0.10695],[-1.7626,16.5974,0.10738],[-1.767,16.6376,0.1078],[-1.771,16.6786,0.10823],[-1.7745,16.7203,0.10865],[-1.7777,16.7628,0.10906],[-1.7804,16.8059,0.10948],[-1.7828,16.8497,0.10989],[-1.7847,16.8941,0.1103],[-1.7862,16.9392,0.1107],[-1.7873,16.985,0.1111],[-1.7881,17.0314,0.1115],[-1.7884,17.0784,0.11189],[-1.7884,17.1262,0.11228],[-1.788,17.1746,0.11266],[-1.7873,17.2236,0.11304],[-1.7861,17.2734,0.11342],[-1.7846,17.324,0.11379],[-1.7828,17.3752,0.11415],[-1.7806,17.4272,0.11451],[-1.778,17.4799,0.11487],[-1.7751,17.5334,0.11522],[-1.7719,17.5877,0.11556],[-1.7684,17.6427,0.1159],[-1.7645,17.6985,0.11623],[-1.7604,17.7551,0.11656],[-1.7559,17.8124,0.11688],[-1.7511,17.8704,0.1172],[-1.7461,17.9292,0.11751],[-1.7408,17.9887,0.11781],[-1.7352,18.0488,0.11811],[-1.7293,18.1096,0.11841],[-1.7232,18.171,0.11869],[-1.7168,18.233,0.11898],[-1.7102,18.2955,0.11925],[-1.7033,18.3586,0.11952],[-1.6962,18.4221,0.11979],[-1.6888,18.486,0.12005],[-1.6811,18.5502,0.1203],[-1.6732,18.6148,0.12055],[-1.6651,18.6795,0.12079],[-1.6568,18.7445,0.12102],[-1.6482,18.8095,0.12125],[-1.6394,18.8746,0.12148],[-1.6304,18.9398,0.1217],[-1.6211,19.005,0.12191],[-1.6116,19.0701,0.12212],[-1.602,19.1351,0.12233],[-1.5921,19.2,0.12253],[-1.5821,19.2648,0.12272],[-1.5719,19.3294,0.12291],[-1.5615,19.3937,0.1231],[-1.551,19.4578,0.12328],[-1.5403,19.5217,0.12346],[-1.5294,19.5853,0.12363],[-1.5185,19.6486,0.1238],[-1.5074,19.7117,0.12396],[-1.4961,19.7744,0.12412],[-1.4848,19.8367,0.12428],[-1.4733,19.8987,0.12443],[-1.4617,19.9603,0.12458],[-1.45,20.0215,0.12473],[-1.4382,20.0823,0.12487],[-1.4263,20.1427,0.12501],[-1.4143,20.2026,0.12514],[-1.4022,20.2621,0.12528],[-1.39,20.3211,0.12541],[-1.3777,20.3796,0.12554],[-1.3653,20.4376,0.12567],[-1.3529,20.4951,0.12579],[-1.3403,20.5521,0.12591],[-1.3277,20.6085,0.12603],[-1.3149,20.6644,0.12615],[-1.3021,20.7197,0.12627],[-1.2892,20.7745,0.12638],[-1.2762,20.8287,0.1265],[-1.2631,20.8824,0.12661],[-1.2499,20.9355,0.12672],[-1.2366,20.9881,0.12683],[-1.2233,21.04,0.12694],[-1.2098,21.0914,0.12704],[-1.1962,21.1423,0.12715],[-1.1826,21.1925,0.12726],[-1.1688,21.2423,0.12736],[-1.155,21.2914,0.12746],[-1.141,21.34,0.12756],[-1.127,21.388,0.12767],[-1.1129,21.4354,0.12777],[-1.0986,21.4822,0.12787],[-1.0843,21.5285,0.12797],[-1.0699,21.5742,0.12807],[-1.0553,21.6193,0.12816],[-1.0407,21.6638,0.12826],[-1.026,21.7077,0.12836],[-1.0112,21.751,0.12845],[-0.9962,21.7937,0.12855],[-0.9812,21.8358,0.12864],[-0.9661,21.8773,0.12874],[-0.9509,21.9182,0.12883],[-0.9356,21.9585,0.12893],[-0.9202,21.9982,0.12902],[-0.9048,22.0374,0.12911],[-0.8892,22.076,0.1292],[-0.8735,22.114,0.1293],[-0.8578,22.1514,0.12939],[-0.8419,22.1883,0.12948]],
+      },
+      female: {
+        height: [[1,49.1477,0.0379],[1,53.6872,0.0364],[1,57.0673,0.03568],[1,59.8029,0.0352],[1,62.0899,0.03486],[1,64.0301,0.03463],[1,65.7311,0.03448],[1,67.2873,0.03441],[1,68.7498,0.0344],[1,70.1435,0.03444],[1,71.4818,0.03452],[1,72.771,0.03464],[1,74.015,0.03479],[1,75.2176,0.03496],[1,76.3817,0.03514],[1,77.5099,0.03534],[1,78.6055,0.03555],[1,79.671,0.03576],[1,80.7079,0.03598],[1,81.7182,0.0362],[1,82.7036,0.03643],[1,83.6654,0.03666],[1,84.604,0.03688],[1,85.5202,0.03711],[1,85.7153,0.03764],[1,86.5904,0.03786],[1,87.4462,0.03808],[1,88.283,0.0383],[1,89.1004,0.03851],[1,89.8991,0.03872],[1,90.6797,0.03893],[1,91.443,0.03913],[1,92.1906,0.03933],[1,92.9239,0.03952],[1,93.6444,0.03971],[1,94.3533,0.03989],[1,95.0515,0.04006],[1,95.7399,0.04024],[1,96.4187,0.04041],[1,97.0885,0.04057],[1,97.7493,0.04073],[1,98.4015,0.04089],[1,99.0448,0.04105],[1,99.6795,0.0412],[1,100.3058,0.04135],[1,100.9238,0.0415],[1,101.5337,0.04164],[1,102.136,0.04179],[1,102.7312,0.04193],[1,103.3197,0.04206],[1,103.9021,0.0422],[1,104.4786,0.04233],[1,105.0494,0.04246],[1,105.6148,0.04259],[1,106.1748,0.04272],[1,106.7295,0.04285],[1,107.2788,0.04298],[1,107.8227,0.0431],[1,108.3613,0.04322],[1,108.8948,0.04334],[1,109.4233,0.04347],[1,109.6016,0.04355],[1,110.1258,0.04364],[1,110.6451,0.04373],[1,111.1596,0.04382],[1,111.6696,0.0439],[1,112.1753,0.04399],[1,112.6767,0.04407],[1,113.174,0.04415],[1,113.6672,0.04423],[1,114.1565,0.04431],[1,114.6421,0.04439],[1,115.1244,0.04447],[1,115.6039,0.04454],[1,116.0812,0.04461],[1,116.5568,0.04469],[1,117.0311,0.04475],[1,117.5044,0.04482],[1,117.9769,0.04489],[1,118.4489,0.04495],[1,118.9208,0.04502],[1,119.3926,0.04508],[1,119.8648,0.04514],[1,120.3374,0.0452],[1,120.8105,0.04525],[1,121.2843,0.04531],[1,121.7587,0.04536],[1,122.2338,0.04542],[1,122.7098,0.04547],[1,123.1868,0.04551],[1,123.6646,0.04556],[1,124.1435,0.04561],[1,124.6234,0.04565],[1,125.1045,0.04569],[1,125.5869,0.04573],[1,126.0706,0.04577],[1,126.5558,0.04581],[1,127.0424,0.04585],[1,127.5304,0.04588],[1,128.0199,0.04591],[1,128.5109,0.04594],[1,129.0035,0.04597],[1,129.4975,0.046],[1,129.9932,0.04602],[1,130.4904,0.04604],[1,130.9891,0.04607],[1,131.4895,0.04608],[1,131.9912,0.0461],[1,132.4944,0.04612],[1,132.9989,0.04613],[1,133.5046,0.04614],[1,134.0118,0.04615],[1,134.5202,0.04616],[1,135.0299,0.04616],[1,135.541,0.04617],[1,136.0533,0.04617],[1,136.567,0.04616],[1,137.0821,0.04616],[1,137.5987,0.04616],[1,138.1167,0.04615],[1,138.6363,0.04614],[1,139.1575,0.04612],[1,139.6803,0.04611],[1,140.2049,0.04609],[1,140.7313,0.04607],[1,141.2594,0.04605],[1,141.7892,0.04603],[1,142.3206,0.046],[1,142.8534,0.04597],[1,143.3874,0.04594],[1,143.9222,0.04591],[1,144.4575,0.04588],[1,144.9929,0.04584],[1,145.528,0.0458],[1,146.0622,0.04576],[1,146.5951,0.04571],[1,147.1262,0.04567],[1,147.6548,0.04562],[1,148.1804,0.04557],[1,148.7023,0.04552],[1,149.2197,0.04546],[1,149.7322,0.04541],[1,150.239,0.04535],[1,150.7394,0.04529],[1,151.2327,0.04523],[1,151.7182,0.04516],[1,152.1951,0.0451],[1,152.6628,0.04503],[1,153.1206,0.04497],[1,153.5678,0.0449],[1,154.0041,0.04483],[1,154.429,0.04476],[1,154.8423,0.04468],[1,155.2437,0.04461],[1,155.633,0.04454],[1,156.0101,0.04446],[1,156.3748,0.04439],[1,156.7269,0.04431],[1,157.0666,0.04423],[1,157.3936,0.04415],[1,157.7082,0.04408],[1,158.0102,0.044],[1,158.2997,0.04392],[1,158.5771,0.04384],[1,158.8425,0.04376],[1,159.0961,0.04369],[1,159.3382,0.04361],[1,159.5691,0.04353],[1,159.789,0.04345],[1,159.9983,0.04337],[1,160.1971,0.0433],[1,160.3857,0.04322],[1,160.5643,0.04314],[1,160.7332,0.04307],[1,160.8927,0.04299],[1,161.043,0.04292],[1,161.1845,0.04284],[1,161.3176,0.04277],[1,161.4425,0.0427],[1,161.5596,0.04263],[1,161.6692,0.04255],[1,161.7717,0.04248],[1,161.8673,0.04241],[1,161.9564,0.04235],[1,162.0393,0.04228],[1,162.1164,0.04221],[1,162.188,0.04214],[1,162.2542,0.04208],[1,162.3154,0.04201],[1,162.3719,0.04195],[1,162.4239,0.04189],[1,162.4717,0.04182],[1,162.5156,0.04176],[1,162.556,0.0417],[1,162.5933,0.04164],[1,162.6276,0.04158],[1,162.6594,0.04152],[1,162.689,0.04147],[1,162.7165,0.04141],[1,162.7425,0.04136],[1,162.767,0.0413],[1,162.7904,0.04125],[1,162.8126,0.04119],[1,162.834,0.04114],[1,162.8545,0.04109],[1,162.8743,0.04104],[1,162.8935,0.04099],[1,162.912,0.04094],[1,162.93,0.04089],[1,162.9476,0.04084],[1,162.9649,0.0408],[1,162.9817,0.04075],[1,162.9983,0.04071],[1,163.0144,0.04066],[1,163.03,0.04062],[1,163.0451,0.04058],[1,163.0595,0.04053],[1,163.0733,0.04049],[1,163.0862,0.04045],[1,163.0982,0.04041],[1,163.1092,0.04037],[1,163.1192,0.04034],[1,163.1279,0.0403],[1,163.1355,0.04026],[1,163.1418,0.04023],[1,163.1469,0.04019],[1,163.1508,0.04016],[1,163.1534,0.04012],[1,163.1548,0.04009]],
+        weight: [[0.3809,3.2322,0.14171],[0.1714,4.1873,0.13724],[0.0962,5.1282,0.13],[0.0402,5.8458,0.12619],[-5e-3,6.4237,0.12402],[-0.043,6.8985,0.12274],[-0.0756,7.297,0.12204],[-0.1039,7.6422,0.12178],[-0.1288,7.9487,0.12181],[-0.1507,8.2254,0.12199],[-0.17,8.48,0.12223],[-0.1872,8.7192,0.12247],[-0.2024,8.9481,0.12268],[-0.2158,9.1699,0.12283],[-0.2278,9.387,0.12294],[-0.2384,9.6008,0.12299],[-0.2478,9.8124,0.12303],[-0.2562,10.0226,0.12306],[-0.2637,10.2315,0.12309],[-0.2703,10.4393,0.12315],[-0.2762,10.6464,0.12323],[-0.2815,10.8534,0.12335],[-0.2862,11.0608,0.1235],[-0.2903,11.2688,0.12369],[-0.2941,11.4775,0.1239],[-0.2975,11.6864,0.12414],[-0.3005,11.8947,0.12441],[-0.3032,12.1015,0.12472],[-0.3057,12.3059,0.12506],[-0.308,12.5073,0.12545],[-0.3101,12.7055,0.12587],[-0.312,12.9006,0.12633],[-0.3138,13.093,0.12683],[-0.3155,13.2837,0.12737],[-0.3171,13.4731,0.12794],[-0.3186,13.6618,0.12855],[-0.3201,13.8503,0.12919],[-0.3216,14.0385,0.12988],[-0.323,14.2265,0.13059],[-0.3243,14.414,0.13135],[-0.3257,14.601,0.13213],[-0.327,14.7873,0.13293],[-0.3283,14.9727,0.13376],[-0.3296,15.1573,0.1346],[-0.3309,15.341,0.13545],[-0.3322,15.524,0.1363],[-0.3335,15.7064,0.13716],[-0.3348,15.8882,0.138],[-0.3361,16.0697,0.13884],[-0.3374,16.2511,0.13968],[-0.3387,16.4322,0.14051],[-0.34,16.6133,0.14132],[-0.3414,16.7942,0.14213],[-0.3427,16.9748,0.14293],[-0.344,17.1551,0.14371],[-0.3453,17.3347,0.14448],[-0.3466,17.5136,0.14525],[-0.3479,17.6916,0.146],[-0.3492,17.8686,0.14675],[-0.3505,18.0445,0.14748],[-0.3518,18.2193,0.14821],[-0.4681,18.2579,0.14295],[-0.4711,18.4329,0.1435],[-0.4742,18.6073,0.14404],[-0.4773,18.7811,0.14459],[-0.4803,18.9545,0.14514],[-0.4834,19.1276,0.14569],[-0.4864,19.3004,0.14624],[-0.4894,19.473,0.14679],[-0.4924,19.6455,0.14735],[-0.4954,19.818,0.1479],[-0.4984,19.9908,0.14845],[-0.5013,20.1639,0.149],[-0.5043,20.3377,0.14955],[-0.5072,20.5124,0.1501],[-0.51,20.6885,0.15065],[-0.5129,20.8661,0.1512],[-0.5157,21.0457,0.15175],[-0.5185,21.2274,0.1523],[-0.5213,21.4113,0.15284],[-0.524,21.5979,0.15339],[-0.5268,21.7872,0.15393],[-0.5294,21.9795,0.15448],[-0.5321,22.1751,0.15502],[-0.5347,22.374,0.15556],[-0.5372,22.5762,0.1561],[-0.5398,22.7816,0.15663],[-0.5423,22.9904,0.15717],[-0.5447,23.2025,0.1577],[-0.5471,23.418,0.15823],[-0.5495,23.6369,0.15876],[-0.5518,23.8593,0.15928],[-0.5541,24.0853,0.1598],[-0.5563,24.3149,0.16032],[-0.5585,24.5482,0.16084],[-0.5606,24.7853,0.16135],[-0.5627,25.0262,0.16186],[-0.5647,25.271,0.16237],[-0.5667,25.5197,0.16287],[-0.5686,25.7721,0.16337],[-0.5704,26.0284,0.16386],[-0.5722,26.2883,0.16435],[-0.574,26.5519,0.16483],[-0.5757,26.819,0.16532],[-0.5773,27.0896,0.16579],[-0.5789,27.3635,0.16626],[-0.5804,27.6406,0.16673],[-0.5819,27.9208,0.16719],[-0.5833,28.204,0.16764],[-0.5847,28.4901,0.16809],[-0.5859,28.7791,0.16854],[-0.5872,29.0711,0.16897],[-0.5883,29.3663,0.16941],[-0.5895,29.6646,0.16983],[-0.5905,29.9663,0.17025],[-0.5915,30.2715,0.17066],[-0.5925,30.5805,0.17107],[-0.5934,30.8934,0.17146],[-0.5942,31.2105,0.17186],[-0.595,31.5319,0.17224],[-0.5958,31.8578,0.17262]],
+        bmi: [[-0.0631,13.3363,0.09272],[0.3448,14.5679,0.09556],[0.1749,15.7679,0.09371],[0.0643,16.3574,0.09254],[-0.0191,16.6703,0.09166],[-0.0864,16.8386,0.09096],[-0.1429,16.9083,0.09036],[-0.1916,16.902,0.08984],[-0.2344,16.8404,0.08939],[-0.2725,16.7406,0.08898],[-0.3068,16.6184,0.08861],[-0.3381,16.4875,0.08828],[-0.3667,16.3568,0.08797],[-0.3932,16.2311,0.08768],[-0.4177,16.1128,0.08741],[-0.4407,16.0028,0.08716],[-0.4623,15.9017,0.08693],[-0.4825,15.8096,0.08671],[-0.5017,15.7263,0.0865],[-0.5199,15.6517,0.0863],[-0.5372,15.5855,0.08612],[-0.5537,15.5278,0.08594],[-0.5695,15.4787,0.08577],[-0.5846,15.438,0.0856],[-0.5684,15.6881,0.08454],[-0.5684,15.659,0.08452],[-0.5684,15.6308,0.08449],[-0.5684,15.6037,0.08446],[-0.5684,15.5777,0.08444],[-0.5684,15.5523,0.08443],[-0.5684,15.5276,0.08444],[-0.5684,15.5034,0.08448],[-0.5684,15.4798,0.08455],[-0.5684,15.4572,0.08467],[-0.5684,15.4356,0.08484],[-0.5684,15.4155,0.08506],[-0.5684,15.3968,0.08535],[-0.5684,15.3796,0.08569],[-0.5684,15.3638,0.08609],[-0.5684,15.3493,0.08654],[-0.5684,15.3358,0.08704],[-0.5684,15.3233,0.08757],[-0.5684,15.3116,0.08813],[-0.5684,15.3007,0.08872],[-0.5684,15.2905,0.08931],[-0.5684,15.2814,0.08991],[-0.5684,15.2732,0.09051],[-0.5684,15.2661,0.0911],[-0.5684,15.2602,0.09168],[-0.5684,15.2556,0.09227],[-0.5684,15.2523,0.09286],[-0.5684,15.2503,0.09345],[-0.5684,15.2496,0.09403],[-0.5684,15.2502,0.0946],[-0.5684,15.2519,0.09515],[-0.5684,15.2544,0.09568],[-0.5684,15.2575,0.09618],[-0.5684,15.2612,0.09665],[-0.5684,15.2653,0.09709],[-0.5684,15.2698,0.0975],[-0.5684,15.2747,0.09789],[-0.8886,15.2441,0.09692],[-0.9068,15.2434,0.09738],[-0.9248,15.2433,0.09783],[-0.9427,15.2438,0.09829],[-0.9605,15.2448,0.09875],[-0.978,15.2464,0.0992],[-0.9954,15.2487,0.09966],[-1.0126,15.2516,0.10012],[-1.0296,15.2551,0.10058],[-1.0464,15.2592,0.10104],[-1.063,15.2641,0.10149],[-1.0794,15.2697,0.10195],[-1.0956,15.276,0.10241],[-1.1115,15.2831,0.10287],[-1.1272,15.2911,0.10333],[-1.1427,15.2998,0.10379],[-1.1579,15.3095,0.10425],[-1.1728,15.32,0.10471],[-1.1875,15.3314,0.10517],[-1.2019,15.3439,0.10562],[-1.216,15.3572,0.10608],[-1.2298,15.3717,0.10654],[-1.2433,15.3871,0.107],[-1.2565,15.4036,0.10746],[-1.2693,15.4211,0.10792],[-1.2819,15.4397,0.10837],[-1.2941,15.4593,0.10883],[-1.306,15.4798,0.10929],[-1.3175,15.5014,0.10974],[-1.3287,15.524,0.1102],[-1.3395,15.5476,0.11065],[-1.3499,15.5723,0.1111],[-1.36,15.5979,0.11156],[-1.3697,15.6246,0.11201],[-1.379,15.6523,0.11246],[-1.388,15.681,0.11291],[-1.3966,15.7107,0.11335],[-1.4047,15.7415,0.1138],[-1.4125,15.7732,0.11424],[-1.4199,15.8058,0.11469],[-1.427,15.8394,0.11513],[-1.4336,15.8738,0.11557],[-1.4398,15.909,0.11601],[-1.4456,15.9451,0.11644],[-1.4511,15.9818,0.11688],[-1.4561,16.0194,0.11731],[-1.4607,16.0575,0.11774],[-1.465,16.0964,0.11816],[-1.4688,16.1358,0.11859],[-1.4723,16.1759,0.11901],[-1.4753,16.2166,0.11943],[-1.478,16.258,0.11985],[-1.4803,16.2999,0.12026],[-1.4823,16.3425,0.12067],[-1.4838,16.3858,0.12108],[-1.485,16.4298,0.12148],[-1.4859,16.4746,0.12188],[-1.4864,16.52,0.12228],[-1.4866,16.5663,0.12268],[-1.4864,16.6133,0.12307],[-1.4859,16.6612,0.12346],[-1.4851,16.71,0.12384],[-1.4839,16.7595,0.12422],[-1.4825,16.81,0.1246],[-1.4807,16.8614,0.12497],[-1.4787,16.9136,0.12534],[-1.4763,16.9667,0.12571],[-1.4737,17.0208,0.12607],[-1.4708,17.0757,0.12643],[-1.4677,17.1316,0.12678],[-1.4642,17.1883,0.12713],[-1.4606,17.2459,0.12748],[-1.4567,17.3044,0.12782],[-1.4526,17.3637,0.12816],[-1.4482,17.4238,0.12849],[-1.4436,17.4847,0.12882],[-1.4389,17.5464,0.12914],[-1.4339,17.6088,0.12946],[-1.4288,17.6719,0.12978],[-1.4235,17.7357,0.13009],[-1.418,17.8001,0.1304],[-1.4123,17.8651,0.1307],[-1.4065,17.9306,0.13099],[-1.4006,17.9966,0.13129],[-1.3945,18.063,0.13158],[-1.3883,18.1297,0.13186],[-1.3819,18.1967,0.13214],[-1.3755,18.2639,0.13241],[-1.3689,18.3312,0.13268],[-1.3621,18.3986,0.13295],[-1.3553,18.466,0.13321],[-1.3483,18.5333,0.13347],[-1.3413,18.6006,0.13372],[-1.3341,18.6677,0.13397],[-1.3269,18.7346,0.13421],[-1.3195,18.8012,0.13445],[-1.3121,18.8675,0.13469],[-1.3046,18.9335,0.13492],[-1.297,18.9991,0.13514],[-1.2894,19.0642,0.13537],[-1.2816,19.1289,0.13559],[-1.2739,19.1931,0.1358],[-1.2661,19.2567,0.13601],[-1.2583,19.3197,0.13622],[-1.2504,19.382,0.13642],[-1.2425,19.4437,0.13662],[-1.2345,19.5045,0.13681],[-1.2266,19.5647,0.137],[-1.2186,19.624,0.13719],[-1.2107,19.6824,0.13738],[-1.2027,19.74,0.13756],[-1.1947,19.7966,0.13774],[-1.1867,19.8523,0.13791],[-1.1788,19.907,0.13808],[-1.1708,19.9607,0.13825],[-1.1629,20.0133,0.13841],[-1.1549,20.0648,0.13858],[-1.147,20.1152,0.13873],[-1.139,20.1644,0.13889],[-1.1311,20.2125,0.13904],[-1.1232,20.2595,0.1392],[-1.1153,20.3053,0.13934],[-1.1074,20.3499,0.13949],[-1.0996,20.3934,0.13963],[-1.0917,20.4357,0.13977],[-1.0838,20.4769,0.13991],[-1.076,20.517,0.14005],[-1.0681,20.556,0.14018],[-1.0603,20.5938,0.14031],[-1.0525,20.6306,0.14044],[-1.0447,20.6663,0.14057],[-1.0368,20.7008,0.1407],[-1.029,20.7344,0.14082],[-1.0212,20.7668,0.14094],[-1.0134,20.7982,0.14106],[-1.0055,20.8286,0.14118],[-0.9977,20.858,0.1413],[-0.9898,20.8863,0.14142],[-0.9819,20.9137,0.14153],[-0.974,20.9401,0.14164],[-0.9661,20.9656,0.14176],[-0.9582,20.9901,0.14187],[-0.9503,21.0138,0.14198],[-0.9423,21.0367,0.14208],[-0.9344,21.0587,0.14219],[-0.9264,21.0801,0.1423],[-0.9184,21.1007,0.1424],[-0.9104,21.1206,0.1425],[-0.9024,21.1399,0.14261],[-0.8944,21.1586,0.14271],[-0.8863,21.1768,0.14281],[-0.8783,21.1944,0.14291],[-0.8703,21.2116,0.14301],[-0.8623,21.2282,0.14311],[-0.8542,21.2444,0.1432],[-0.8462,21.2603,0.1433],[-0.8382,21.2757,0.1434],[-0.8301,21.2908,0.14349],[-0.8221,21.3055,0.14359],[-0.814,21.32,0.14368],[-0.806,21.3341,0.14377],[-0.798,21.348,0.14386],[-0.7899,21.3617,0.14396],[-0.7819,21.3752,0.14405],[-0.7738,21.3884,0.14414],[-0.7658,21.4014,0.14423],[-0.7577,21.4143,0.14432],[-0.7496,21.4269,0.14441]],
+      },
+    };
+
+    const LIMITS$1 = { height: 228, weight: 120, bmi: 228 }; // last month covered
+    const CURVES = [
+      { p: 3, z: -1.880794 }, { p: 15, z: -1.036433 }, { p: 50, z: 0 },
+      { p: 85, z: 1.036433 }, { p: 97, z: 1.880794 }
+    ];
+    const DAYS_PER_MONTH = 30.4375;
+
+    function normalizeSex(value) {
+      const v = String(value || '').trim().toLowerCase();
+      if (['male', 'm', 'boy', 'man'].includes(v)) return 'male';
+      if (['female', 'f', 'girl', 'woman'].includes(v)) return 'female';
+      return null;
+    }
+
+    function parseDate(v) {
+      if (!v) return null;
+      const s = String(v).slice(0, 10);
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00Z') : new Date(v);
+      return isNaN(d) ? null : d;
+    }
+
+    /** Age in (fractional) months between two dates, or null. */
+    function ageInMonths(dob, onDate) {
+      const a = parseDate(dob), b = parseDate(onDate);
+      if (!a || !b || b < a) return null;
+      return (b - a) / 86400000 / DAYS_PER_MONTH;
+    }
+
+    /** L, M, S at an age in months, linearly interpolated between monthly rows. */
+    function lmsAt(sex, indicator, months) {
+      const table = LMS[sex]?.[indicator];
+      if (!table || months == null || months < 0 || months > LIMITS$1[indicator]) return null;
+      const i = Math.floor(months), f = months - i;
+      const a = table[i], b = table[Math.min(i + 1, table.length - 1)];
+      return { L: a[0] + (b[0] - a[0]) * f, M: a[1] + (b[1] - a[1]) * f, S: a[2] + (b[2] - a[2]) * f };
+    }
+
+    function valueAtZ({ L, M, S }, z) {
+      return L === 0 ? M * Math.exp(S * z) : M * Math.pow(1 + L * S * z, 1 / L);
+    }
+
+    function zScore(indicator, x, lms) {
+      const { L, M, S } = lms;
+      let z = L === 0 ? Math.log(x / M) / S : (Math.pow(x / M, L) - 1) / (L * S);
+      if (indicator !== 'height' && Math.abs(z) > 3) {
+        const sd3 = valueAtZ(lms, 3 * Math.sign(z));
+        const sd2 = valueAtZ(lms, 2 * Math.sign(z));
+        z = Math.sign(z) * 3 + (x - sd3) / Math.abs(sd3 - sd2);
+      }
+      return z;
+    }
+
+    /** Standard normal CDF (W. J. Cody style erf approximation, error < 1.5e-7). */
+    function normalCdf(z) {
+      const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+      return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+    }
+
+    /** { z, percentile } or null when the age/indicator is outside WHO coverage. */
+    function assess(sex, indicator, months, value) {
+      const x = Number(value);
+      if (!sex || !(x > 0)) return null;
+      const lms = lmsAt(sex, indicator, months);
+      if (!lms) return null;
+      const z = zScore(indicator, x, lms);
+      return { z, percentile: normalCdf(z) * 100 };
+    }
+
+    /* ─── Rendering ─── */
+
+    const esc$1 = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const LABELS = { height: 'Height', weight: 'Weight', bmi: 'BMI' };
+    const UNITS$1 = { height: 'cm', weight: 'kg', bmi: 'kg/m²' };
+
+    function ordinal(n) {
+      const v = n % 100;
+      return n + (v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+    }
+
+    function percentileText(p) {
+      if (p < 1) return 'below the 1st percentile';
+      if (p > 99) return 'above the 99th percentile';
+      return `${ordinal(Math.round(p))} percentile`;
+    }
+
+    function measurements(person, records) {
+      const list = (records || []).map(r => {
+        const months = ageInMonths(person.dob, r.date);
+        const height = Number(r.height) || null;
+        const weight = Number(r.weight) || null;
+        const bmi = Number(r.bmi) || (height && weight ? weight / ((height / 100) ** 2) : null);
+        return { date: r.date, months, height, weight, bmi };
+      }).filter(m => m.months != null).sort((a, b) => a.months - b.months);
+
+      // Many homes save weight with each checkup but keep height only on the profile.
+      // When no checkup has a height, use the profile height as one point, dated at
+      // the latest checkup, so the height and BMI charts still work. BMI there uses
+      // that checkup's weight. The card says the height came from the profile.
+      if (!list.some(m => m.height)) {
+        const profileHeight = Number(person.height) || null;
+        const latest = list[list.length - 1];
+        if (profileHeight && latest) {
+          list.push({
+            date: latest.date, months: latest.months, height: profileHeight, weight: null,
+            bmi: latest.weight ? latest.weight / ((profileHeight / 100) ** 2) : null,
+            fromProfile: true
+          });
+        }
+      }
+      return list;
+    }
+
+    function chartSVG(sex, indicator, points) {
+      const W = 560, H = 220, P = { l: 40, r: 34, t: 10, b: 30 };
+      const ages = points.map(p => p.months);
+      let x0 = Math.max(0, Math.floor(Math.min(...ages) - 12));
+      let x1 = Math.min(LIMITS$1[indicator], Math.ceil(Math.max(...ages) + 12));
+      if (x1 - x0 < 24) { x0 = Math.max(0, x1 - 24); x1 = Math.min(LIMITS$1[indicator], x0 + 24); }
+      const step = Math.max(1, Math.round((x1 - x0) / 60));
+      const curves = CURVES.map(c => {
+        const pts = [];
+        for (let m = x0; m <= x1; m += step) pts.push([m, valueAtZ(lmsAt(sex, indicator, m), c.z)]);
+        if (pts[pts.length - 1][0] !== x1) pts.push([x1, valueAtZ(lmsAt(sex, indicator, x1), c.z)]);
+        return { ...c, pts };
+      });
+      const ys = curves.flatMap(c => c.pts.map(p => p[1])).concat(points.map(p => p.value));
+      const y0 = Math.min(...ys) * 0.97, y1 = Math.max(...ys) * 1.03;
+      const sx = m => P.l + (m - x0) / (x1 - x0) * (W - P.l - P.r);
+      const sy = v => H - P.b - (v - y0) / (y1 - y0) * (H - P.t - P.b);
+      const yearTicks = [];
+      const tickStep = x1 - x0 > 96 ? 24 : 12;
+      for (let m = Math.ceil(x0 / tickStep) * tickStep; m <= x1; m += tickStep) yearTicks.push(m);
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f => y0 + f * (y1 - y0));
+      const line = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join('');
+      return `<svg class="who-growth__chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${LABELS[indicator]} for age, with WHO 3rd, 15th, 50th, 85th and 97th percentile curves">
+    ${yTicks.map(v => `<line class="who-growth__grid" x1="${P.l}" x2="${W - P.r}" y1="${sy(v).toFixed(1)}" y2="${sy(v).toFixed(1)}"/><text class="who-growth__axis" x="${P.l - 6}" y="${(sy(v) + 3).toFixed(1)}" text-anchor="end">${v.toFixed(indicator === 'height' ? 0 : 1)}</text>`).join('')}
+    ${yearTicks.map(m => `<text class="who-growth__axis" x="${sx(m).toFixed(1)}" y="${H - 10}" text-anchor="middle">${m % 12 ? (m / 12).toFixed(1) : m / 12} y</text>`).join('')}
+    ${curves.map(c => `<path class="who-growth__curve${c.p === 50 ? ' who-growth__curve--median' : ''}" d="${line(c.pts)}"/><text class="who-growth__axis" x="${W - P.r + 4}" y="${(sy(c.pts[c.pts.length - 1][1]) + 3).toFixed(1)}">${c.p}</text>`).join('')}
+    ${points.length > 1 ? `<path class="who-growth__path" d="${line(points.map(p => [p.months, p.value]))}"/>` : ''}
+    ${points.map(p => `<circle class="who-growth__point" cx="${sx(p.months).toFixed(1)}" cy="${sy(p.value).toFixed(1)}" r="4"><title>${esc$1(p.date)}: ${p.value.toFixed(1)} ${UNITS$1[indicator]}</title></circle>`).join('')}
+  </svg>`;
+    }
+
+    /** True for under-19s, and for anyone whose DOB is missing (so the card can ask for it). */
+    function growthChartApplies(person, today = new Date().toISOString().slice(0, 10)) {
+      if (!person?.dob) return true;
+      const m = ageInMonths(person.dob, today);
+      return m != null && m < 228;
+    }
+
+    /**
+     * Card for a person's growth section. Needs DOB and sex and age under 19;
+     * otherwise returns a quiet note.
+     */
+    function growthStandardsCardHTML(person, records, today = new Date().toISOString().slice(0, 10)) {
+      const wrap = body => `<section class="card who-growth"><header class="card__header"><div><h2 class="card__title">Growth compared with WHO standards</h2><p class="card__caption">Percentiles from the WHO Child Growth Standards (0–5 years) and WHO Growth Reference (5–19 years)</p></div></header><div class="card__body">${body}</div></section>`;
+      const sex = normalizeSex(person?.gender || person?.sex);
+      const nowMonths = ageInMonths(person?.dob, today);
+      if (!person?.dob || !sex) return wrap(`<p class="who-growth__note">Add a date of birth and sex (male or female) to compare growth with WHO charts.</p>`);
+      if (nowMonths == null || nowMonths >= 228) return wrap(`<p class="who-growth__note">WHO growth charts cover children and teenagers under 19, so they are not shown here.</p>`);
+      const all = measurements(person, records);
+      if (!all.length) return wrap(`<p class="who-growth__note">No height or weight saved yet. Percentiles appear after the first measurement.</p>`);
+
+      const sections = ['height', 'weight', 'bmi'].map(ind => {
+        const points = all.filter(m => m[ind] && m.months <= LIMITS$1[ind]).map(m => ({ ...m, value: m[ind] }));
+        if (!points.length) {
+          return ind === 'weight' && nowMonths > 120
+            ? `<div class="who-growth__item"><h3 class="who-growth__title">Weight</h3><p class="who-growth__note">WHO weight-for-age charts stop at 10 years. BMI below is the better guide from here.</p></div>`
+            : '';
+        }
+        const last = points[points.length - 1];
+        const r = assess(sex, ind, last.months, last.value);
+        const p = r.percentile;
+        const outside = p < 3 || p > 97;
+        const lower = ind === 'height' ? 'shorter' : ind === 'weight' ? 'lighter' : 'lower BMI';
+        const explain = p >= 1 && p <= 99 ? ` About ${Math.round(p)} in 100 ${sex === 'male' ? 'boys' : 'girls'} of the same age ${ind === 'bmi' ? 'have a' : 'are'} ${lower}.` : '';
+        return `<div class="who-growth__item">
+      <div class="who-growth__head">
+        <h3 class="who-growth__title">${LABELS[ind]}</h3>
+        <span class="badge ${outside ? 'badge--warning' : 'badge--blue'}">${percentileText(p)}</span>
+      </div>
+      <p class="who-growth__summary">${last.value.toFixed(1)} ${UNITS$1[ind]} on ${esc$1(last.date)}${last.fromProfile ? ' (height from the profile; no measuring date saved)' : ''}.${explain}${outside ? ' This is outside the usual 3rd–97th range, which is worth mentioning at the next checkup.' : ''}</p>
+      ${chartSVG(sex, ind, points)}
+    </div>`;
+      }).join('');
+
+      return wrap(`${sections}<p class="who-growth__note">Lines show the 3rd, 15th, 50th, 85th and 97th percentiles; dots are saved measurements. A single percentile is a guide, not a diagnosis. Steady growth along a line matters more than any one number. Talk to a doctor about any concerns.</p>`);
+    }
+
     /**
      * clinicalSection.js
      * The "Clinical & Sheet Sync" part of a health profile: the checkup and blood
@@ -39344,8 +39703,8 @@
   ` : allClinicalHistory.map(item => {
         const isCheckup = item.entryType === 'checkup';
         const typeBadge = isCheckup
-          ? `<span class="badge badge--blue" style="font-size:11px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
-          : `<span class="badge badge--danger" style="font-size:11px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> ${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
+          ? `<span class="badge badge--blue" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
+          : `<span class="badge badge--danger" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> ${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
 
         const summaryHTML = isCheckup
           ? `<span>${[
@@ -39480,15 +39839,15 @@
      */
 
 
-    const FIELDS$1 = ['number', 'insurer', 'startDate', 'expiryDate'];
+    const FIELDS$2 = ['number', 'insurer', 'startDate', 'expiryDate'];
 
-    function todayISO() {
+    function todayISO$1() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     /** 'Active', 'Upcoming' (starts later) or 'Expired', judged on `today`. */
-    function insuranceStatus(entry, today = todayISO()) {
+    function insuranceStatus(entry, today = todayISO$1()) {
       if (entry.startDate && entry.startDate > today) return 'Upcoming';
       if (entry.expiryDate && entry.expiryDate < today) return 'Expired';
       return 'Active';
@@ -39498,7 +39857,7 @@
 
     /** Current cover first, then upcoming, then expired; newest first within each. */
     function sortedInsurance(entries) {
-      const today = todayISO();
+      const today = todayISO$1();
       return (Array.isArray(entries) ? entries : [])
         .map(entry => ({ entry, status: insuranceStatus(entry, today) }))
         .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
@@ -39588,10 +39947,10 @@
       return [...list.querySelectorAll('[data-insurance-row]')]
         .map(row => {
           const entry = { id: row.dataset.insId || newEntryId() };
-          FIELDS$1.forEach(key => { entry[key] = (row.querySelector(`[data-ins-field="${key}"]`)?.value || '').trim(); });
+          FIELDS$2.forEach(key => { entry[key] = (row.querySelector(`[data-ins-field="${key}"]`)?.value || '').trim(); });
           return entry;
         })
-        .filter(entry => FIELDS$1.some(key => entry[key]));
+        .filter(entry => FIELDS$2.some(key => entry[key]));
     }
 
     /** An entry with any detail needs its ID, and cannot expire before it starts. */
@@ -39599,7 +39958,7 @@
       const get = key => row.querySelector(`[data-ins-field="${key}"]`);
       const number = get('number');
       const expiry = get('expiryDate');
-      const filled = FIELDS$1.some(key => get(key)?.value.trim());
+      const filled = FIELDS$2.some(key => get(key)?.value.trim());
       number?.setCustomValidity(filled && !number.value.trim() ? 'Enter the Ayushman or insurance ID, or remove this entry.'
         : partlyEditedMask(number) ? PARTLY_EDITED_MESSAGE : '');
       const start = get('startDate')?.value;
@@ -39629,6 +39988,704 @@
         const row = event.target.closest?.('[data-insurance-row]');
         if (row) validateRow(row);
       });
+    }
+
+    /**
+     * India's Universal Immunization Programme (UIP) schedule for infants and children,
+     * and the date maths that sorts each dose into done, due, overdue or upcoming.
+     *
+     * Pure functions, no DOM and no storage, so scripts/test-vaccine-schedule.mjs can run them.
+     *
+     * SOURCES (fetched and checked dose by dose on 11 Dec 2026):
+     *   Ministry of Health and Family Welfare (MoHFW), National Immunization Schedule (NIS):
+     *   "National Immunization Schedule" table and "NIS for Infants, Children and Pregnant
+     *   Women (Vaccine-wise)", published on the National Health Mission site:
+     *   https://nhm.gov.in/New_Updates_2018/NHM_Components/Immunization/report/National_%20Immunization_Schedule.pdf
+     *   MoHFW immunization page: https://mohfw.gov.in/Organisation/Departments-of-Health-and-Family-Welfare/immunization
+     *   The PDF carries no date. Schedules are revised, so the screen tells people to check
+     *   with their doctor or the local health centre.
+     *
+     * Not included on purpose:
+     *   - Td for pregnant women (depends on pregnancy, which the app does not record).
+     *   - Vitamin A (a supplement, not a vaccine, given in rounds with ICDS).
+     *   - The IAP (Indian Academy of Pediatrics) schedule: not fetched and verified yet.
+     */
+
+    const SCHEDULE_SOURCE = {
+      name: "India's Universal Immunization Programme (National Immunization Schedule)",
+      publisher: 'Ministry of Health and Family Welfare, Government of India',
+      url: 'https://nhm.gov.in/New_Updates_2018/NHM_Components/Immunization/report/National_%20Immunization_Schedule.pdf'};
+
+    /** Age after which the schedule is not shown (the last UIP dose is at 16 years). */
+    const SCHEDULE_MAX_AGE_YEARS = 18;
+
+    /**
+     * Our own display rule, NOT from the source: a dose that the source gives as a single
+     * age (no range, no "can be given till") counts as due for this many days, then overdue.
+     */
+    const DUE_GRACE_DAYS = 28;
+
+    /** How far ahead a dose is listed as "coming up" (our rule), in days. */
+    const UPCOMING_DAYS = 120;
+
+    const W = n => ({ weeks: n });
+    const M = n => ({ months: n });
+    const Y = n => ({ years: n });
+    const BIRTH = { days: 0 };
+
+    /**
+     * from: age the dose becomes due. until: the end of the official window, where the source
+     * gives one ("9-12 months", "can be given till 5 years of age"); omitted when it gives only
+     * one age. localOnly: the source says the dose is given only in some states or districts.
+     */
+    const UIP_DOSES = [
+      { id: 'bcg', vaccine: 'BCG', label: 'BCG', from: BIRTH, until: Y(1), source: 'At birth or as early as possible till one year of age' },
+      { id: 'hepb-0', vaccine: 'Hepatitis B', label: 'Hepatitis B birth dose', from: BIRTH, until: { days: 1 }, source: 'At birth or as early as possible within 24 hours' },
+      { id: 'opv-0', vaccine: 'Oral polio (OPV)', label: 'OPV-0', from: BIRTH, until: { days: 15 }, source: 'At birth or as early as possible within the first 15 days' },
+
+      { id: 'opv-1', vaccine: 'Oral polio (OPV)', label: 'OPV-1', from: W(6), until: Y(5), source: 'At 6 weeks (OPV can be given till 5 years of age)' },
+      { id: 'penta-1', vaccine: 'Pentavalent', label: 'Pentavalent-1', from: W(6), until: Y(1), source: 'At 6 weeks (can be given till one year of age)' },
+      { id: 'rvv-1', vaccine: 'Rotavirus', label: 'Rotavirus-1', from: W(6), until: Y(1), source: 'At 6 weeks (can be given till one year of age)' },
+      { id: 'fipv-1', vaccine: 'Inactivated polio (fractional IPV)', label: 'fIPV-1', from: W(6), source: 'Fractional dose at 6 weeks' },
+      { id: 'pcv-1', vaccine: 'Pneumococcal (PCV)', label: 'PCV-1', from: W(6), localOnly: true, source: 'Primary dose at 6 weeks' },
+
+      { id: 'opv-2', vaccine: 'Oral polio (OPV)', label: 'OPV-2', from: W(10), until: Y(5), source: 'At 10 weeks (OPV can be given till 5 years of age)' },
+      { id: 'penta-2', vaccine: 'Pentavalent', label: 'Pentavalent-2', from: W(10), until: Y(1), source: 'At 10 weeks (can be given till one year of age)' },
+      { id: 'rvv-2', vaccine: 'Rotavirus', label: 'Rotavirus-2', from: W(10), until: Y(1), source: 'At 10 weeks (can be given till one year of age)' },
+
+      { id: 'opv-3', vaccine: 'Oral polio (OPV)', label: 'OPV-3', from: W(14), until: Y(5), source: 'At 14 weeks (OPV can be given till 5 years of age)' },
+      { id: 'penta-3', vaccine: 'Pentavalent', label: 'Pentavalent-3', from: W(14), until: Y(1), source: 'At 14 weeks (can be given till one year of age)' },
+      { id: 'rvv-3', vaccine: 'Rotavirus', label: 'Rotavirus-3', from: W(14), until: Y(1), source: 'At 14 weeks (can be given till one year of age)' },
+      { id: 'fipv-2', vaccine: 'Inactivated polio (fractional IPV)', label: 'fIPV-2', from: W(14), source: 'Fractional dose at 14 weeks' },
+      { id: 'pcv-2', vaccine: 'Pneumococcal (PCV)', label: 'PCV-2', from: W(14), localOnly: true, source: 'Primary dose at 14 weeks' },
+
+      { id: 'mr-1', vaccine: 'Measles and Rubella (MR)', label: 'MR-1', from: M(9), until: M(12), source: '9 completed months to 12 months (measles can be given till 5 years of age)' },
+      { id: 'je-1', vaccine: 'Japanese Encephalitis (JE)', label: 'JE-1', from: M(9), until: M(12), localOnly: true, source: '9 completed months to 12 months, in endemic districts only' },
+      { id: 'pcv-b', vaccine: 'Pneumococcal (PCV)', label: 'PCV booster', from: M(9), until: M(12), localOnly: true, source: 'Booster at 9 to 12 months' },
+
+      { id: 'mr-2', vaccine: 'Measles and Rubella (MR)', label: 'MR-2', from: M(16), until: M(24), source: '16 to 24 months' },
+      { id: 'je-2', vaccine: 'Japanese Encephalitis (JE)', label: 'JE-2', from: M(16), until: M(24), localOnly: true, source: '16 to 24 months, in endemic districts only' },
+      { id: 'dpt-b1', vaccine: 'DPT', label: 'DPT booster-1', from: M(16), until: M(24), source: '16 to 24 months' },
+      { id: 'opv-b', vaccine: 'Oral polio (OPV)', label: 'OPV booster', from: M(16), until: M(24), source: '16 to 24 months' },
+
+      { id: 'dpt-b2', vaccine: 'DPT', label: 'DPT booster-2', from: Y(5), until: Y(6), source: '5 to 6 years' },
+      { id: 'td-10', vaccine: 'Td (tetanus and diphtheria)', label: 'Td at 10 years', from: Y(10), source: '10 years' },
+      { id: 'td-16', vaccine: 'Td (tetanus and diphtheria)', label: 'Td at 16 years', from: Y(16), source: '16 years' }
+    ];
+
+    /* ─── Dates (all as YYYY-MM-DD, computed in UTC so the time zone never shifts a day) ─── */
+
+    function parseISO(value) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+      if (!m) return null;
+      const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function toISO(d) {
+      return d.toISOString().slice(0, 10);
+    }
+
+    /** Add an age ({days|weeks|months|years}) to a date. Months clamp to the month end (31 Jan + 1 month = 28 Feb). */
+    function addAge(isoDate, age) {
+      const d = parseISO(isoDate);
+      if (!d) return null;
+      if (age.days || age.weeks) {
+        d.setUTCDate(d.getUTCDate() + (age.days || 0) + (age.weeks || 0) * 7);
+        return toISO(d);
+      }
+      const months = (age.months || 0) + (age.years || 0) * 12;
+      const day = d.getUTCDate();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() + months);
+      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      d.setUTCDate(Math.min(day, last));
+      return toISO(d);
+    }
+
+    function daysBetween(fromISO, toISOStr) {
+      return Math.round((parseISO(toISOStr) - parseISO(fromISO)) / 86400000);
+    }
+
+    /** Whole years between a birth date and a day, or null. */
+    function ageInYears(dob, today) {
+      const b = parseISO(dob);
+      const t = parseISO(today);
+      if (!b || !t) return null;
+      let years = t.getUTCFullYear() - b.getUTCFullYear();
+      if (t.getUTCMonth() < b.getUTCMonth() || (t.getUTCMonth() === b.getUTCMonth() && t.getUTCDate() < b.getUTCDate())) years--;
+      return years;
+    }
+
+    /** The dates a dose is due from and, if the source gives a window, until. */
+    function doseWindow(dose, dob) {
+      const start = addAge(dob, dose.from);
+      if (!start) return null;
+      const end = dose.until ? addAge(dob, dose.until) : addAge(start, { days: DUE_GRACE_DAYS });
+      return { start, end, officialEnd: Boolean(dose.until) };
+    }
+
+    /** Does the schedule apply: a known birth date and under SCHEDULE_MAX_AGE_YEARS + 1. */
+    function scheduleApplies(dob, today) {
+      const years = ageInYears(dob, today);
+      return years !== null && years >= 0 && years <= SCHEDULE_MAX_AGE_YEARS;
+    }
+
+    /* ─── Matching recorded vaccinations ─── */
+
+    const norm = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+    /**
+     * Does a saved vaccination record cover this dose? A record made from this screen carries
+     * the dose id. For records typed by hand, the vaccine name must equal the dose label
+     * (for example "OPV-1" or "Pentavalent 1"), ignoring case and punctuation.
+     */
+    function recordMatchesDose(record, dose) {
+      if (record.scheduleDoseId) return record.scheduleDoseId === dose.id;
+      const name = norm(record.vaccineName);
+      if (!name) return false;
+      return name === norm(dose.label) || name === norm(dose.id);
+    }
+
+    /**
+     * Sort every dose into a status for one person.
+     * records: completed vaccination records [{ vaccineName, scheduleDoseId?, date }].
+     * Each record covers at most one dose.
+     * Returns [{ dose, status, start, end, doneOn }] in schedule order, where status is
+     *   done, due, overdue, upcoming (due within UPCOMING_DAYS), later, or local
+     *   (the source gives it only in some areas, not yet recorded: never counted as overdue).
+     */
+    function buildSchedule(dob, records, today, doses = UIP_DOSES) {
+      if (!parseISO(dob) || !parseISO(today)) return [];
+      const spare = records.slice();
+      return doses.map(dose => {
+        const win = doseWindow(dose, dob);
+        const at = spare.findIndex(r => recordMatchesDose(r, dose));
+        if (at !== -1) {
+          const [rec] = spare.splice(at, 1);
+          return { dose, status: 'done', start: win.start, end: win.end, doneOn: rec.date || '' };
+        }
+        let status;
+        if (today < win.start) status = daysBetween(today, win.start) <= UPCOMING_DAYS ? 'upcoming' : 'later';
+        else if (today <= win.end) status = 'due';
+        else status = 'overdue';
+        if (dose.localOnly && (status === 'due' || status === 'overdue')) status = 'local';
+        return { dose, status, start: win.start, end: win.end, doneOn: '' };
+      });
+    }
+
+    function groupByStatus(rows) {
+      const groups = { overdue: [], due: [], upcoming: [], later: [], local: [], done: [] };
+      rows.forEach(row => groups[row.status].push(row));
+      return groups;
+    }
+
+    /**
+     * Vaccination schedule on a person's profile (US-FAM-203).
+     * Draws India's UIP schedule (js/vaccineSchedule.js) against the vaccinations already
+     * recorded, lets someone mark a dose given, and adds an upcoming dose to Google Calendar.
+     *
+     * A dose marked given is saved as a normal vaccination appointment (type Vaccination,
+     * status Completed) through addAppointment, the same record the calendar creates.
+     * The calendar button opens a pre-filled Google Calendar page in a new tab
+     * (buildGoogleCalendarUrl), so no new Google permission is asked for.
+     */
+
+    function localToday$2() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    /** Vaccination appointments for this person that have happened (the ones that count as given). */
+    function givenRecords(personId) {
+      return getAppointments(personId)
+        .filter(a => String(a.type || '').toLowerCase() === 'vaccination' && computeAppointmentStatus(a) === 'Completed')
+        .map(a => ({ vaccineName: a.vaccineName || '', scheduleDoseId: a.scheduleDoseId || '', date: a.date || '' }));
+    }
+
+    function whenText(row) {
+      const { dose, start, end } = row;
+      const from = formatDate(start);
+      if (dose.until) return `${from} to ${formatDate(end)}`;
+      return from;
+    }
+
+    const STATUS_BADGE = {
+      overdue: ['danger', 'Overdue'],
+      due: ['warning', 'Due now'],
+      upcoming: ['blue', 'Coming up'],
+      later: ['neutral', 'Later'],
+      local: ['neutral', 'Only in some areas'],
+      done: ['success', 'Given']
+    };
+
+    function rowHTML$1(row, person) {
+      const { dose, status } = row;
+      const [tone, text] = STATUS_BADGE[status];
+      const id = escapeHTML$1(person.id);
+      const mark = status === 'done' ? '' : `<button class="button button--sm" type="button" data-vax-given="${escapeHTML$1(dose.id)}" data-person-id="${id}">Mark as given</button>`;
+      const cal = (status === 'upcoming' || status === 'later' || status === 'due')
+        ? `<button class="button button--sm" type="button" data-vax-calendar="${escapeHTML$1(dose.id)}" data-person-id="${id}">Add to Google Calendar</button>` : '';
+      const when = status === 'done'
+        ? (row.doneOn ? `Given on ${formatDate(row.doneOn)}` : 'Given')
+        : whenText(row);
+      const note = dose.localOnly ? '<span class="vax-row__note">The government gives this only in some states or districts. Ask your doctor if your child needs it.</span>' : '';
+      return `<li class="vax-row">
+    <div class="vax-row__main"><b>${escapeHTML$1(dose.label)}</b><span>${escapeHTML$1(dose.vaccine)}</span>${note}</div>
+    <div class="vax-row__when">${escapeHTML$1(when)}</div>
+    <div class="vax-row__status"><span class="badge badge--${tone}">${text}</span></div>
+    <div class="vax-row__actions">${mark}${cal}</div>
+  </li>`;
+    }
+
+    function groupHTML(title, rows, person, open = true) {
+      if (!rows.length) return '';
+      return `<details class="vax-group" ${open ? 'open' : ''}><summary><h3>${title}</h3><span>${rows.length}</span></summary><ul class="vax-list">${rows.map(r => rowHTML$1(r, person)).join('')}</ul></details>`;
+    }
+
+    /** The whole "Vaccinations" card for a profile. person needs id, name and dob. */
+    function vaccinationPanelHTML(person) {
+      const today = localToday$2();
+      const source = `<p class="vax-source">Schedule: <a href="${escapeHTML$1(SCHEDULE_SOURCE.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML$1(SCHEDULE_SOURCE.name)}</a>, ${escapeHTML$1(SCHEDULE_SOURCE.publisher)}.</p>
+    <p class="vax-disclaimer">This list is a guide, not medical advice. Dates are worked out from the date of birth. Check with your doctor or health centre about what ${escapeHTML$1(person.name || 'they')} needs.</p>`;
+      const head = `<header class="card__header"><div><h2 class="card__title">Vaccinations</h2><p class="card__caption">Doses due for ${escapeHTML$1(person.name || 'this person')} under India's national schedule</p></div></header>`;
+
+      if (!person.dob) {
+        return `<section class="card">${head}<div class="card__body"><p class="vax-empty">Add a date of birth to see which vaccines are due.</p>${source}</div></section>`;
+      }
+      if (!scheduleApplies(person.dob, today)) {
+        return `<section class="card">${head}<div class="card__body"><p class="vax-empty">The national schedule covers children up to 18 years. Ask your doctor which vaccines an adult needs.</p>${source}</div></section>`;
+      }
+
+      const rows = buildSchedule(person.dob, givenRecords(person.id), today);
+      const g = groupByStatus(rows);
+      const core = rows.filter(r => !r.dose.localOnly);
+      const summary = `${core.filter(r => r.status === 'done').length} of ${core.length} routine doses given`;
+      const nothingPending = !g.overdue.length && !g.due.length && !g.upcoming.length;
+      return `<section class="card" data-vax-panel>
+    ${head}
+    <div class="card__body">
+      <p class="vax-summary">${escapeHTML$1(summary)}. ${g.overdue.length ? `${g.overdue.length} overdue.` : ''} ${g.due.length ? `${g.due.length} due now.` : ''}</p>
+      <p class="vax-hint">If a dose was given earlier, choose Mark as given and enter the date it was given.</p>
+      ${nothingPending ? '<p class="vax-empty">Nothing is due or coming up soon.</p>' : ''}
+      ${groupHTML('Overdue', g.overdue, person)}
+      ${groupHTML('Due now', g.due, person)}
+      ${groupHTML('Coming up', g.upcoming, person)}
+      ${groupHTML('Later', g.later.filter(r => !r.dose.localOnly), person, false)}
+      ${groupHTML('Only in some states or districts', [...g.local, ...g.later.filter(r => r.dose.localOnly)], person, false)}
+      ${groupHTML('Given', g.done, person, false)}
+      ${source}
+    </div>
+  </section>`;
+    }
+
+    function doseFor(id) {
+      return UIP_DOSES.find(d => d.id === id);
+    }
+
+    function markGiven(person, dose) {
+      modal({
+        title: `Mark ${dose.label} as given`,
+        body: `<p style="margin:0 0 12px; font-size:14px;">${escapeHTML$1(dose.vaccine)} for ${escapeHTML$1(person.name)}.</p>
+      <label class="field"><span class="field__label">Date given</span><input class="input" id="vax-given-date" type="date" value="${localToday$2()}" max="${localToday$2()}" required></label>`,
+        confirmText: 'Save',
+        onConfirm: () => {
+          const input = document.querySelector('#vax-given-date');
+          const date = input && input.value;
+          if (!date || date > localToday$2()) { input?.focus(); toast('Check the date', 'Choose the day it was given, today or earlier.'); return false; }
+          addAppointment({
+            childId: person.id,
+            childName: person.name,
+            type: 'Vaccination',
+            vaccineName: dose.label,
+            scheduleDoseId: dose.id,
+            date,
+            time: '',
+            doctor: '',
+            clinicName: '',
+            doctorName: '',
+            specialty: '',
+            notes: 'Marked as given from the vaccination schedule.',
+            status: 'Completed'
+          });
+          toast('Vaccination saved', `${dose.label} for ${person.name} on ${formatDate(date)}.`);
+          window.dispatchEvent(new CustomEvent('ayusha:refresh-page'));
+        }
+      });
+    }
+
+    function addToCalendar(person, dose) {
+      const row = buildSchedule(person.dob, [], localToday$2()).find(r => r.dose.id === dose.id);
+      if (!row) return;
+      const date = row.start < localToday$2() ? localToday$2() : row.start;
+      const url = buildGoogleCalendarUrl({
+        childId: person.id,
+        childName: person.name,
+        type: 'Vaccination',
+        vaccineName: dose.label,
+        date,
+        time: '10:00',
+        doctor: '',
+        specialty: '',
+        notes: `${dose.vaccine} (${dose.source}). From India's national immunization schedule. Check with your doctor before the visit.`
+      });
+      window.open(url, '_blank', 'noopener');
+    }
+
+    let wired$2 = false;
+    /** One click listener for every vaccination panel on the page. */
+    function initVaccinePanelListeners() {
+      if (wired$2) return;
+      wired$2 = true;
+      document.addEventListener('click', (event) => {
+        const given = event.target.closest('[data-vax-given]');
+        const cal = event.target.closest('[data-vax-calendar]');
+        const button = given || cal;
+        if (!button) return;
+        const person = getChild(button.dataset.personId);
+        const dose = doseFor(given ? button.dataset.vaxGiven : button.dataset.vaxCalendar);
+        if (!person || !dose) return;
+        if (given) markGiven(person, dose);
+        else addToCalendar(person, dose);
+      });
+    }
+
+    /**
+     * printExports.js
+     * HTML for three print / "save as PDF" documents. Pure functions: data in, markup out,
+     * no DOM and no storage, so scripts/test-print-exports.mjs can run them.
+     *   - childProfileHTML     full health profile of one person (US-INST-104)
+     *   - emergencyCardHTML    one-page Emergency Health Card (US-FAM-204)
+     *   - doctorSummaryHTML    "Share with doctor" summary for a period (US-FAM-206)
+     * Full Aadhaar and insurance numbers never appear: maskId() keeps the last four characters.
+     * Styling lives in css/print.css (class names pe-*). No inline styles, scripts or handlers.
+     */
+
+    const MASK = '•';
+
+    const esc = (v = '') => String(v ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
+
+    /** Keep only the last four characters of an ID; everything before is dots. */
+    function maskId(value) {
+      const s = String(value ?? '').replace(/[\s-]/g, '');
+      if (!s) return '';
+      if (s.length <= 4) return MASK.repeat(4);
+      return MASK.repeat(Math.min(s.length - 4, 12)) + s.slice(-4);
+    }
+
+    function fmtDate(date) {
+      if (!date) return '';
+      const d = new Date(String(date).length === 10 ? `${date}T00:00:00` : date);
+      if (isNaN(d)) return String(date);
+      return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+    }
+
+    const val = v => (v === undefined || v === null || String(v).trim() === '' ? '' : String(v).trim());
+    const dash = v => (val(v) ? esc(val(v)) : '<span class="pe-none">Not recorded</span>');
+
+    function ageText(dob, today) {
+      if (!dob) return '';
+      const b = new Date(`${dob}T00:00:00`); const t = new Date(`${today}T00:00:00`);
+      if (isNaN(b) || isNaN(t)) return '';
+      let y = t.getFullYear() - b.getFullYear(); let m = t.getMonth() - b.getMonth();
+      if (t.getDate() < b.getDate()) m--;
+      if (m < 0) { y--; m += 12; }
+      return y >= 2 ? `${y} years` : `${y * 12 + m} months`;
+    }
+
+    function brand(title, person, today) {
+      return `<header class="pe-head">
+    <div class="pe-head__brand">Ayusha Health</div>
+    <h1 class="pe-title">${esc(title)}</h1>
+    <p class="pe-sub">${esc(person.name || '')}${person.dob ? ` · Born ${esc(fmtDate(person.dob))}${ageText(person.dob, today) ? ` (${esc(ageText(person.dob, today))})` : ''}` : ''}</p>
+  </header>`;
+    }
+
+    function foot(today, extra = '') {
+      return `<footer class="pe-foot">Printed ${esc(fmtDate(today))} from Ayusha Health. ${extra}Identity and insurance numbers show only their last four characters.</footer>`;
+    }
+
+    function section(title, body) {
+      return `<section class="pe-section"><h2 class="pe-h2">${esc(title)}</h2>${body}</section>`;
+    }
+
+    function kv(rows) {
+      return `<dl class="pe-kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${dash(v)}</dd></div>`).join('')}</dl>`;
+    }
+
+    function table(head, rows, empty) {
+      if (!rows.length) return `<p class="pe-none">${esc(empty)}</p>`;
+      return `<table class="pe-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+
+    /* ── shared row builders ── */
+
+    function checkupRows(growth) {
+      return growth.map(g => [
+        fmtDate(g.date),
+        [g.height ? `${g.height} cm` : '', g.weight ? `${g.weight} kg` : '', g.bp ? `BP ${g.bp}` : '', g.pulse ? `Pulse ${g.pulse}` : '', g.spo2 ? `SpO2 ${g.spo2}%` : '', g.temperature ? `${g.temperature} °F` : ''].filter(Boolean).join(', '),
+        [g.prescription ? `Rx: ${g.prescription}` : '', g.complaint, g.medicalConditions].filter(Boolean).join('. '),
+        [g.doctorName, g.clinicName].filter(Boolean).join(', ')
+      ]);
+    }
+
+    function bloodRows(healthRecs) {
+      return healthRecs.map(h => [
+        fmtDate(h.date),
+        [h.hemoglobin ? `Hb ${h.hemoglobin} g/dL` : '', h.wbc ? `WBC ${h.wbc}` : '', h.rbc ? `RBC ${h.rbc}` : '', h.platelets ? `Platelets ${h.platelets}` : ''].filter(Boolean).join(', ') || 'Blood test',
+        (Array.isArray(h.labResults) ? h.labResults : []).map(r => `${r.name || r.loincName || ''} ${r.value ?? ''}${r.unit ? ` ${r.unit}` : ''}${r.flag ? ` (${r.flag})` : ''}`.trim()).filter(Boolean).join('; ')
+      ]);
+    }
+
+    function insuranceRows(insurance) {
+      return (Array.isArray(insurance) ? insurance : []).map(i => [
+        i.insurer || 'Insurance', maskId(i.number),
+        [i.startDate ? fmtDate(i.startDate) : '', i.expiryDate ? fmtDate(i.expiryDate) : ''].filter(Boolean).join(' to ')
+      ]);
+    }
+
+    /* ── 1. Full profile ── */
+
+    /**
+     * @param {{person:object, growth?:object[], healthRecs?:object[], vaccinations?:object[], medicines?:object[], docs?:object[], today:string}} d
+     */
+    function childProfileHTML(d) {
+      const p = d.person || {}; const today = d.today;
+      const meds = (d.medicines || []).map(m => [m.medicineName, m.dosage, m.status || '', m.startDate ? fmtDate(m.startDate) : '']);
+      const vax = (d.vaccinations || []).map(v => [v.label || '', v.vaccine || '', v.status === 'done' ? 'Given' : 'Not recorded', v.doneOn ? fmtDate(v.doneOn) : '']);
+      const docs = (d.docs || []).map(x => [x.name || x.title || 'Document', x.docType || x.category || 'Medical report', x.uploadDate || fmtDate(x.timestamp) || '']);
+      return `<article class="pe-doc pe-doc--profile">
+    ${brand('Health profile', p, today)}
+    ${section('Details', kv([['Full name', p.name], ['Date of birth', fmtDate(p.dob)], ['Gender', p.gender], ['Blood group', p.blood], ['Father', p.father], ['Mother', p.mother], ['Address', p.address], ['ID number (Aadhaar)', maskId(p.idNumber)], ['Hospital', p.hospitalName], ['Admitted', fmtDate(p.registeredDate)]]))}
+    ${section('Health summary', kv([['Medical conditions', p.medicalConditions], ['Allergies', p.allergies], ['Current medicines', p.medications], ['Dental remarks', p.dentalRemarks], ['Emergency contact', [p.emergencyContact, p.emergencyPhone].filter(Boolean).join(', ')]]))}
+    ${section('Prescriptions and medicines', table(['Medicine', 'Dose', 'Status', 'Started'], meds, 'No medicines recorded.'))}
+    ${section('Checkups', table(['Date', 'Readings', 'Notes', 'Doctor'], checkupRows(d.growth || []), 'No checkups recorded.'))}
+    ${section('Growth', table(['Date', 'Height (cm)', 'Weight (kg)', 'BMI'], (d.growth || []).filter(g => g.height || g.weight).map(g => [fmtDate(g.date), g.height || '', g.weight || '', g.bmi || '']), 'No growth measurements recorded.'))}
+    ${section('Blood tests', table(['Date', 'Results', 'Other tests'], bloodRows(d.healthRecs || []), 'No blood tests recorded.'))}
+    ${section('Vaccinations', table(['Dose', 'Vaccine', 'Status', 'Date given'], vax, 'No vaccination schedule available.'))}
+    ${section('Insurance', table(['Insurer', 'Number', 'Valid'], insuranceRows(p.insurance), 'No insurance recorded.'))}
+    ${section('Documents on file', table(['Name', 'Type', 'Uploaded'], docs, 'No documents uploaded.'))}
+    ${foot(today)}
+  </article>`;
+    }
+
+    /* ── 2. Emergency card ── */
+
+    /** Contacts from the emergency collection plus the person's own emergency fields, without repeats. */
+    function emergencyContacts(person, collection) {
+      const out = []; const seen = new Set();
+      const add = (name, relation, phone) => {
+        const n = val(name); const ph = val(phone);
+        if (!n && !ph) return;
+        const key = `${n.toLowerCase()}|${ph.replace(/\D/g, '')}`;
+        if (seen.has(key)) return;
+        seen.add(key); out.push({ name: n, relation: val(relation), phone: ph });
+      };
+      (collection || []).filter(e => !e.childId && !e.personId || e.childId === person.id || e.personId === person.id)
+        .forEach(e => add(e.name || e.contactName || e.contact, e.relation || e.relationship, e.phone || e.number || e.mobile));
+      add(person.emergencyContact, 'Emergency contact', person.emergencyPhone);
+      return out;
+    }
+
+    function emergencyCardHTML(d) {
+      const p = d.person || {}; const today = d.today;
+      const contacts = emergencyContacts(p, d.emergency);
+      const meds = val(p.medications) || (d.medicines || []).filter(m => m.status === 'Active').map(m => `${m.medicineName} ${m.dosage || ''}`.trim()).join(', ');
+      return `<article class="pe-doc pe-doc--card">
+    <header class="pe-card-head"><span>Emergency Health Card</span><span>Ayusha Health</span></header>
+    <h1 class="pe-card-name">${esc(p.name || '')}</h1>
+    <p class="pe-sub">${p.dob ? `Born ${esc(fmtDate(p.dob))}${ageText(p.dob, today) ? ` · ${esc(ageText(p.dob, today))}` : ''}` : ''}${p.gender ? ` · ${esc(p.gender)}` : ''}</p>
+    <div class="pe-card-blood"><span>Blood group</span><b>${dash(p.blood)}</b></div>
+    <dl class="pe-card-list">
+      <div class="pe-card-allergy"><dt>Allergies</dt><dd>${dash(p.allergies)}</dd></div>
+      <div><dt>Current medicines</dt><dd>${dash(meds)}</dd></div>
+      <div><dt>Medical conditions</dt><dd>${dash(p.medicalConditions)}</dd></div>
+    </dl>
+    <h2 class="pe-h2">Call in an emergency</h2>
+    ${contacts.length ? `<ul class="pe-contacts">${contacts.map(c => `<li><b>${esc(c.name || 'Contact')}</b>${c.relation ? ` <span>${esc(c.relation)}</span>` : ''}<strong>${esc(c.phone)}</strong></li>`).join('')}</ul>` : '<p class="pe-none">No emergency contact saved.</p>'}
+    <p class="pe-card-foot">Printed ${esc(fmtDate(today))}. Check these details are current.</p>
+  </article>`;
+    }
+
+    /* ── 3. Share with doctor ── */
+
+    /** Keep items whose date falls in [from, to] (YYYY-MM-DD, either may be empty). */
+    function inPeriod(items, from, to) {
+      return (items || []).filter(i => { const d = String(i.date || '').slice(0, 10); return d && (!from || d >= from) && (!to || d <= to); });
+    }
+
+    function doctorSummaryHTML(d) {
+      const p = d.person || {}; const today = d.today; const from = d.from || ''; const to = d.to || today;
+      const checks = inPeriod(d.growth, from, to); const labs = inPeriod(d.healthRecs, from, to);
+      const meds = (d.medicines || []).filter(m => {
+        const date = String(m.startDate || m.date || '').slice(0, 10);
+        return m.status === 'Active' || !date || ((!from || date >= from) && date <= to);
+      }).map(m => [m.medicineName, m.dosage, m.status || '', m.startDate ? fmtDate(m.startDate) : '']);
+      const rx = checks.filter(c => c.prescription).map(c => [fmtDate(c.date), c.prescription, [c.doctorName, c.clinicName].filter(Boolean).join(', ')]);
+      return `<article class="pe-doc pe-doc--summary">
+    ${brand('Summary for your doctor', p, today)}
+    <p class="pe-period">Period: ${from ? esc(fmtDate(from)) : 'Earliest record'} to ${esc(fmtDate(to))}</p>
+    ${section('At a glance', kv([['Blood group', p.blood], ['Allergies', p.allergies], ['Medical conditions', p.medicalConditions], ['Current medicines', p.medications]]))}
+    ${section('Checkups', table(['Date', 'Readings', 'Notes', 'Doctor'], checkupRows(checks), 'No checkups in this period.'))}
+    ${section('Prescriptions', table(['Date', 'Prescription', 'Doctor'], rx, 'No prescriptions written at checkups in this period.'))}
+    ${section('Medicines', table(['Medicine', 'Dose', 'Status', 'Started'], meds, 'No medicines recorded.'))}
+    ${section('Lab results', table(['Date', 'Results', 'Other tests'], bloodRows(labs), 'No lab results in this period.'))}
+    ${foot(today, 'Prepared by the family, not a medical record from a clinic. ')}
+  </article>`;
+    }
+
+    /**
+     * printActions.js
+     * Buttons that print (or save as PDF) three documents from a person's profile:
+     *   data-print-export="profile" | "card" | "doctor"  with data-person-id.
+     * The page builds the document into #print-sheet, adds body.is-printing and calls
+     * window.print(); css/print.css hides everything else. The PDF is made by the
+     * browser on the user's device and is never uploaded.
+     */
+
+    function localToday$1(offsetDays = 0) {
+      const d = new Date(); d.setDate(d.getDate() + offsetDays);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function emergencyCollection() {
+      try { return JSON.parse(records.getItem('chm-emergency') || '[]'); } catch { return []; }
+    }
+
+    function docsFor(person) {
+      const name = (person.name || '').toLowerCase();
+      return getUploadedDocs().filter(d => d.childId === person.id || (d.childName && d.childName.toLowerCase() === name) || (d.child && d.child.toLowerCase() === name));
+    }
+
+    function vaccinationsFor(person, today) {
+      if (!person.dob || !scheduleApplies(person.dob, today)) return [];
+      const given = getAppointments(person.id)
+        .filter(a => String(a.type || '').toLowerCase() === 'vaccination' && computeAppointmentStatus(a) === 'Completed')
+        .map(a => ({ vaccineName: a.vaccineName || '', scheduleDoseId: a.scheduleDoseId || '', date: a.date || '' }));
+      return buildSchedule(person.dob, given, today).map(r => ({ label: r.dose.label, vaccine: r.dose.vaccine, status: r.status, doneOn: r.doneOn || '' }));
+    }
+
+    function gather(person, today) {
+      return {
+        person, today,
+        growth: getGrowthRecords(person.id),
+        healthRecs: getHealthRecords(person.id),
+        medicines: getMedicines(person.id),
+        docs: docsFor(person),
+        vaccinations: vaccinationsFor(person, today),
+        emergency: emergencyCollection()
+      };
+    }
+
+    function printHTML(html, fileTitle) {
+      document.getElementById('print-sheet')?.remove();
+      const sheet = document.createElement('div');
+      sheet.id = 'print-sheet';
+      sheet.innerHTML = html;
+      document.body.appendChild(sheet);
+      document.body.classList.add('is-printing');
+      const oldTitle = document.title;
+      document.title = fileTitle;
+      const done = () => {
+        document.body.classList.remove('is-printing');
+        document.title = oldTitle;
+        sheet.remove();
+        window.removeEventListener('afterprint', done);
+      };
+      window.addEventListener('afterprint', done);
+      window.print();
+    }
+
+    const safe = s => String(s || 'person').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-');
+
+    const PERIODS = [['3', 'Last 3 months'], ['6', 'Last 6 months'], ['12', 'Last 12 months'], ['all', 'Everything on record']];
+
+    function openDoctorDialog(personId) {
+      document.getElementById('print-period')?.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'print-period';
+      wrap.className = 'print-period';
+      wrap.innerHTML = `<div class="print-period__box" role="dialog" aria-modal="true" aria-labelledby="print-period-title">
+    <h2 id="print-period-title">Share with doctor</h2>
+    <p>Choose how far back the summary should go.</p>
+    <label for="print-period-select">Period</label>
+    <select class="select" id="print-period-select">${PERIODS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+    <div class="print-period__actions">
+      <button class="button button--ghost" type="button" data-print-cancel>Cancel</button>
+      <button class="button button--primary" type="button" data-print-doctor-go data-person-id="${String(personId).replace(/"/g, '')}">Print or save as PDF</button>
+    </div></div>`;
+      document.body.appendChild(wrap);
+      wrap.querySelector('select')?.focus();
+    }
+
+    function runExport(kind, personId, period) {
+      const person = getChild(personId);
+      if (!person) { toast('Not found', 'This person is not in your records.'); return; }
+      const today = localToday$1();
+      const data = gather(person, today);
+      if (kind === 'profile') printHTML(childProfileHTML(data), `Health-profile-${safe(person.name)}`);
+      else if (kind === 'card') printHTML(emergencyCardHTML(data), `Emergency-card-${safe(person.name)}`);
+      else if (kind === 'doctor') {
+        const from = period && period !== 'all' ? localToday$1(-Math.round(Number(period) * 30.44)) : '';
+        printHTML(doctorSummaryHTML({ ...data, from, to: today }), `Doctor-summary-${safe(person.name)}`);
+      }
+    }
+
+    let ready$2 = false;
+    function initPrintActions() {
+      if (ready$2) return;
+      ready$2 = true;
+      document.addEventListener('click', (event) => {
+        const t = event.target;
+        if (!t.closest) return;
+        const btn = t.closest('[data-print-export]');
+        if (btn) {
+          const kind = btn.dataset.printExport;
+          if (kind === 'doctor') openDoctorDialog(btn.dataset.personId);
+          else runExport(kind, btn.dataset.personId);
+          return;
+        }
+        if (t.closest('[data-print-cancel]')) { document.getElementById('print-period')?.remove(); return; }
+        const go = t.closest('[data-print-doctor-go]');
+        if (go) {
+          const period = document.getElementById('print-period-select')?.value || '6';
+          document.getElementById('print-period')?.remove();
+          runExport('doctor', go.dataset.personId, period);
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') document.getElementById('print-period')?.remove();
+      });
+    }
+
+    /** The three buttons, for a profile header. isChild adds the full-profile button. */
+    function printButtonsHTML(personId, { full = true } = {}) {
+      const id = String(personId).replace(/[&<>"']/g, '');
+      const b = (kind, label) => `<button class="button button--sm" type="button" data-print-export="${kind}" data-person-id="${id}">${label}</button>`;
+      return `<div class="print-buttons" aria-label="Print or save as PDF">${full ? b('profile', 'Print full profile') : ''}${b('card', 'Emergency card')}${b('doctor', 'Share with doctor')}</div>`;
+    }
+
+    /**
+     * partners.js
+     * Partner (affiliate) links shown in the family space.
+     *
+     * The affiliate URL comes from Anirudh. Leave `url` empty and `enabled` false
+     * until the partner agreement and tracking link are in place: no partner card
+     * is shown while either is missing. Links must carry no health data or user
+     * information in the URL.
+     */
+
+    const PARTNERS = {
+      orangeHealth: {
+        name: 'Orange Health',
+        url: '',
+        enabled: false,
+      },
+    };
+
+    /** A partner is live only when it is enabled and has a link. */
+    function activePartners() {
+      return Object.values(PARTNERS).filter(p => p.enabled && p.url);
     }
 
     /**
@@ -39786,7 +40843,24 @@
       <header class="card__header"><div><h2 class="card__title">Upcoming appointments</h2><p class="card__caption">Doctor visits and tests that are coming up</p></div><a class="button button--sm" href="${pagePath('appointments')}">Calendar</a></header>
       <div class="card__body">${appointmentList(upcoming.slice(0, 6))}</div>
     </section>
-  </div>`;
+  </div>
+  ${partnerCardsHTML()}`;
+    }
+
+    /** "Book a lab test" cards for live partners only; empty while no partner is enabled with a URL. */
+    function partnerCardsHTML() {
+      const partners = activePartners();
+      if (partners.length === 0) return '';
+      return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:20px; margin-top:20px;">${partners.map(p => `
+    <section class="card">
+      <div class="card__body" style="padding:16px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+        <div style="min-width:0;">
+          <h2 class="card__title" style="margin:0 0 4px;">Book a lab test</h2>
+          <p style="font-size:12.5px; color:var(--color-text-muted); margin:0;">Partner link. Ayusha may earn a commission.</p>
+        </div>
+        <a class="button button--sm" href="${escapeHTML$1(p.url)}" target="_blank" rel="noopener noreferrer sponsored">${escapeHTML$1(p.name)}</a>
+      </div>
+    </section>`).join('')}</div>`;
     }
 
     /* ─── Family members ─── */
@@ -39832,7 +40906,7 @@
 
     /* ─── One member's health profile ─── */
 
-    const PROFILE_TABS = ['documents', 'clinical', 'overview'];
+    const PROFILE_TABS = ['documents', 'clinical', 'vaccines', 'overview'];
 
     function familyMemberContent() {
       const member = getChild(getURLParam('id'));
@@ -39903,26 +40977,29 @@
     <div class="profile-header">
       ${avatar$1(member.name, 64)}
       <div class="profile-header__copy">
-        <h1>${escapeHTML$1(member.name)}</h1>
+        <h2>${escapeHTML$1(member.name)}</h2>
         <p>${escapeHTML$1(memberSubtitle(member))}</p>
         <div class="profile-header__meta">
           ${member.gender ? `<span class="badge badge--neutral">${escapeHTML$1(member.gender)}</span>` : ''}
           ${member.blood ? `<span class="badge badge--blue">Blood: ${escapeHTML$1(member.blood)}</span>` : ''}
           ${member.allergies ? `<span class="badge badge--warning">Allergies: ${escapeHTML$1(member.allergies)}</span>` : ''}
         </div>
+        ${printButtonsHTML(member.id)}
       </div>
     </div>
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Reports &amp; documents (${docs.length})</button>
         <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Checkups &amp; tests</button>
+        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Details</button>
       </div>
     </div>
   </section>
   <div class="profile-tab-content-container" style="margin-top: 20px;">
     <div data-tab-panel="documents" style="${show('documents')}">${documentsPanel}</div>
-    <div data-tab-panel="clinical" style="${show('clinical')}">${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    <div data-tab-panel="clinical" style="${show('clinical')}">${growthChartApplies(member) ?`<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>` : ''}${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    <div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>
     <div data-tab-panel="overview" style="${show('overview')}">${overviewPanel}</div>
   </div>`;
     }
@@ -40007,6 +41084,744 @@
       return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
     }
 
+    /**
+     * Yearly checkup plan for a children's home (US-INST-105): the date logic.
+     *
+     * Pure functions, no DOM and no storage, so they can be tested in Node.
+     * The admin picks which checkups the home does and how often. From each child's
+     * past checkup dates this proposes the year's appointments (proposeYear) and
+     * reports done, upcoming and overdue checkups (yearReport). Nothing here
+     * creates anything: js/checkupPanel.js creates appointments only after the
+     * admin confirms, through the normal appointment save.
+     *
+     * Dates are 'YYYY-MM-DD' strings in local time.
+     */
+
+    /** The checkups a home can plan. type and specialty match the appointment form's own lists. */
+    const CHECKUP_KINDS = [
+      { id: 'general', label: 'General checkup', months: 6, type: 'Doctor visit', specialty: 'General Pediatrics' },
+      { id: 'dental', label: 'Dental checkup', months: 12, type: 'Dental checkup', specialty: 'Pediatric Dentistry / Dental' },
+      { id: 'eye', label: 'Eye checkup', months: 12, type: 'Doctor visit', specialty: 'Ophthalmology / Eye Specialist' },
+      { id: 'blood', label: 'Blood test', months: 12, type: 'Doctor visit', specialty: 'General Pediatrics' }
+    ];
+
+    /** How often a checkup can repeat, in months. */
+    const CHECKUP_INTERVALS = [
+      { months: 3, label: 'Every 3 months' },
+      { months: 6, label: 'Every 6 months' },
+      { months: 12, label: 'Once a year' }
+    ];
+
+    const kindById = id => CHECKUP_KINDS.find(k => k.id === id);
+
+    const pad = n => String(n).padStart(2, '0');
+    const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+    const parse = s => { const [y, m, d] = String(s).split('-').map(Number); return { y, m: m - 1, d }; };
+
+    /** Today in local time. */
+    function localToday(now = new Date()) {
+      return iso(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    /** A date plus whole months; a day past the end of the month moves to its last day (31 Aug + 6 months = 28 Feb). */
+    function addMonths(dateStr, months) {
+      const { y, m, d } = parse(dateStr);
+      const total = y * 12 + m + months;
+      const ny = Math.floor(total / 12);
+      const nm = total - ny * 12;
+      const last = new Date(ny, nm + 1, 0).getDate();
+      return iso(ny, nm, Math.min(d, last));
+    }
+
+    function addDays(dateStr, days) {
+      const { y, m, d } = parse(dateStr);
+      const dt = new Date(y, m, d + days);
+      return iso(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+
+    /** Clinics are shut on Sundays: a Sunday moves to the Monday after. */
+    function skipSunday(dateStr) {
+      const { y, m, d } = parse(dateStr);
+      return new Date(y, m, d).getDay() === 0 ? addDays(dateStr, 1) : dateStr;
+    }
+
+    /** A default plan: general checkup every 6 months, dental, eye and blood test yearly. */
+    function defaultPlan() {
+      const kinds = {};
+      CHECKUP_KINDS.forEach(k => { kinds[k.id] = { on: true, months: k.months }; });
+      return { v: 1, kinds };
+    }
+
+    /** A stored plan with every kind present and valid intervals. */
+    function normalizePlan(plan) {
+      const base = defaultPlan();
+      if (!plan || typeof plan !== 'object' || !plan.kinds) return { ...base, saved: false };
+      CHECKUP_KINDS.forEach(k => {
+        const s = plan.kinds[k.id];
+        if (!s) return;
+        const months = Number(s.months);
+        base.kinds[k.id] = {
+          on: s.on !== false,
+          months: CHECKUP_INTERVALS.some(i => i.months === months) ? months : k.months
+        };
+      });
+      return { ...base, saved: true };
+    }
+
+    /**
+     * Which planned checkup an appointment is. An appointment made from the plan carries
+     * checkupKind; older ones are recognised by their type, speciality and notes.
+     */
+    function appointmentKind(appt) {
+      if (!appt) return null;
+      if (appt.checkupKind && kindById(appt.checkupKind)) return appt.checkupKind;
+      const type = String(appt.type || '').toLowerCase();
+      const spec = String(appt.specialty || '').toLowerCase();
+      const text = `${type} ${spec} ${String(appt.notes || '').toLowerCase()}`;
+      if (type.includes('vaccin') || type.includes('deworm') || type.includes('follow')) return null;
+      if (type.includes('dental') || type.includes('oral') || spec.includes('dental')) return 'dental';
+      if (spec.includes('ophthalm') || /\beye\b/.test(text)) return 'eye';
+      if (/blood (test|count)|\bcbc\b/.test(text)) return 'blood';
+      if (type.includes('monthly') || type.includes('checkup') || spec.includes('pediatric') || spec.includes('general') || type.includes('doctor')) return 'general';
+      return null;
+    }
+
+    /** Cancelled visits never count; one dated before today counts as done, like the calendar treats it. */
+    function appointmentState(appt, today) {
+      const status = String(appt.status || '').toLowerCase();
+      if (status === 'cancelled') return 'cancelled';
+      if (status === 'completed') return 'done';
+      return appt.date && appt.date < today ? 'done' : 'upcoming';
+    }
+
+    /**
+     * Dated checkups of one person, as { kind, date, state }. Blood tests also come from
+     * saved lab reports (healthRecords), which have a date but no appointment.
+     */
+    function checkupEvents(personId, appointments = [], healthRecords = [], today) {
+      const events = [];
+      appointments.forEach(a => {
+        if (a.childId !== personId || !a.date) return;
+        const kind = appointmentKind(a);
+        if (!kind) return;
+        const state = appointmentState(a, today);
+        if (state === 'cancelled') return;
+        events.push({ kind, date: a.date, state });
+      });
+      healthRecords.forEach(r => {
+        if (r.childId === personId && r.date && r.date <= today) events.push({ kind: 'blood', date: r.date, state: 'done' });
+      });
+      return events;
+    }
+
+    /** The most recent done date for each kind. */
+    function lastDoneByKind(events) {
+      const last = {};
+      events.forEach(e => {
+        if (e.state === 'done' && (!last[e.kind] || e.date > last[e.kind])) last[e.kind] = e.date;
+      });
+      return last;
+    }
+
+    /**
+     * The dates to propose for one checkup of one child in a year.
+     * Starts from the later of the last done date and the last booked future visit, then steps
+     * by the interval. A visit already overdue is proposed a week from today ("catch up"), and
+     * the rest follow from there. A child with no history starts at the start of the year
+     * (or a week from today, if the year has begun). stagger spreads children over several
+     * days so a whole home is not sent to one clinic on one day.
+     * @returns {{ date: string, catchUp: boolean }[]}
+     */
+    function proposeDates({ year, months, events = [], kind, today, stagger = 0 }) {
+      const yearStart = iso(year, 0, 1);
+      const yearEnd = iso(year, 11, 31);
+      const mine = events.filter(e => e.kind === kind);
+      const lastDone = lastDoneByKind(mine)[kind] || null;
+      const booked = mine.filter(e => e.state === 'upcoming').map(e => e.date).sort();
+      const lastBooked = booked.length ? booked[booked.length - 1] : null;
+      const base = [lastDone, lastBooked].filter(Boolean).sort().pop() || null;
+
+      const out = [];
+      let catchUp = false;
+      let cursor = base ? addMonths(base, months) : yearStart;
+      if (cursor < today) {
+        cursor = addDays(today, 7);
+        catchUp = true;
+      }
+      if (cursor < yearStart) cursor = yearStart;
+      cursor = addDays(cursor, stagger);
+      while (cursor <= yearEnd) {
+        out.push({ date: skipSunday(cursor), catchUp });
+        catchUp = false;
+        cursor = addMonths(cursor, months);
+      }
+      return out.filter(p => p.date <= yearEnd);
+    }
+
+    /**
+     * The year's proposed appointments for every child and every planned checkup.
+     * @returns {{ childId, childName, kind, date, catchUp }[]} sorted by date
+     */
+    function proposeYear({ year, plan, children, appointments, healthRecords, today }) {
+      const p = normalizePlan(plan);
+      const out = [];
+      children.forEach((child, index) => {
+        const events = checkupEvents(child.id, appointments, healthRecords, today);
+        CHECKUP_KINDS.forEach(k => {
+          const s = p.kinds[k.id];
+          if (!s.on) return;
+          proposeDates({ year, months: s.months, events, kind: k.id, today, stagger: index % 6 }).forEach(d => {
+            out.push({ childId: child.id, childName: child.name, kind: k.id, date: d.date, catchUp: d.catchUp });
+          });
+        });
+      });
+      return out.sort((a, b) => a.date.localeCompare(b.date) || String(a.childName).localeCompare(String(b.childName)));
+    }
+
+    /**
+     * The "This year" task report: for each child and planned checkup, how many are done,
+     * booked for later (upcoming), overdue, and still to book.
+     * A planned checkup repeats 12 / interval times in the year; the year is cut into that many
+     * periods and a period whose end has passed with nothing done is overdue.
+     */
+    function yearReport({ year, plan, children, appointments, healthRecords, today }) {
+      const p = normalizePlan(plan);
+      const yearStart = iso(year, 0, 1);
+      const rows = [];
+      const totals = { done: 0, upcoming: 0, overdue: 0, toBook: 0 };
+      children.forEach(child => {
+        const events = checkupEvents(child.id, appointments, healthRecords, today)
+          .filter(e => e.date >= yearStart && e.date <= iso(year, 11, 31));
+        const cells = {};
+        const sum = { done: 0, upcoming: 0, overdue: 0, toBook: 0 };
+        CHECKUP_KINDS.forEach(k => {
+          const s = p.kinds[k.id];
+          if (!s.on) return;
+          const slots = Math.floor(12 / s.months);
+          const periodsEnded = Array.from({ length: slots }, (_, i) => addDays(addMonths(yearStart, (i + 1) * s.months), -1))
+            .filter(end => end < today).length;
+          const mine = events.filter(e => e.kind === k.id);
+          const done = Math.min(mine.filter(e => e.state === 'done').length, slots);
+          const upcoming = Math.min(mine.filter(e => e.state === 'upcoming').length, slots - done);
+          const overdue = Math.max(0, Math.min(periodsEnded - done, slots - done - upcoming));
+          const toBook = Math.max(0, slots - done - upcoming - overdue);
+          cells[k.id] = { done, upcoming, overdue, toBook };
+          Object.keys(sum).forEach(key => { sum[key] += cells[k.id][key]; totals[key] += cells[k.id][key]; });
+        });
+        rows.push({ childId: child.id, childName: child.name, cells, ...sum });
+      });
+      return { year, rows, totals };
+    }
+
+    /**
+     * Yearly checkup plan on the Appointments page (US-INST-105), children's homes only.
+     *
+     * The admin picks which checkups the home does and how often. "Propose this year's
+     * appointments" works out dates from each child's past visits (js/checkupPlan.js) and
+     * shows them in a list; nothing is created until the admin confirms. Confirmed
+     * appointments are saved with bookAppointment, the same save the calendar form uses, and
+     * each can then be added to Google Calendar with buildGoogleCalendarUrl (a pre-filled
+     * Google Calendar page; no new Google permission is asked for).
+     * The plan is stored with the space's settings (storage.js, synced with the records).
+     * "This year" shows done, upcoming and overdue checkups per child and in total, and prints
+     * through the same print sheet as the profile printouts (css/print.css).
+     */
+
+    const currentPlan = () => normalizePlan(getCheckupPlan());
+
+    function reportInputs() {
+      return {
+        year: Number(localToday().slice(0, 4)),
+        plan: currentPlan(),
+        children: getChildren(),
+        appointments: getAppointments(),
+        healthRecords: getHealthRecords(),
+        today: localToday()
+      };
+    }
+
+    function planFormHTML(plan, canEdit) {
+      const rows = CHECKUP_KINDS.map(k => {
+        const s = plan.kinds[k.id];
+        const options = CHECKUP_INTERVALS.map(i => `<option value="${i.months}" ${i.months === s.months ? 'selected' : ''}>${i.label}</option>`).join('');
+        return `<div class="checkup-plan__row">
+      <label class="checkup-plan__on"><input type="checkbox" data-checkup-on="${k.id}" ${s.on ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> <span>${escapeHTML$1(k.label)}</span></label>
+      <select class="select" data-checkup-months="${k.id}" aria-label="How often: ${escapeHTML$1(k.label)}" ${canEdit ? '' : 'disabled'}>${options}</select>
+    </div>`;
+      }).join('');
+      const actions = canEdit
+        ? `<div class="checkup-plan__actions"><button class="button" type="button" data-checkup-save>Save plan</button><button class="button button--primary" type="button" data-checkup-propose>Propose this year's appointments</button></div>
+       <p class="checkup-plan__hint">${plan.saved ? '' : 'Nothing is saved yet. '}Proposed dates come from each child's last checkups. Nothing is booked until you confirm.</p>`
+        : '<p class="checkup-plan__hint">Only an admin can change the plan.</p>';
+      return `<div class="checkup-plan">${rows}</div>${actions}`;
+    }
+
+    function cellText(c) {
+      const parts = [];
+      if (c.done) parts.push(`${c.done} done`);
+      if (c.overdue) parts.push(`${c.overdue} overdue`);
+      if (c.upcoming) parts.push(`${c.upcoming} booked`);
+      if (c.toBook) parts.push(`${c.toBook} to book`);
+      return parts.join(', ') || '-';
+    }
+
+    function attention(row, plan) {
+      return CHECKUP_KINDS.filter(k => plan.kinds[k.id].on && row.cells[k.id] && row.cells[k.id].overdue)
+        .map(k => k.label).join(', ');
+    }
+
+    function reportTableHTML(report, plan) {
+      if (!report.rows.length) return '<p class="checkup-plan__hint">Add children to see their checkups.</p>';
+      const body = report.rows.map(r => `<tr>
+    <th scope="row">${escapeHTML$1(r.childName)}</th>
+    <td>${r.done}</td><td>${r.upcoming}</td><td>${r.overdue ? `<span class="badge badge--danger">${r.overdue}</span>` : '0'}</td><td>${r.toBook}</td>
+    <td>${escapeHTML$1(attention(r, plan)) || '-'}</td>
+  </tr>`).join('');
+      const t = report.totals;
+      return `<div class="data-table-wrap"><table class="data-table checkup-report">
+    <thead><tr><th scope="col">Child</th><th scope="col">Done</th><th scope="col">Upcoming</th><th scope="col">Overdue</th><th scope="col">To book</th><th scope="col">Overdue checkups</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><th scope="row">All children</th><td>${t.done}</td><td>${t.upcoming}</td><td>${t.overdue}</td><td>${t.toBook}</td><td></td></tr></tfoot>
+  </table></div>
+  <p class="checkup-plan__hint">Done: checkups that took place this year. Upcoming: booked for later. Overdue: a planned checkup that nobody has done and whose time has passed. To book: planned for later this year, not booked yet.</p>`;
+    }
+
+    /** The whole card. Not shown in a family space. */
+    function checkupPlanCardHTML() {
+      if (isFamilySpace()) return '';
+      const input = reportInputs();
+      const canEdit = isAdmin$1();
+      const report = yearReport(input);
+      return `<section class="card checkup-card" data-checkup-card style="margin-top: 20px;">
+    <header class="card__header"><div><h2 class="card__title">Yearly checkup plan</h2><p class="card__caption">Choose the checkups every child gets this year and how often</p></div></header>
+    <div class="card__body">
+      ${planFormHTML(input.plan, canEdit)}
+      <div class="checkup-report__head"><h3>This year (${input.year})</h3><button class="button button--sm" type="button" data-checkup-print>Print report</button></div>
+      ${reportTableHTML(report, input.plan)}
+    </div>
+  </section>`;
+    }
+
+    /* ─── Reading the form ─── */
+
+    function planFromForm(card) {
+      const kinds = {};
+      CHECKUP_KINDS.forEach(k => {
+        kinds[k.id] = {
+          on: !!card.querySelector(`[data-checkup-on="${k.id}"]`)?.checked,
+          months: Number(card.querySelector(`[data-checkup-months="${k.id}"]`)?.value) || k.months
+        };
+      });
+      return { v: 1, kinds };
+    }
+
+    /* ─── Propose, confirm, create ─── */
+
+    function proposalRowHTML(p, i) {
+      const kind = kindById(p.kind);
+      return `<div class="checkup-prop">
+    <input type="checkbox" data-prop-on="${i}" checked aria-label="Create: ${escapeHTML$1(p.childName)}, ${escapeHTML$1(kind.label)}">
+    <div class="checkup-prop__who"><b>${escapeHTML$1(p.childName)}</b><span>${escapeHTML$1(kind.label)}${p.catchUp ? ' (overdue, catching up)' : ''}</span></div>
+    <input class="input" type="date" data-prop-date="${i}" value="${escapeHTML$1(p.date)}" aria-label="Date: ${escapeHTML$1(p.childName)}, ${escapeHTML$1(kind.label)}">
+  </div>`;
+    }
+
+    function propose(card) {
+      const input = { ...reportInputs(), plan: planFromForm(card) };
+      const proposals = proposeYear(input);
+      if (!proposals.length) {
+        toast('Nothing to propose', 'Every planned checkup this year is already done or booked, or no checkup is switched on.');
+        return;
+      }
+      modal({
+        title: `Appointments for ${input.year}`,
+        body: `<p class="checkup-plan__hint" style="margin-top:0;">${proposals.length} appointments are proposed from each child's past checkups. Untick any you do not want and change dates if needed. They are created only when you press Create.</p>
+      <div class="checkup-props">${proposals.map(proposalRowHTML).join('')}</div>`,
+        confirmText: 'Create appointments',
+        onConfirm: () => {
+          const root = document.querySelector('#modal-root');
+          const chosen = [];
+          let bad = false;
+          proposals.forEach((p, i) => {
+            if (!root.querySelector(`[data-prop-on="${i}"]`)?.checked) return;
+            const date = root.querySelector(`[data-prop-date="${i}"]`)?.value;
+            if (!date) { bad = true; return; }
+            chosen.push({ ...p, date });
+          });
+          if (bad) { toast('Check the dates', 'Each ticked appointment needs a date.'); return false; }
+          if (!chosen.length) { toast('Nothing chosen', 'Tick at least one appointment, or close this window.'); return false; }
+          const created = chosen.map(p => {
+            const kind = kindById(p.kind);
+            return bookAppointment({
+              childId: p.childId,
+              childName: p.childName,
+              type: kind.type,
+              specialty: kind.specialty,
+              checkupKind: kind.id,
+              date: p.date,
+              time: '10:00',
+              notes: `${kind.label} from the yearly checkup plan.`,
+              isBulk: true
+            });
+          });
+          window.dispatchEvent(new CustomEvent('ayusha:refresh-page'));
+          showCreated(created);
+          return false;
+        }
+      });
+    }
+
+    function showCreated(created) {
+      const rows = created.map(a => `<div class="checkup-prop checkup-prop--done">
+    <div class="checkup-prop__who"><b>${escapeHTML$1(a.childName)}</b><span>${escapeHTML$1(a.type)}${a.specialty ? `, ${escapeHTML$1(a.specialty)}` : ''} on ${escapeHTML$1(formatDate(a.date))}</span></div>
+    <button class="button button--sm" type="button" data-checkup-calendar="${escapeHTML$1(a.id)}">Add to Google Calendar</button>
+  </div>`).join('');
+      modal({
+        title: `${created.length} appointments created`,
+        body: `<p class="checkup-plan__hint" style="margin-top:0;">They are saved in your appointments. To put one in Google Calendar, press its button: Google Calendar opens in a new tab with the details filled in, and you choose Save there.</p><div class="checkup-props">${rows}</div>`,
+        confirmText: 'Done'
+      });
+    }
+
+    /* ─── Printing the report ─── */
+
+    function printReport() {
+      const input = reportInputs();
+      const report = yearReport(input);
+      const ngo = getSession()?.ngo || '';
+      const kinds = CHECKUP_KINDS.filter(k => input.plan.kinds[k.id].on);
+      const head = kinds.map(k => `<th>${escapeHTML$1(k.label)}</th>`).join('');
+      const body = report.rows.map(r => `<tr><td>${escapeHTML$1(r.childName)}</td>${kinds.map(k => `<td>${escapeHTML$1(cellText(r.cells[k.id]))}</td>`).join('')}<td>${r.done}</td><td>${r.upcoming}</td><td>${r.overdue}</td><td>${r.toBook}</td></tr>`).join('');
+      const t = report.totals;
+      const html = `<div class="pe-doc">
+    <header class="pe-head"><div class="pe-head__brand">${escapeHTML$1(ngo || 'Ayusha Health')}</div><h1 class="pe-title">Yearly checkups ${input.year}</h1><p class="pe-sub">Printed ${escapeHTML$1(formatDate(input.today))}</p></header>
+    <table class="pe-table"><thead><tr><th>Child</th>${head}<th>Done</th><th>Upcoming</th><th>Overdue</th><th>To book</th></tr></thead><tbody>${body}</tbody>
+    <tfoot><tr><td><b>All children</b></td>${kinds.map(() => '<td></td>').join('')}<td><b>${t.done}</b></td><td><b>${t.upcoming}</b></td><td><b>${t.overdue}</b></td><td><b>${t.toBook}</b></td></tr></tfoot></table>
+    <p class="pe-foot">Done: took place this year. Upcoming: booked for later. Overdue: planned, not done, and the time has passed. To book: planned for later this year, not booked yet.</p>
+  </div>`;
+      document.getElementById('print-sheet')?.remove();
+      const sheet = document.createElement('div');
+      sheet.id = 'print-sheet';
+      sheet.innerHTML = html;
+      document.body.appendChild(sheet);
+      document.body.classList.add('is-printing');
+      const oldTitle = document.title;
+      document.title = `Yearly-checkups-${input.year}`;
+      const done = () => {
+        document.body.classList.remove('is-printing');
+        document.title = oldTitle;
+        sheet.remove();
+        window.removeEventListener('afterprint', done);
+      };
+      window.addEventListener('afterprint', done);
+      window.print();
+    }
+
+    let wired$1 = false;
+    /** One click listener for the card and for the buttons in its dialogs. */
+    function initCheckupPlanListeners() {
+      if (wired$1) return;
+      wired$1 = true;
+      document.addEventListener('click', (event) => {
+        const t = event.target;
+        if (!t.closest) return;
+        const cal = t.closest('[data-checkup-calendar]');
+        if (cal) {
+          const appt = getAppointments().find(a => a.id === cal.dataset.checkupCalendar);
+          if (appt) window.open(buildGoogleCalendarUrl(appt), '_blank', 'noopener');
+          return;
+        }
+        const card = t.closest('[data-checkup-card]');
+        if (!card) return;
+        if (t.closest('[data-checkup-print]')) { printReport(); return; }
+        if (!isAdmin$1()) return;
+        if (t.closest('[data-checkup-save]')) {
+          saveCheckupPlan(planFromForm(card));
+          toast('Plan saved', 'The yearly checkup plan is saved for your home.');
+          window.dispatchEvent(new CustomEvent('ayusha:refresh-page'));
+        } else if (t.closest('[data-checkup-propose]')) {
+          propose(card);
+        }
+      });
+    }
+
+    /**
+     * campMapping.js
+     * Pure rules for the medical camp grid (US-INST-102): one row per child becomes
+     * the ordinary growth/checkup record and, when haemoglobin is filled in, the
+     * ordinary blood test record. No DOM and no storage here, so a unit test can
+     * run it (scripts/test-camp-mapping.mjs). Saving itself is campEntry.js, which
+     * hands these records to saveGrowthRecord and saveHealthRecord.
+     */
+
+    /** Plausible ranges. Outside them the row is flagged and cannot be saved. */
+    const LIMITS = {
+      height: [30, 220],   // cm
+      weight: [2, 150],    // kg
+      pulse: [30, 220],    // beats per minute
+      systolic: [50, 250],
+      diastolic: [30, 150],
+      hb: [3, 20]          // g/dL
+    };
+
+    const FIELDS$1 = ['height', 'weight', 'bp', 'pulse', 'dental', 'eye', 'notes', 'hb'];
+    const MAX_TEXT = 300;
+
+    const clean = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+
+    function number(value, [min, max], label, problems) {
+      const text = clean(value);
+      if (!text) return '';
+      const n = Number(text);
+      if (!Number.isFinite(n) || n < min || n > max) {
+        problems.push(`${label} should be between ${min} and ${max}`);
+        return '';
+      }
+      return String(n);
+    }
+
+    function bloodPressure(value, problems) {
+      const text = clean(value).replace(/\s+/g, '');
+      if (!text) return '';
+      const m = /^(\d{2,3})\/(\d{2,3})$/.exec(text);
+      const sys = m ? Number(m[1]) : NaN;
+      const dia = m ? Number(m[2]) : NaN;
+      const ok = m && sys >= LIMITS.systolic[0] && sys <= LIMITS.systolic[1]
+        && dia >= LIMITS.diastolic[0] && dia <= LIMITS.diastolic[1] && dia < sys;
+      if (!ok) {
+        problems.push('BP should look like 110/70');
+        return '';
+      }
+      return `${sys}/${dia}`;
+    }
+
+    /** True when the row has anything typed in it. */
+    function rowHasData(row) {
+      return FIELDS$1.some(f => clean(row?.[f]) !== '');
+    }
+
+    /**
+     * @param {object} row    {childId, childName, height, weight, bp, pulse, dental, eye, notes, hb}
+     * @param {object} shared {date, clinicName, doctorName}
+     * @returns {{growth: object|null, health: object|null, problems: string[]}}
+     *   growth/health are null when the row has nothing for them; when problems is
+     *   not empty the row must not be saved.
+     */
+    function rowToRecords(row, shared) {
+      const problems = [];
+      if (!row || !rowHasData(row)) return { growth: null, health: null, problems };
+
+      const height = number(row.height, LIMITS.height, 'Height (cm)', problems);
+      const weight = number(row.weight, LIMITS.weight, 'Weight (kg)', problems);
+      const pulse = number(row.pulse, LIMITS.pulse, 'Pulse', problems);
+      const bp = bloodPressure(row.bp, problems);
+      const hb = number(row.hb, LIMITS.hb, 'Hb (g/dL)', problems);
+      const dental = clean(row.dental).slice(0, MAX_TEXT);
+      const eye = clean(row.eye).slice(0, MAX_TEXT);
+      const notes = clean(row.notes).slice(0, MAX_TEXT);
+
+      const base = {
+        childId: row.childId,
+        childName: row.childName || 'Child',
+        date: shared.date
+      };
+
+      const hasCheckup = height || weight || pulse || bp || dental || eye || notes;
+      const growth = hasCheckup ? {
+        ...base,
+        height, weight, bp, pulse,
+        dentalRemarks: dental,
+        eyeCheckup: eye,
+        complaint: notes,
+        clinicName: clean(shared.clinicName),
+        doctorName: clean(shared.doctorName)
+      } : null;
+      // Do not overwrite the child's saved dental remark with an empty one.
+      if (growth && !dental) delete growth.dentalRemarks;
+
+      const health = hb ? {
+        ...base,
+        recordType: 'Bi-Annual CBC / Blood Test',
+        hemoglobin: hb,
+        labResults: []
+      } : null;
+
+      return { growth, health, problems };
+    }
+
+    /**
+     * Every row at once: the records to save and the rows to fix.
+     * @returns {{growth: object[], health: object[], rows: number, invalid: {index: number, name: string, problems: string[]}[]}}
+     */
+    function mapCamp(rows, shared) {
+      const out = { growth: [], health: [], rows: 0, invalid: [] };
+      rows.forEach((row, index) => {
+        if (!rowHasData(row)) return;
+        const { growth, health, problems } = rowToRecords(row, shared);
+        if (problems.length) { out.invalid.push({ index, name: row.childName || 'Child', problems }); return; }
+        out.rows += 1;
+        if (growth) out.growth.push(growth);
+        if (health) out.health.push(health);
+      });
+      return out;
+    }
+
+    /**
+     * campEntry.js
+     * Medical camp entry for children's homes (US-INST-102): pick the camp date,
+     * clinic and doctor once, then fill one row per child. Saving goes through the
+     * normal saveGrowthRecord / saveHealthRecord (the same path as the checkup
+     * form), only for rows with data, after a confirm summary. Row-to-record
+     * rules and range checks live in campMapping.js.
+     *
+     * Keyboard: Tab moves across a row, Enter and the arrow keys move down the
+     * same column. Inputs are 44px tall so the grid works on a tablet.
+     */
+
+
+    const COLUMNS = [
+      { key: 'height', label: 'Height (cm)', mode: 'decimal', width: 92 },
+      { key: 'weight', label: 'Weight (kg)', mode: 'decimal', width: 92 },
+      { key: 'bp', label: 'BP', mode: 'text', width: 92, placeholder: '110/70' },
+      { key: 'pulse', label: 'Pulse', mode: 'numeric', width: 80 },
+      { key: 'dental', label: 'Dental', mode: 'text', width: 150 },
+      { key: 'eye', label: 'Eye / vision', mode: 'text', width: 150 },
+      { key: 'hb', label: 'Hb (g/dL)', mode: 'decimal', width: 84 },
+      { key: 'notes', label: 'Notes', mode: 'text', width: 200 }
+    ];
+
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    function campEntryContent() {
+      const children = getChildren();
+      const last = getLastClinicDoctor();
+      const rows = children.map((c, i) => `
+    <tr data-camp-row="${i}" data-child-id="${escapeHTML$1(c.id)}" data-child-name="${escapeHTML$1(c.name || '')}">
+      <th scope="row" class="camp-grid__name">${escapeHTML$1(c.name || 'Unnamed')}</th>
+      ${COLUMNS.map(col => `<td><input class="input camp-grid__input" data-camp-col="${col.key}" type="text" inputmode="${col.mode}" autocomplete="off" enterkeyhint="next" aria-label="${escapeHTML$1(col.label)} for ${escapeHTML$1(c.name || 'child')}" ${col.placeholder ? `placeholder="${col.placeholder}"` : ''}></td>`).join('')}
+      <td class="camp-grid__problem" data-camp-problem role="alert"></td>
+    </tr>`).join('');
+
+      const body = children.length
+        ? `<section class="card camp" id="camp-entry">
+        <div class="camp__shared">
+          <label class="field"><span class="field__label">Camp date</span><input class="input" id="camp-date" type="date" value="${todayISO()}" max="${todayISO()}"></label>
+          <label class="field"><span class="field__label">Clinic</span><input class="input" id="camp-clinic" type="text" maxlength="120" value="${escapeHTML$1(last.clinicName)}" autocomplete="off"></label>
+          <label class="field"><span class="field__label">Doctor</span><input class="input" id="camp-doctor" type="text" maxlength="120" value="${escapeHTML$1(last.doctorName)}" autocomplete="off"></label>
+        </div>
+        <div class="data-table-wrap camp__scroll">
+          <table class="data-table camp-grid">
+            <thead><tr><th scope="col" class="camp-grid__name">Child</th>${COLUMNS.map(c => `<th scope="col" style="min-width:${c.width}px">${c.label}</th>`).join('')}<th scope="col"><span class="sr-only">Check</span></th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <footer class="camp__footer">
+          <span class="camp__count" id="camp-count" aria-live="polite">No rows filled in yet</span>
+          <button class="button button--primary" type="button" id="camp-review" disabled>${icon('check')}Review and save</button>
+        </footer>
+      </section>`
+        : `<section class="card camp"><p style="margin:0; color:var(--color-text-muted);">Add children first, then enter the camp results here.</p></section>`;
+
+      return `${heading('Medical camp entry', 'Enter the camp results for every child on one screen. Empty rows are skipped.', `<a class="button" href="${pagePath('children')}">Back to children</a>`)}${body}`;
+    }
+
+    /* ─── page behaviour (wired once; acts only while the grid is on screen) ─── */
+
+    function readRows() {
+      return [...document.querySelectorAll('#camp-entry [data-camp-row]')].map(tr => {
+        const row = { childId: tr.dataset.childId, childName: tr.dataset.childName };
+        tr.querySelectorAll('[data-camp-col]').forEach(input => { row[input.dataset.campCol] = input.value; });
+        return row;
+      });
+    }
+
+    function readShared() {
+      return {
+        date: document.querySelector('#camp-date')?.value || todayISO(),
+        clinicName: document.querySelector('#camp-clinic')?.value || '',
+        doctorName: document.querySelector('#camp-doctor')?.value || ''
+      };
+    }
+
+    function refreshCount() {
+      const filled = readRows().filter(rowHasData).length;
+      const label = document.querySelector('#camp-count');
+      const button = document.querySelector('#camp-review');
+      if (label) label.textContent = filled ? `${filled} ${filled === 1 ? 'child' : 'children'} with results` : 'No rows filled in yet';
+      if (button) button.disabled = !filled;
+    }
+
+    function showProblems(invalid) {
+      document.querySelectorAll('#camp-entry [data-camp-row]').forEach((tr, i) => {
+        const hit = invalid.find(x => x.index === i);
+        tr.classList.toggle('camp-grid__row--invalid', !!hit);
+        const cell = tr.querySelector('[data-camp-problem]');
+        if (cell) cell.textContent = hit ? hit.problems.join('. ') : '';
+      });
+    }
+
+    async function save(plan, shared) {
+      const button = document.querySelector('#camp-review');
+      if (button) button.disabled = true;
+      try {
+        plan.growth.forEach(r => saveGrowthRecord({ ...r }));
+        plan.health.forEach(r => saveHealthRecord({ ...r }));
+        await syncWithServer();
+        toast('Camp saved', `${plan.rows} ${plan.rows === 1 ? 'checkup' : 'checkups'} saved for ${shared.date} and syncing to Google Sheets.`);
+        window.location.hash = pagePath('children');
+      } catch (error) {
+        console.error('Camp save failed', error);
+        toast('Could not finish', 'Some rows may be saved on this device. Open the children list to check, then try again.');
+        if (button) button.disabled = false;
+      }
+    }
+
+    function review() {
+      const shared = readShared();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(shared.date)) { toast('Choose the camp date', 'The date is needed before saving.'); return; }
+      const plan = mapCamp(readRows(), shared);
+      showProblems(plan.invalid);
+      if (plan.invalid.length) {
+        toast('Fix the highlighted rows', `${plan.invalid.length} ${plan.invalid.length === 1 ? 'row has' : 'rows have'} a value outside the usual range.`);
+        document.querySelector('.camp-grid__row--invalid')?.scrollIntoView({ block: 'center' });
+        return;
+      }
+      if (!plan.rows) return;
+      const noun = plan.rows === 1 ? 'checkup' : 'checkups';
+      modal({
+        title: `Save ${plan.rows} ${noun}?`,
+        body: `<p style="margin:0 0 8px;">Camp on <b>${escapeHTML$1(shared.date)}</b>${shared.clinicName ? ` at <b>${escapeHTML$1(shared.clinicName)}</b>` : ''}${shared.doctorName ? ` with <b>${escapeHTML$1(shared.doctorName)}</b>` : ''}.</p>
+      <ul style="margin:0; padding-left:18px; color:var(--color-text-muted);"><li>${plan.growth.length} checkup and growth ${plan.growth.length === 1 ? 'record' : 'records'}</li><li>${plan.health.length} haemoglobin ${plan.health.length === 1 ? 'record' : 'records'}</li></ul>
+      <p style="margin:8px 0 0; font-size:12.5px; color:var(--color-text-muted);">A child who already has a checkup on this date is updated, not duplicated.</p>`,
+        confirmText: `Save ${plan.rows} ${noun}`,
+        onConfirm: () => { save(plan, shared); }
+      });
+    }
+
+    let wired = false;
+    function initCampEntry() {
+      if (wired) return;
+      wired = true;
+      document.addEventListener('input', (event) => {
+        if (event.target.closest?.('#camp-entry [data-camp-row]')) refreshCount();
+      });
+      document.addEventListener('click', (event) => {
+        if (event.target.closest('#camp-review')) review();
+      });
+      document.addEventListener('keydown', (event) => {
+        const input = event.target.closest?.('.camp-grid__input');
+        if (!input) return;
+        const down = event.key === 'Enter' || event.key === 'ArrowDown';
+        const up = event.key === 'ArrowUp';
+        if (!down && !up) return;
+        const row = input.closest('[data-camp-row]');
+        const next = down ? row.nextElementSibling : row.previousElementSibling;
+        const target = next?.querySelector(`[data-camp-col="${input.dataset.campCol}"]`);
+        event.preventDefault();
+        if (target) { target.focus(); target.select(); }
+      });
+    }
+
     /* ═══════════════════════════════════════════════════════
        NAVIGATION
        ═══════════════════════════════════════════════════════ */
@@ -40023,6 +41838,7 @@
       'child-profile': 'Child Health Profile',
       'register-child': 'Register child',
       documents: 'Health records & documents',
+      camp: 'Medical camp entry',
       reports: 'Health reports',
       settings: 'Settings'
     };
@@ -40075,7 +41891,7 @@
       <div style="padding: 28px 16px; text-align: center; color: var(--color-text-muted);">
         <span style="font-size: 24px; display: block; margin-bottom: 4px;">🔔</span>
         <p style="margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text);">All Caught Up</p>
-        <span style="font-size: 11px; opacity: 0.8;">No new health or system alerts.</span>
+        <span style="font-size: 12px; opacity: 0.8;">No new health or system alerts.</span>
       </div>
     `;
       } else {
@@ -40094,9 +41910,9 @@
             <div style="font-size: 12px; font-weight: 600; color: var(--color-text); line-height: 1.35; margin-bottom: 2px;">
               ${escapeHTML$1(alert.message)}
             </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--color-text-muted); margin-top: 3px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--color-text-muted); margin-top: 3px;">
               <span>${timeAgo(alert.timestamp)}</span>
-              ${alert.dismissed ? '<span style="font-size:10px; color:var(--color-text-muted);">Dismissed</span>' : `<button type="button" data-dismiss-alert-id="${alert.id}" style="background: none; border: none; color: var(--color-primary); cursor: pointer; font-size: 10.5px; padding: 0; font-weight: 600;">Dismiss</button>`}
+              ${alert.dismissed ? '<span style="font-size: 12px; color:var(--color-text-muted);">Dismissed</span>' : `<button type="button" data-dismiss-alert-id="${alert.id}" style="background: none; border: none; color: var(--color-primary); cursor: pointer; font-size: 12px; padding: 0; font-weight: 600;">Dismiss</button>`}
             </div>
           </div>
         </div>
@@ -40106,8 +41922,8 @@
 
       return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark">${icon('heartPulse')}</span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
-      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
+      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
+      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
       <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(role)}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
@@ -40118,12 +41934,6 @@
         <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search><kbd>⌘ K</kbd></label>
         <div class="topbar__actions">
           <button class="assistant-trigger" data-assistant-open type="button" aria-label="Ask Ayusha" aria-controls="assistant-panel">${icon('sparkles')}<span>Ask Ayusha</span></button>
-          <button class="icon-button" data-theme-toggle type="button" aria-label="Toggle color theme" style="cursor: pointer;">
-            <span class="theme-icon-container">
-              ${document.body?.classList?.contains('theme-dark') || (typeof localStorage !== 'undefined' && localStorage.getItem('sample-theme') === 'dark') ? icon('sun') : icon('moon')}
-            </span>
-          </button>
-          
           <div class="topbar-notif" style="position: relative;">
             <button class="icon-button" data-notifications type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" style="cursor: pointer; position: relative;">
               ${icon('bell')}
@@ -40133,15 +41943,15 @@
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--color-border); background: var(--color-bg-alt, #f8fafc);">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <b style="font-size: 13px; color: var(--color-text);">Notifications</b>
-                  <span class="badge ${unreadCount > 0 ? 'badge--danger' : 'badge--neutral'}" style="font-size: 10px; padding: 1px 6px;">${unreadCount} new</span>
+                  <span class="badge ${unreadCount > 0 ? 'badge--danger' : 'badge--neutral'}" style="font-size: 12px; padding: 1px 6px;">${unreadCount} new</span>
                 </div>
-                ${unreadCount > 0 ? `<button type="button" data-clear-all-notifs style="background: none; border: none; font-size: 11px; font-weight: 600; color: var(--color-primary); cursor: pointer; padding: 0;">Mark all as read</button>` : ''}
+                ${unreadCount > 0 ? `<button type="button" data-clear-all-notifs style="background: none; border: none; font-size: 12px; font-weight: 600; color: var(--color-primary); cursor: pointer; padding: 0;">Mark all as read</button>` : ''}
               </div>
               <div class="notif-dropdown__list" style="max-height: 340px; overflow-y: auto;">
                 ${notifItemsHTML}
               </div>
               <div style="padding: 10px 16px; border-top: 1px solid var(--color-border); background: var(--color-bg-alt, #f8fafc); text-align: center;">
-                <a href="${pagePath('appointments')}" style="font-size: 11.5px; font-weight: 600; color: var(--color-primary); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                <a href="${pagePath('appointments')}" style="font-size: 12px; font-weight: 600; color: var(--color-primary); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px;">
                   ${icon('calendar')} View All Appointments & Vitals
                 </a>
               </div>
@@ -40151,17 +41961,17 @@
           <!-- DASHBOARD HEADER GOOGLE USER PROFILE & NGO WORKSPACE -->
           <div class="topbar-profile" style="display:flex; align-items:center; gap:12px; position: relative;">
             <button class="topbar-profile__trigger" data-profile-menu type="button" aria-haspopup="true" aria-expanded="false" style="display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:20px; border:1px solid var(--color-border); background:var(--color-bg); cursor: pointer;">
-              ${photoURL ? `<img src="${escapeHTML$1(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:700;">${userInitials}</span>`}
+              ${photoURL ? `<img src="${escapeHTML$1(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size: 12px; font-weight:700;">${userInitials}</span>`}
               <span class="topbar-profile__name" style="font-weight:600; font-size:13px;">${escapeHTML$1(displayName)}</span>
               ${icon('chevronDown')}
             </button>
             <div class="dropdown" hidden data-profile-dropdown style="position: absolute; top: calc(100% + 8px); right: 0; width: 240px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 12px 32px -4px rgba(0,0,0,0.15); z-index: 1000; overflow: hidden;">
               <div style="padding:12px 14px; border-bottom:1px solid var(--color-border); font-size:12px;">
                 <div style="font-weight:700; color:var(--color-text);">${escapeHTML$1(displayName)}</div>
-                <div style="color:var(--color-text-muted); font-size:11px; margin-top:2px;">${escapeHTML$1(email)}</div>
-                <div style="margin-top:6px; font-size:11px;"><span class="badge badge--success">${term('workspaceBadge')}: ${escapeHTML$1(ngoName)}</span></div>
+                <div style="color:var(--color-text-muted); font-size: 12px; margin-top:2px;">${escapeHTML$1(email)}</div>
+                <div style="margin-top:6px; font-size: 12px;"><span class="badge badge--success">${term('workspaceBadge')}: ${escapeHTML$1(ngoName)}</span></div>
               </div>
-              <a class="dropdown__item" href="${pagePath('settings')}">${icon('settings')}Account & Google Workspace</a>
+              <a class="dropdown__item" href="${pagePath('settings')}">${icon('settings')}Settings</a>
               <div class="divider" style="margin: 4px 0; border-top: 1px solid var(--color-border);"></div>
               <button class="dropdown__item" type="button" data-sign-out style="width: 100%; border: none; background: none; text-align: left; cursor: pointer; padding: 10px 14px; display: flex; align-items: center; gap: 8px; color: var(--color-danger); font-size: 12.5px; font-weight: 600;">${icon('lock')}Sign out</button>
             </div>
@@ -40214,7 +42024,7 @@
     ${statCard('Prescriptions', medicinesCount.toLocaleString(), 'pill', 'violet')}
     ${statCard('Uploaded Documents', uploadedDocsCount.toLocaleString(), 'file', 'cyan')}
   </div>
-  <div style="margin-top: 20px;">
+  <div>
     ${calendarCard()}
   </div>`);
     }
@@ -40233,7 +42043,7 @@
     <section class="login-panel">
       <div class="card login-card">
         <div class="login-card__hero" aria-hidden="true">
-          <div class="login-card__hero-icon">${icon('stethoscope')}</div>
+          <svg class="login-card__logo" viewBox="0 0 266.8 169.1"><use href="/assets/brand/mark.svg?v=1#mark"/></svg>
         </div>
         <h1>Welcome back</h1>
         <p>Sign in to your family's or home's health records</p>
@@ -40266,11 +42076,11 @@
     function childrenPage() {
       const children = getChildren();
       const totalItems = children.length;
-      const itemsPerPage = 5;
+      const itemsPerPage = 25;
       const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
       const paginated = children.slice(0, itemsPerPage);
 
-      return shell('children', `${heading('Children', 'Search, monitor, and manage every child health record in one place.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
+      return shell('children', `${heading('Children', 'Search, monitor, and manage every child health record in one place.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button" href="${pagePath('camp')}">${icon('heartPulse')}Medical camp entry</a><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
   <section class="card"><div class="table-toolbar"><label class="input-group table-toolbar__search">${icon('search')}<input class="input" id="child-search" type="search" placeholder="Search name, guardian, phone, ID…" aria-label="Search children"></label><div class="table-toolbar__actions"><button class="button button--sm" type="button" data-filter-toggle>${icon('filter')}Filters</button><button class="icon-button tooltip" data-tooltip="Column visibility" type="button" aria-label="Change visible columns" data-column-visibility-toggle>${icon('settings')}</button></div></div><div class="filter-row" hidden data-filter-row><label class="field"><span class="field__label">Status</span><select class="select" data-filter-status><option value="">All statuses</option><option>Active</option><option>Pending</option><option>Verified</option></select></label><label class="field"><span class="field__label">Blood group</span><select class="select" data-filter-blood><option value="">All groups</option><option>A+</option><option>B+</option><option>O+</option><option>AB+</option><option>A-</option><option>B-</option><option>O-</option><option>AB-</option></select></label><button class="button button--ghost button--sm" type="button" data-clear-filters>Clear filters</button></div><div class="data-table-wrap"><table class="data-table"><thead>${childTableHeaders()}</thead><tbody id="child-table-body">${childRows(paginated)}</tbody></table></div><footer class="pagination"><span id="child-count">${totalItems} children (Page 1 of ${totalPages})</span><div class="pagination__buttons"><button class="button button--sm" id="btn-prev" disabled>${icon('chevronLeft')}Previous</button><button class="button button--sm" id="btn-next" ${totalPages <= 1 ? 'disabled' : ''}>Next${icon('chevronRight')}</button></div></footer></section>`);
     }
 
@@ -40300,14 +42110,14 @@
       } else {
         docsHTML = `<div class="document-grid">${docs.map((d, idx) => `
       <article class="card document-card" style="position:relative;">
-        <button class="icon-button tooltip" data-tooltip="Delete document" type="button" data-delete-doc-id="${d.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
+        <button class="icon-button tooltip" data-tooltip="Delete document" aria-label="Delete ${escapeHTML$1(d.name || 'document')}" type="button" data-delete-doc-id="${d.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
           ${icon('trash')}
         </button>
         <div class="document-card__body" style="padding:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-right:24px; gap:8px;">
             <h3 style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML$1(d.name || d.title || 'Medical Document')}</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size:11px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
               <span class="badge badge--success">${d.status || 'Verified'}</span>
             </div>
           </div>
@@ -40425,6 +42235,8 @@
         </div>
       </section>
 
+      ${growthStandardsCardHTML(child, growth)}
+
       <!-- Editable Health Summary & Growth Form -->
       <section class="card" id="child-growth-editor-card">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -40449,7 +42261,7 @@
                   ${icon('calendar')}
                 </span>
                 <div>
-                  <label style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">
+                  <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">
                     Measurement Date Reference *
                   </label>
                   <input class="input" type="date" name="date" id="growth-input-date" value="${defaultDate}" required style="padding: 4px 8px; font-size: 13px; font-weight: 600; width: 175px;">
@@ -40586,12 +42398,12 @@
 
       const activeTab = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('chm_active_profile_tab')) || 'overview';
 
-      return shell('child-profile', `${heading('Child Health Profile', 'A complete, well-organized health record for this child.', `<button class="button" type="button" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML$1(child.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button" type="button" data-profile-print>${icon('printer')}Print profile</button><button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>`)}
+      return shell('child-profile', `${heading('Child Health Profile', 'A complete, well-organized health record for this child.', `<button class="button" type="button" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML$1(child.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>`)}
   <section class="card">
     <div class="profile-header">
       <span class="profile-header__avatar">${initials(child.name)}</span>
       <div class="profile-header__copy">
-        <h1>${escapeHTML$1(child.name)}</h1>
+        <h2>${escapeHTML$1(child.name)}</h2>
         <p>${child.id} · ${age ? age + ' old' : 'Age unknown'}</p>
         <div class="profile-header__meta">
           ${statusBadge(child.status)}
@@ -40599,6 +42411,7 @@
           <span class="badge badge--blue">Blood: ${escapeHTML$1(child.blood || 'Unknown')}</span>
           ${hs.flags.length ? `<span class="badge badge--warning">${hs.flags.join(', ')}</span>` : ''}
         </div>
+        ${printButtonsHTML(child.id)}
       </div>
       <div class="profile-header__actions">
         <button class="icon-button tooltip" type="button" data-tooltip="More actions" aria-label="More actions">${icon('more')}</button>
@@ -40612,6 +42425,7 @@
           Clinical &amp; Sheet Sync
         </button>
         <button class="tab ${activeTab === 'growth' ? 'tab--active' : ''}" type="button" data-profile-tab="growth">Growth</button>
+        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Documents (${docs.length})</button>
       </div>
     </div>
@@ -40623,7 +42437,7 @@
       <section class="card">
         <header class="card__header">
           <div><h2 class="card__title">Personal information</h2><p class="card__caption">Core child details</p></div>
-          <button class="icon-button icon-button--small" type="button" data-edit="${child.id}">${icon('pencil')}</button>
+          <button class="icon-button icon-button--small" type="button" data-edit="${child.id}" aria-label="Edit details">${icon('pencil')}</button>
         </header>
         <div class="card__body">
           <div class="detail-list">
@@ -40715,6 +42529,11 @@
     <!-- GROWTH TAB -->
     <div data-tab-panel="growth" style="${activeTab === 'growth' ? 'display: block;' : 'display: none;'}">
       ${growthHTML}
+    </div>
+
+    <!-- VACCINATIONS TAB -->
+    <div data-tab-panel="vaccines" style="${activeTab === 'vaccines' ? 'display: block;' : 'display: none;'}">
+      ${vaccinationPanelHTML(child)}
     </div>
 
     <!-- DOCUMENTS TAB -->
@@ -40873,7 +42692,7 @@
       const totalDays = Math.max(1, Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)));
       const elapsed = Math.max(0, Math.ceil((now - startDate) / (1000 * 60 * 60 * 24)));
       const pct = Math.min(100, Math.round((elapsed / totalDays) * 100));
-      return `<article class="card document-card card--interactive"><div class="document-card__body" style="padding:14px"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px"><h3 style="font-size:14px; font-weight:600; margin:0">${escapeHTML$1(m.medicineName)}</h3>${statusBadge(m.status)}</div><p style="font-size:13px; color:var(--color-text-muted); margin:0 0 4px">${escapeHTML$1(m.childName || '—')} · ${escapeHTML$1(m.dosage)}</p><p style="font-size:12px; color:var(--color-text-muted); margin:0 0 8px">${escapeHTML$1(m.frequency)} · ${m.startDate} → ${m.endDate}</p><div class="progress" style="height:6px"><div class="progress__bar" style="width:${pct}%; background:${m.status === 'Completed' ? 'var(--color-success)' : 'var(--color-primary)'}"></div></div><span style="font-size:11px; color:var(--color-text-muted)">${pct}% complete</span></div></article>`;
+      return `<article class="card document-card card--interactive"><div class="document-card__body" style="padding:14px"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px"><h3 style="font-size:14px; font-weight:600; margin:0">${escapeHTML$1(m.medicineName)}</h3>${statusBadge(m.status)}</div><p style="font-size:13px; color:var(--color-text-muted); margin:0 0 4px">${escapeHTML$1(m.childName || '—')} · ${escapeHTML$1(m.dosage)}</p><p style="font-size:12px; color:var(--color-text-muted); margin:0 0 8px">${escapeHTML$1(m.frequency)} · ${m.startDate} → ${m.endDate}</p><div class="progress" style="height:6px"><div class="progress__bar" style="width:${pct}%; background:${m.status === 'Completed' ? 'var(--color-success)' : 'var(--color-primary)'}"></div></div><span style="font-size: 12px; color:var(--color-text-muted)">${pct}% complete</span></div></article>`;
     }).join('')}</div>`;
       }
 
@@ -40909,17 +42728,17 @@
         contentHTML = `<div class="document-grid" id="document-grid">
       ${docs.map((doc, idx) => `
         <article class="card document-card card--interactive" data-document-idx="${idx}" data-doc-id="${doc.id || ''}" data-child-name="${(doc.child || doc.childName || doc.student || '').toLowerCase()}" data-document="${(doc.name || '').toLowerCase()} ${(doc.child || doc.childName || doc.student || '').toLowerCase()}" style="position:relative;">
-          <button class="icon-button tooltip" data-tooltip="Delete document" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
+          <button class="icon-button tooltip" data-tooltip="Delete document" aria-label="Delete ${escapeHTML$1(doc.name || 'document')}" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
             ${icon('trash')}
           </button>
           <div class="document-card__preview" style="position:relative; width:100%; height:140px; overflow:hidden; background:var(--color-bg-alt); display:flex; align-items:center; justify-content:center; border-radius:6px;">
-            ${doc.image || doc.fileData ? `<img src="${doc.image || doc.fileData}" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;" />` : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);">${icon('file')}<span style="font-size:11px;">Cloud Document</span></div>`}
+            ${doc.image || doc.fileData ? `<img src="${doc.image || doc.fileData}" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;" />` : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);">${icon('file')}<span style="font-size: 12px;">Cloud Document</span></div>`}
           </div>
           <div class="document-card__body" style="padding-top:12px;">
             <div class="document-card__title-line" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <h2 class="document-card__title" style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML$1(doc.name)}</h2>
               <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size:11px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
                 ${statusBadge(doc.status || 'Verified')}
               </div>
             </div>
@@ -40972,14 +42791,14 @@
       return shell('reports', `${heading('Health reports & analytics', 'Summary of children\u2019s health status and clinical records.', `<button class="button" type="button" data-report-print>${icon('printer')}Print summary</button>`)}
   <div class="report-grid section-gap"><article class="card report-card"><span class="eyebrow">Children</span><div class="report-card__value">${total}</div><p class="report-card__caption">total children registered</p></article><article class="card report-card"><span class="eyebrow">Healthy</span><div class="report-card__value">${total - flaggedCount}</div><p class="report-card__caption">${healthyPct}% with optimal health</p></article><article class="card report-card"><span class="eyebrow">Health Records</span><div class="report-card__value">${getHealthRecords().length}</div><p class="report-card__caption">lab test reports on file</p></article></div>
 
-  <section class="card section-gap" style="margin-top: 24px;">
+  <section class="card section-gap">
     <header class="card__header">
       <div>
         <h2 class="card__title">NGO Health Platform Executive Summary</h2>
         <p class="card__caption">Health status and checkup coverage, as of ${formatDate(new Date())}</p>
       </div>
     </header>
-    <div class="card__body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 20px 0;">
+    <div class="card__body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 20px 24px;">
       <div>
         <h3 style="font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; color: var(--color-primary);">
           ${icon('heartPulse')} Health Status Overview
@@ -41026,7 +42845,7 @@
       const dateRangeReportUrl = getDateRangeReportUrl();
       const bloodTestSheetUrl = getBloodTestSheetUrl();
 
-      return shell('settings', `${heading('Settings & Google Workspace', 'Manage platform configuration and Google Sheets synchronization.')}
+      return shell('settings', `${heading('Settings', 'Manage platform configuration and Google Sheets synchronization.')}
   <div class="settings-layout">
     <nav class="card settings-nav" aria-label="Settings sections" style="align-self: flex-start; height: fit-content; min-height: auto; padding: 12px;">
       <button type="button" class="active">Google Workspace</button>
@@ -41039,7 +42858,7 @@
         <!-- Google Sheets Live Sync Highlight Card (TOP) -->
         <div class="card" style="padding: 20px; border: 2px solid ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-border)'}; background: var(--color-bg); grid-column: 1 / -1; border-radius: 8px; box-shadow: 0 4px 12px ${isTokenExpired ? 'rgba(234, 67, 53, 0.08)' : 'rgba(15, 157, 88, 0.08)'};">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <b style="font-size: 16px; font-weight: 700; color: ${isTokenExpired ? '#ea4335' : '#0F9D58'}; display: flex; align-items: center; gap: 10px;">
+            <b style="font-size: 16px; font-weight: 700; color: ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-text)'}; display: flex; align-items: center; gap: 10px;">
               ${icon('googleSheets')}
               Google Sheets Live Sync
             </b>
@@ -41127,7 +42946,7 @@
 
             ${isConnected && !isTokenExpired ? `
               <button class="button button--ghost" type="button" data-sync-from-sheets style="font-weight: 600; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                ${icon('rotate')} Pull from Sheets
+                ${icon('rotate')} Sync from Sheets
               </button>
             ` : ''}
 
@@ -41141,9 +42960,16 @@
 
         <div class="card gemini-card" id="ask-ayusha" data-gemini-card hidden></div>
 
+        ${yourDataCardHTML([
+          { label: isFamilySpace() ? 'Family Members sheet' : 'Master Directory sheet', url: masterSheetUrl },
+          { label: 'Medical Records sheet', url: clinicalSheetUrl },
+          { label: 'Monthly Checkup Register', url: isFamilySpace() ? '' : monthlySheetUrl },
+          { label: 'Blood Test Reports', url: bloodTestSheetUrl }
+        ])}
+
         ${invitesCardHTML()}
 
-        <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg);">
+        <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg); grid-column: 1 / -1;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>
             <span class="badge badge--success">${escapeHTML$1(session.role || 'Admin')}</span>
@@ -41208,7 +43034,7 @@
                       <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1a73e8; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
                       <div>
                         <strong style="font-size:13.5px; display:block; color:var(--color-text);">${escapeHTML$1(personLabel(a.childName) || term('person'))}</strong>
-                        <span style="font-size:11px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
+                        <span style="font-size: 12px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
                       </div>
                     </div>
                   </td>
@@ -41220,15 +43046,15 @@
                   <td>
                     <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text);">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#70757a" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                      <span>${escapeHTML$1(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size:11px; color:var(--color-text-muted);">${escapeHTML$1(a.specialty)}</span>` : ''}</span>
+                      <span>${escapeHTML$1(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML$1(a.specialty)}</span>` : ''}</span>
                     </div>
                   </td>
                   <td>
                     <div style="font-size:13px; font-weight:600; color:var(--color-text);">${formattedDate}</div>
-                    <div style="font-size:11.5px; color:var(--color-text-muted);">${formattedTime}</div>
+                    <div style="font-size: 12px; color:var(--color-text-muted);">${formattedTime}</div>
                   </td>
                   <td>
-                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size:10px; font-weight:700;">
+                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size: 12px; font-weight:700;">
                       ${currentStatus}
                     </span>
                   </td>
@@ -41259,6 +43085,7 @@
     ${statCard('Completed', completedCount.toLocaleString(), 'check', 'green')}
   </div>
   ${calendarCard()}
+  ${checkupPlanCardHTML()}
   <div style="margin-top: 20px;">
     <section class="card">
       <header class="card__header">
@@ -41311,6 +43138,7 @@
         'child_profile': childProfilePage,
         'register-child': registerChildPage,
         documents: documentsPage,
+        camp: () => shell('camp', campEntryContent()),
         reports: reportsPage,
         settings: settingsPage,
         growth: growthPage,
@@ -41485,16 +43313,16 @@
 
         if (itemType === 'student') {
           iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
-          badgeHtml = `<span class="badge badge--primary" style="font-size:10px; padding:2px 8px; border-radius:10px;">${term('searchBadge')}</span>`;
+          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${term('searchBadge')}</span>`;
         } else if (itemType === 'appointment') {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
-          badgeHtml = `<span class="badge badge--primary" style="font-size:10px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
+          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
         } else if (itemType === 'alert') {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
-          badgeHtml = `<span class="badge badge--danger" style="font-size:10px; padding:2px 8px; border-radius:10px;">Attention</span>`;
+          badgeHtml = `<span class="badge badge--danger" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Attention</span>`;
         } else {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cmd">${item.iconSvg || '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>'}</div>`;
-          badgeHtml = `<span class="badge badge--neutral" style="font-size:10px; padding:2px 8px; border-radius:10px;">${item.badge || 'Action'}</span>`;
+          badgeHtml = `<span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.badge || 'Action'}</span>`;
         }
 
         return `
@@ -41539,9 +43367,9 @@
           <div class="spotlight-preview-avatar">${initials(item.name)}</div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">${term('searchBadgeCaps')}</span>
-              <span class="badge ${statusClass}" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
-              <span style="font-size:11px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${term('searchBadgeCaps')}</span>
+              <span class="badge ${statusClass}" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
+              <span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
             </div>
             <h3 style="margin:0; font-size:18px; font-weight:700; color:var(--color-text); line-height:1.2;">${escapeHTML$1(item.name)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${term('searchProfileLabel')}</div>
@@ -41592,8 +43420,8 @@
           </div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
-              <span class="badge badge--neutral" style="font-size:10px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
+              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
             </div>
             <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML$1(item.childName)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${item.date} • ${item.time || '10:00 AM'}</div>
@@ -41601,7 +43429,7 @@
         </div>
 
         <div class="spotlight-preview-notes-box">
-          <div style="font-size:11px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:4px;">Clinical Notes</div>
+          <div style="font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:4px;">Clinical Notes</div>
           <div style="font-size:12.5px; color:var(--color-text); line-height:1.4;">${escapeHTML$1(item.notes || 'No specific clinical instructions provided.')}</div>
         </div>
 
@@ -41623,7 +43451,7 @@
         </div>
         <div style="min-width:0; flex:1;">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span class="badge badge--neutral" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.badge || 'Quick Command'}</span>
+            <span class="badge badge--neutral" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.badge || 'Quick Command'}</span>
           </div>
           <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML$1(item.title)}</h3>
           <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${escapeHTML$1(item.subtitle)}</div>
@@ -42281,7 +44109,6 @@
           userAgent: navigator.userAgent,
           width: window.innerWidth,
           height: window.innerHeight,
-          theme: document.body.classList.contains('theme-dark') ? 'dark' : 'light',
           online: navigator.onLine
         }),
         error: lastError,
@@ -44203,6 +46030,15 @@
      */
 
 
+    /** First name of the oldest person on the roll (usually a parent in a family space): the one a year-to-year question is about. */
+    function comparisonPerson() {
+      try {
+        const people = getChildren().filter(c => c && String(c.name || '').trim());
+        people.sort((a, b) => String(a.dob || '9999').localeCompare(String(b.dob || '9999')));
+        return people.length ? String(people[0].name).trim() : '';
+      } catch (e) { return ''; }
+    }
+
     /** Ready-made report questions (the "3–4 reporting prompts"). */
     function reports() {
       const family = isFamilySpace();
@@ -44212,7 +46048,10 @@
         { icon: 'ruler', label: 'Growth', detail: 'Height and weight, last month', prompt: `For every ${person}, show the height and weight change over the last one month.` },
         { icon: 'stethoscope', label: 'Checkups', detail: `Who has had no checkup in 6 months`, prompt: `Which ${people} have had no checkup in the last 6 months?` },
         family
-          ? { icon: 'activity', label: 'Year to year', detail: 'Each test against a year earlier', prompt: 'For each family member, compare their latest blood test results with their results from about a year earlier. For each test give both values with their dates and the change.' }
+          ? (() => {
+            const who = comparisonPerson();
+            return { icon: 'activity', label: 'Year to year', detail: 'Each test across report dates', prompt: who ? `Compare ${who}\u2019s blood tests year to year` : 'Compare each family member\u2019s blood tests year to year' };
+          })()
           : { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
         { icon: 'calendar', label: 'Appointments', detail: 'Visits coming up in the next 30 days', prompt: 'What appointments are coming up in the next 30 days?' }
       ];
@@ -45516,7 +47355,7 @@
     /** Column the children table is sorted by; null keeps the saved (drag-and-drop) order. */
     let activeSort = null;
     let currentPage = 1;
-    const itemsPerPage = 5;
+    const itemsPerPage = 25;
     let page = 'dashboard';
     let lastSilentPullTime = 0;
 
@@ -45606,7 +47445,7 @@
         applyColumnVisibility();
         initFormListeners();
         if (page === 'child-profile') applyReportPrefill();
-        if (page === 'settings') { initGeminiCard(); initInvitesCard(); }
+        if (page === 'settings') { initGeminiCard(); initInvitesCard(); initYourDataCard(); }
         if (page === 'dashboard' && isFamilySpace()) {
           maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
         }
@@ -45621,7 +47460,7 @@
             lastSilentPullTime = now;
             pullChildrenFromGoogleSheets({ silent: true }).then(res => {
               if (res && res.success && res.addedCount > 0) {
-                updateChildTable();
+                updateChildTable(undefined, itemsPerPage);
               }
             }).catch(() => {});
           }
@@ -45922,16 +47761,6 @@
       if (target.closest('[data-open-sidebar]')) { document.querySelector('.app-shell')?.classList.add('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = false; }
       if (target.closest('[data-close-sidebar]')) { document.querySelector('.app-shell')?.classList.remove('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = true; }
 
-      // Dynamic Day/Dark Theme toggle
-      const themeBtn = target.closest('[data-theme-toggle]');
-      if (themeBtn) {
-        event.preventDefault();
-        const isDark = !document.body.classList.contains('theme-dark');
-        setTheme(isDark);
-        toast(isDark ? 'Dark Theme Activated' : 'Light Theme Activated', `Switched workspace display mode.`);
-        return;
-      }
-
       // Notifications dropdown toggle
       const notifBtn = target.closest('[data-notifications]');
       if (notifBtn) {
@@ -45960,7 +47789,7 @@
             itemEl.style.opacity = '0.5';
             dismissAlertBtn.replaceWith(Object.assign(document.createElement('span'), {
               textContent: 'Dismissed',
-              style: 'font-size:10px; color:var(--color-text-muted);'
+              style: 'font-size: 12px; color:var(--color-text-muted);'
             }));
           }
           const activeUnread = getAlerts().filter(a => !a.dismissed).length;
@@ -46000,7 +47829,7 @@
         document.querySelectorAll('[data-dismiss-alert-id]').forEach(btn => {
           btn.replaceWith(Object.assign(document.createElement('span'), {
             textContent: 'Dismissed',
-            style: 'font-size:10px; color:var(--color-text-muted);'
+            style: 'font-size: 12px; color:var(--color-text-muted);'
           }));
         });
         document.querySelectorAll('[data-notif-item-id]').forEach(el => el.style.opacity = '0.5');
@@ -46323,7 +48152,7 @@
             if (renderCurrentPage) {
               renderCurrentPage();
             } else {
-              updateChildTable(res.children || getChildren());
+              updateChildTable(res.children || getChildren(), itemsPerPage);
             }
           }
         }).catch(() => {
@@ -46419,7 +48248,7 @@
           <p style="margin-bottom:12px; font-size:12px; color:var(--color-text-muted);">Toggle columns or reorder them by dragging column headers in the table.</p>
           ${formHTML}
           <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--color-text-muted);">Want default view?</span>
+            <span style="font-size: 12px; color:var(--color-text-muted);">Want default view?</span>
             <button class="button button--ghost button--sm" type="button" id="btn-reset-columns-layout" style="font-size:12px; color:var(--color-primary);">Reset layout</button>
           </div>
         </div>`,
@@ -46471,7 +48300,7 @@
             if (typeof renderCurrentPage === 'function') {
               renderCurrentPage();
             } else {
-              updateChildTable(getChildren());
+              updateChildTable(getChildren(), itemsPerPage);
             }
           }
         });
@@ -46672,7 +48501,7 @@
           const profileContainer = document.querySelector('.profile-tab-content-container');
           if (profileContainer) {
             const panels = Array.from(profileContainer.querySelectorAll('[data-tab-panel]'));
-            const panelNames = ['overview', 'clinical', 'growth', 'documents'];
+            const panelNames = ['overview', 'clinical', 'growth', 'vaccines', 'documents'];
             const selectedPanelName = tabBtn.dataset.profileTab || panelNames[index] || 'overview';
             sessionStorage.setItem('chm_active_profile_tab', selectedPanelName);
             panels.forEach((p) => {
@@ -47454,6 +49283,10 @@
       initLabResultsForm();
       initGeminiConnectActions();
       initInsuranceListeners();
+      initVaccinePanelListeners();
+      initCheckupPlanListeners();
+      initCampEntry();
+      initPrintActions();
       initRevealListeners();
 
       // Child registration form
@@ -47926,15 +49759,102 @@
       });
     }
 
-    function setTheme(isDark) {
-      document.body.classList.toggle('theme-dark', isDark);
-      localStorage.setItem('sample-theme', isDark ? 'dark' : 'light');
-      document.querySelectorAll('[data-theme-toggle] .theme-icon-container').forEach(el => {
-        el.innerHTML = isDark ? icon('sun') : icon('moon');
+    // Dark mode was removed. Forget any saved choice so it cannot linger.
+    try { localStorage.removeItem('sample-theme'); } catch (e) { /* storage unavailable */ }
+
+    // Tooltips. One shared bubble on <body>, so a card, table or drawer that hides its
+    // overflow can no longer cut it off. It sits above the control and flips below when
+    // there is no room, and stays inside the window. Mouse waits a moment; keyboard focus
+    // shows it at once. Touch screens have no hover, so they skip it.
+    const tipEl = document.createElement('div');
+    tipEl.className = 'tooltip-pop';
+    tipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tipEl);
+    let tipTarget = null;
+    let tipTimer = 0;
+    function hideTip() {
+      clearTimeout(tipTimer);
+      tipTarget = null;
+      tipEl.removeAttribute('data-show');
+    }
+    function placeTip(el) {
+      tipEl.textContent = el.getAttribute('data-tooltip');
+      tipEl.style.left = '0px';
+      tipEl.style.top = '0px';
+      const r = el.getBoundingClientRect();
+      const t = tipEl.getBoundingClientRect();
+      const edge = 8;
+      let top = r.top - t.height - edge;
+      if (top < edge) top = r.bottom + edge;
+      const left = Math.max(edge, Math.min(r.left + r.width / 2 - t.width / 2, window.innerWidth - t.width - edge));
+      tipEl.style.left = left + 'px';
+      tipEl.style.top = top + 'px';
+      tipEl.setAttribute('data-show', '1');
+    }
+    function showTip(el, delay) {
+      if (!el.getAttribute('data-tooltip')) return;
+      tipTarget = el;
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => { if (tipTarget === el && el.isConnected) placeTip(el); }, delay);
+    }
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;
+      const el = e.target.closest && e.target.closest('[data-tooltip]');
+      if (el && el !== tipTarget) showTip(el, 350);
+    });
+    document.addEventListener('pointerout', (e) => {
+      const el = e.target.closest && e.target.closest('[data-tooltip]');
+      if (el && !el.contains(e.relatedTarget)) hideTip();
+    });
+    document.addEventListener('focusin', (e) => {
+      const el = e.target.closest && e.target.closest('[data-tooltip]');
+      if (el && e.target.matches && e.target.matches(':focus-visible')) showTip(el, 0);
+    });
+    document.addEventListener('focusout', hideTip);
+    document.addEventListener('pointerdown', hideTip, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+    window.addEventListener('scroll', hideTip, true);
+    window.addEventListener('hashchange', hideTip);
+
+    // Small accessibility and consistency pass over whatever the pages draw. An icon-only button
+    // or link gets a name (from its tooltip, aria-label or title), the same fast tooltip
+    // instead of the slow native one, and a text field with no label gets one from its placeholder.
+    function tidyControls(root) {
+      const scope = root && root.querySelectorAll ? root : document;
+      scope.querySelectorAll('button, a[href], [role="button"]').forEach((el) => {
+        if (el.textContent.trim()) return;
+        const label = el.getAttribute('aria-label') || el.getAttribute('data-tooltip') || el.getAttribute('title') || '';
+        if (!label) return;
+        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', label);
+        if (!el.getAttribute('data-tooltip')) el.setAttribute('data-tooltip', label);
+        if (el.hasAttribute('title')) el.removeAttribute('title');
+      });
+      scope.querySelectorAll('input[data-combobox-input]').forEach((el) => {
+        if (el.getAttribute('aria-label') || (el.labels && el.labels.length)) return;
+        const field = el.closest('.field');
+        const text = field && field.querySelector('.field__label, label');
+        const label = (text && text.textContent.trim()) || el.getAttribute('placeholder') || '';
+        if (label) el.setAttribute('aria-label', label.replace(/\.{3}$/, ''));
       });
     }
+    let tidyQueued = false;
+    new MutationObserver(() => {
+      if (tidyQueued) return;
+      tidyQueued = true;
+      requestAnimationFrame(() => { tidyQueued = false; tidyControls(document); });
+    }).observe(document.body, { childList: true, subtree: true });
+    tidyControls(document);
 
-    setTheme(localStorage.getItem('sample-theme') === 'dark');
+    // A document card whose preview file is missing shows the plain placeholder instead of
+    // the browser's broken-image icon.
+    document.addEventListener('error', (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.closest('.document-card__preview')) return;
+      const box = document.createElement('div');
+      box.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);';
+      box.innerHTML = icon('file') + '<span style="font-size: 12px;">Preview not available</span>';
+      img.replaceWith(box);
+    }, true);
 
     let currentSpotlightTab = 'all';
     let currentSpotlightIndex = 0;
@@ -48110,7 +50030,7 @@
       const start = (currentPage - 1) * itemsPerPage;
       const paginated = children.slice(start, start + itemsPerPage);
 
-      updateChildTable(paginated);
+      updateChildTable(paginated, itemsPerPage);
 
       const countSpan = document.getElementById('child-count');
       if (countSpan) {

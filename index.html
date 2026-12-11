@@ -5,16 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Ayusha Health: health records for families and children's homes, with reports, checkups and documents kept in your own Google Workspace." />
     <title>Welcome to AyushaHealth</title>
+    <link rel="icon" href="/assets/brand/favicon.svg?v=1" type="image/svg+xml" />
+    <link rel="icon" href="/assets/brand/favicon-32.png?v=1" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v=1" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/global.css?v=3.0.0" />
-    <link rel="stylesheet" href="css/layout.css?v=3.0.0" />
-    <link rel="stylesheet" href="css/components.css?v=3.2.0" />
-    <link rel="stylesheet" href="css/pages.css?v=3.8.0" />
+    <link rel="stylesheet" href="css/global.css?v=3.1.0" />
+    <link rel="stylesheet" href="css/layout.css?v=3.3.0" />
+    <link rel="stylesheet" href="css/components.css?v=3.6.0" />
+    <link rel="stylesheet" href="css/pages.css?v=3.12.0" />
     <link rel="stylesheet" href="css/animations.css?v=3.2.0" />
-    <link rel="stylesheet" href="css/ask.css?v=4.3.0" />
-    <link rel="stylesheet" href="css/responsive.css?v=3.0.2" />
+    <link rel="stylesheet" href="css/ask.css?v=4.4.0" />
+    <link rel="stylesheet" href="css/responsive.css?v=3.2.2" />
+    <link rel="stylesheet" href="css/print.css?v=1" />
     <style>
       /* Critical preloader & route progress bar styles (rendered immediately in first paint) */
       .global-progress-bar {
@@ -59,214 +63,62 @@
         text-align: center;
         animation: initialPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
-      /* Typewriter Animation (from Uiverse.io by Nawsome) */
+      /* Door-frame growth marks: the pencil lines parents draw on a door frame as a child grows.
+         They are drawn one after another, each step smaller than the last, then start again. */
       .initial-loader__typewriter-box {
         position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 96px;
+        height: 104px;
         margin: 0 0 20px;
       }
-      .typewriter {
-        --blue: #5C86FF;
-        --blue-dark: #275EFE;
-        --key: #fff;
-        --paper: #EEF0FD;
-        --text: #D3D4EC;
-        --tool: #FBC56C;
-        --duration: 3s;
-        position: relative;
-        -webkit-animation: bounce05 var(--duration) linear infinite;
-        animation: bounce05 var(--duration) linear infinite;
-      }
-      .typewriter .slide {
-        width: 92px;
-        height: 20px;
-        border-radius: 3px;
-        margin-left: 14px;
-        transform: translateX(14px);
-        background: linear-gradient(var(--blue), var(--blue-dark));
-        -webkit-animation: slide05 var(--duration) ease infinite;
-        animation: slide05 var(--duration) ease infinite;
-      }
-      .typewriter .slide:before, .typewriter .slide:after,
-      .typewriter .slide i:before {
-        content: "";
+      .growth {
         position: absolute;
-        background: var(--tool);
-      }
-      .typewriter .slide:before {
-        width: 2px;
-        height: 8px;
-        top: 6px;
-        left: 100%;
-      }
-      .typewriter .slide:after {
-        left: 94px;
-        top: 3px;
-        height: 14px;
-        width: 6px;
-        border-radius: 3px;
-      }
-      .typewriter .slide i {
-        display: block;
-        position: absolute;
-        right: 100%;
-        width: 6px;
-        height: 4px;
-        top: 4px;
-        background: var(--tool);
-      }
-      .typewriter .slide i:before {
-        right: 100%;
-        top: -2px;
-        width: 4px;
-        border-radius: 2px;
-        height: 14px;
-      }
-      .typewriter .paper {
-        position: absolute;
-        left: 24px;
-        top: -26px;
-        width: 40px;
-        height: 46px;
-        border-radius: 5px;
-        background: var(--paper);
-        transform: translateY(46px);
-        -webkit-animation: paper05 var(--duration) linear infinite;
-        animation: paper05 var(--duration) linear infinite;
-      }
-      .typewriter .paper:before {
-        content: "";
-        position: absolute;
-        left: 6px;
-        right: 6px;
-        top: 7px;
-        border-radius: 2px;
-        height: 4px;
-        transform: scaleY(0.8);
-        background: var(--text);
-        box-shadow: 0 12px 0 var(--text), 0 24px 0 var(--text), 0 36px 0 var(--text);
-      }
-      .typewriter .keyboard {
-        width: 120px;
-        height: 56px;
-        margin-top: -10px;
-        z-index: 1;
-        position: relative;
-      }
-      .typewriter .keyboard:before, .typewriter .keyboard:after {
-        content: "";
-        position: absolute;
-      }
-      .typewriter .keyboard:before {
-        top: 0;
-        left: 0;
-        right: 0;
+        left: 50%;
         bottom: 0;
-        border-radius: 7px;
-        background: linear-gradient(135deg, var(--blue), var(--blue-dark));
-        transform: perspective(10px) rotateX(2deg);
-        transform-origin: 50% 100%;
+        width: 104px;
+        height: 104px;
+        margin-left: -46px;
+        border-left: 3px solid #cbd5e1;
+        border-radius: 1px;
+        background: repeating-linear-gradient(to top, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent 8px) 0 0 / 8px 100% no-repeat;
       }
-      .typewriter .keyboard:after {
-        left: 2px;
-        top: 25px;
-        width: 11px;
-        height: 4px;
+      .growth i {
+        position: absolute;
+        left: 0;
+        height: 3px;
+        width: 56px;
         border-radius: 2px;
-        box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        -webkit-animation: keyboard05 var(--duration) linear infinite;
-        animation: keyboard05 var(--duration) linear infinite;
+        background: #334155;
+        transform-origin: left center;
+        transform: scaleX(0);
+        animation: growthMark 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+      .growth i b {
+        position: absolute;
+        left: 64px;
+        top: -7px;
+        font: 700 12px/1 "Manrope", system-ui, sans-serif;
+        color: #64748b;
+        white-space: nowrap;
+      }
+      .growth i:nth-child(1) { bottom: 8px;  width: 30px; animation-delay: 0s; }
+      .growth i:nth-child(2) { bottom: 30px; width: 38px; animation-delay: 0.45s; }
+      .growth i:nth-child(3) { bottom: 52px; width: 46px; animation-delay: 0.9s; }
+      .growth i:nth-child(4) { bottom: 70px; width: 54px; animation-delay: 1.35s; }
+      .growth i:nth-child(5) { bottom: 84px; width: 62px; animation-delay: 1.8s; background: #2563eb; }
+      .growth i:nth-child(1) b { left: 40px; } .growth i:nth-child(2) b { left: 48px; }
+      .growth i:nth-child(3) b { left: 56px; } .growth i:nth-child(4) b { left: 64px; }
+      .growth i:nth-child(5) b { left: 72px; color: #2563eb; }
+      @keyframes growthMark {
+        0%   { transform: scaleX(0); opacity: 1; }
+        14%  { transform: scaleX(1); }
+        78%  { transform: scaleX(1); opacity: 1; }
+        92%  { transform: scaleX(1); opacity: 0; }
+        100% { transform: scaleX(0); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .growth i { animation: none; transform: scaleX(1); }
       }
 
-      @keyframes bounce05 {
-        85%, 92%, 100% {
-          transform: translateY(0);
-        }
-        89% {
-          transform: translateY(-4px);
-        }
-        95% {
-          transform: translateY(2px);
-        }
-      }
-
-      @keyframes slide05 {
-        5% {
-          transform: translateX(14px);
-        }
-        15%, 30% {
-          transform: translateX(6px);
-        }
-        40%, 55% {
-          transform: translateX(0);
-        }
-        65%, 70% {
-          transform: translateX(-4px);
-        }
-        80%, 89% {
-          transform: translateX(-12px);
-        }
-        100% {
-          transform: translateX(14px);
-        }
-      }
-
-      @keyframes paper05 {
-        5% {
-          transform: translateY(46px);
-        }
-        20%, 30% {
-          transform: translateY(34px);
-        }
-        40%, 55% {
-          transform: translateY(22px);
-        }
-        65%, 70% {
-          transform: translateY(10px);
-        }
-        80%, 85% {
-          transform: translateY(0);
-        }
-        92%, 100% {
-          transform: translateY(46px);
-        }
-      }
-
-      @keyframes keyboard05 {
-        5%, 12%, 21%, 30%, 39%, 48%, 57%, 66%, 75%, 84% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        9% {
-          box-shadow: 15px 2px 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        18% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 2px 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        27% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 12px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        36% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 12px 0 var(--key), 60px 12px 0 var(--key), 68px 12px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        45% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 2px 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        54% {
-          box-shadow: 15px 0 0 var(--key), 30px 2px 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        63% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 12px 0 var(--key);
-        }
-        72% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 2px 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        81% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 12px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-      }
 
       .initial-loader__title {
         margin: 0 0 6px;
@@ -341,10 +193,8 @@
     <div id="initial-loader" class="initial-loader" aria-label="Loading Ayusha Health">
       <div class="initial-loader__card">
         <div class="initial-loader__typewriter-box">
-          <div class="typewriter">
-            <div class="slide"><i></i></div>
-            <div class="paper"></div>
-            <div class="keyboard"></div>
+          <div class="growth" aria-hidden="true">
+            <i><b>2</b></i><i><b>4</b></i><i><b>6</b></i><i><b>8</b></i><i><b>10</b></i>
           </div>
         </div>
         <div class="initial-loader__title">Ayusha Health</div>
@@ -363,6 +213,6 @@
     <div id="app"></div>
     <div id="modal-root"></div>
     <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
-    <script defer src="js/bundle.js?v=3.27.0"></script>
+    <script defer src="js/bundle.js?v=3.32.1"></script>
   </body>
 </html>

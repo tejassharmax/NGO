@@ -25,10 +25,15 @@ import { bookAppointment, updateCalendarView, renderBookingModalMarkup, renderEv
 import { initCombobox } from './combobox.js';
 import { apiFetch } from './apiClient.js';
 import { initInsuranceListeners } from './insurance.js';
+import { initVaccinePanelListeners } from './vaccinePanel.js';
+import { initCheckupPlanListeners } from './checkupPanel.js';
+import { initCampEntry } from './campEntry.js';
+import { initPrintActions } from './printActions.js';
 import { initRevealListeners, isAdmin } from './reveal.js';
 import { initAssistant } from './assistant.js';
 import { showAccessDenied, rememberInviteFromUrl } from './signup.js';
 import { initInvitesCard } from './invites.js';
+import { initYourDataCard } from './yourData.js';
 import { openBatchUpload } from './batchUpload.js';
 import { maybeShowSetupWizard } from './setupWizard.js';
 
@@ -41,7 +46,7 @@ let assistantStarted = false;
 /** Column the children table is sorted by; null keeps the saved (drag-and-drop) order. */
 let activeSort = null;
 let currentPage = 1;
-const itemsPerPage = 5;
+const itemsPerPage = 25;
 let page = 'dashboard';
 let lastSilentPullTime = 0;
 
@@ -131,7 +136,7 @@ async function drawPage(page, { animate = false, keepScroll = false } = {}) {
     applyColumnVisibility();
     initFormListeners();
     if (page === 'child-profile') applyReportPrefill();
-    if (page === 'settings') { initGeminiCard(); initInvitesCard(); }
+    if (page === 'settings') { initGeminiCard(); initInvitesCard(); initYourDataCard(); }
     if (page === 'dashboard' && isFamilySpace()) {
       maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
     }
@@ -146,7 +151,7 @@ async function drawPage(page, { animate = false, keepScroll = false } = {}) {
         lastSilentPullTime = now;
         pullChildrenFromGoogleSheets({ silent: true }).then(res => {
           if (res && res.success && res.addedCount > 0) {
-            updateChildTable();
+            updateChildTable(undefined, itemsPerPage);
           }
         }).catch(() => {});
       }
@@ -447,16 +452,6 @@ document.addEventListener('click', (event) => {
   if (target.closest('[data-open-sidebar]')) { document.querySelector('.app-shell')?.classList.add('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = false; }
   if (target.closest('[data-close-sidebar]')) { document.querySelector('.app-shell')?.classList.remove('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = true; }
 
-  // Dynamic Day/Dark Theme toggle
-  const themeBtn = target.closest('[data-theme-toggle]');
-  if (themeBtn) {
-    event.preventDefault();
-    const isDark = !document.body.classList.contains('theme-dark');
-    setTheme(isDark);
-    toast(isDark ? 'Dark Theme Activated' : 'Light Theme Activated', `Switched workspace display mode.`);
-    return;
-  }
-
   // Notifications dropdown toggle
   const notifBtn = target.closest('[data-notifications]');
   if (notifBtn) {
@@ -485,7 +480,7 @@ document.addEventListener('click', (event) => {
         itemEl.style.opacity = '0.5';
         dismissAlertBtn.replaceWith(Object.assign(document.createElement('span'), {
           textContent: 'Dismissed',
-          style: 'font-size:10px; color:var(--color-text-muted);'
+          style: 'font-size: 12px; color:var(--color-text-muted);'
         }));
       }
       const activeUnread = getAlerts().filter(a => !a.dismissed).length;
@@ -525,7 +520,7 @@ document.addEventListener('click', (event) => {
     document.querySelectorAll('[data-dismiss-alert-id]').forEach(btn => {
       btn.replaceWith(Object.assign(document.createElement('span'), {
         textContent: 'Dismissed',
-        style: 'font-size:10px; color:var(--color-text-muted);'
+        style: 'font-size: 12px; color:var(--color-text-muted);'
       }));
     });
     document.querySelectorAll('[data-notif-item-id]').forEach(el => el.style.opacity = '0.5');
@@ -848,7 +843,7 @@ document.addEventListener('click', (event) => {
         if (renderCurrentPage) {
           renderCurrentPage();
         } else {
-          updateChildTable(res.children || getChildren());
+          updateChildTable(res.children || getChildren(), itemsPerPage);
         }
       }
     }).catch(() => {
@@ -944,7 +939,7 @@ document.addEventListener('click', (event) => {
           <p style="margin-bottom:12px; font-size:12px; color:var(--color-text-muted);">Toggle columns or reorder them by dragging column headers in the table.</p>
           ${formHTML}
           <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--color-text-muted);">Want default view?</span>
+            <span style="font-size: 12px; color:var(--color-text-muted);">Want default view?</span>
             <button class="button button--ghost button--sm" type="button" id="btn-reset-columns-layout" style="font-size:12px; color:var(--color-primary);">Reset layout</button>
           </div>
         </div>`,
@@ -996,7 +991,7 @@ document.addEventListener('click', (event) => {
         if (typeof renderCurrentPage === 'function') {
           renderCurrentPage();
         } else {
-          updateChildTable(getChildren());
+          updateChildTable(getChildren(), itemsPerPage);
         }
       }
     });
@@ -1197,7 +1192,7 @@ document.addEventListener('click', (event) => {
       const profileContainer = document.querySelector('.profile-tab-content-container');
       if (profileContainer) {
         const panels = Array.from(profileContainer.querySelectorAll('[data-tab-panel]'));
-        const panelNames = ['overview', 'clinical', 'growth', 'documents'];
+        const panelNames = ['overview', 'clinical', 'growth', 'vaccines', 'documents'];
         const selectedPanelName = tabBtn.dataset.profileTab || panelNames[index] || 'overview';
         sessionStorage.setItem('chm_active_profile_tab', selectedPanelName);
         panels.forEach((p) => {
@@ -1979,6 +1974,10 @@ function initFormListeners() {
   initLabResultsForm();
   initGeminiConnectActions();
   initInsuranceListeners();
+  initVaccinePanelListeners();
+  initCheckupPlanListeners();
+  initCampEntry();
+  initPrintActions();
   initRevealListeners();
 
   // Child registration form
@@ -2451,15 +2450,102 @@ function enableColumnResize() {
   });
 }
 
-function setTheme(isDark) {
-  document.body.classList.toggle('theme-dark', isDark);
-  localStorage.setItem('sample-theme', isDark ? 'dark' : 'light');
-  document.querySelectorAll('[data-theme-toggle] .theme-icon-container').forEach(el => {
-    el.innerHTML = isDark ? icon('sun') : icon('moon');
+// Dark mode was removed. Forget any saved choice so it cannot linger.
+try { localStorage.removeItem('sample-theme'); } catch (e) { /* storage unavailable */ }
+
+// Tooltips. One shared bubble on <body>, so a card, table or drawer that hides its
+// overflow can no longer cut it off. It sits above the control and flips below when
+// there is no room, and stays inside the window. Mouse waits a moment; keyboard focus
+// shows it at once. Touch screens have no hover, so they skip it.
+const tipEl = document.createElement('div');
+tipEl.className = 'tooltip-pop';
+tipEl.setAttribute('role', 'tooltip');
+document.body.appendChild(tipEl);
+let tipTarget = null;
+let tipTimer = 0;
+function hideTip() {
+  clearTimeout(tipTimer);
+  tipTarget = null;
+  tipEl.removeAttribute('data-show');
+}
+function placeTip(el) {
+  tipEl.textContent = el.getAttribute('data-tooltip');
+  tipEl.style.left = '0px';
+  tipEl.style.top = '0px';
+  const r = el.getBoundingClientRect();
+  const t = tipEl.getBoundingClientRect();
+  const edge = 8;
+  let top = r.top - t.height - edge;
+  if (top < edge) top = r.bottom + edge;
+  const left = Math.max(edge, Math.min(r.left + r.width / 2 - t.width / 2, window.innerWidth - t.width - edge));
+  tipEl.style.left = left + 'px';
+  tipEl.style.top = top + 'px';
+  tipEl.setAttribute('data-show', '1');
+}
+function showTip(el, delay) {
+  if (!el.getAttribute('data-tooltip')) return;
+  tipTarget = el;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { if (tipTarget === el && el.isConnected) placeTip(el); }, delay);
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType === 'touch') return;
+  const el = e.target.closest && e.target.closest('[data-tooltip]');
+  if (el && el !== tipTarget) showTip(el, 350);
+});
+document.addEventListener('pointerout', (e) => {
+  const el = e.target.closest && e.target.closest('[data-tooltip]');
+  if (el && !el.contains(e.relatedTarget)) hideTip();
+});
+document.addEventListener('focusin', (e) => {
+  const el = e.target.closest && e.target.closest('[data-tooltip]');
+  if (el && e.target.matches && e.target.matches(':focus-visible')) showTip(el, 0);
+});
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', hideTip, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+window.addEventListener('scroll', hideTip, true);
+window.addEventListener('hashchange', hideTip);
+
+// Small accessibility and consistency pass over whatever the pages draw. An icon-only button
+// or link gets a name (from its tooltip, aria-label or title), the same fast tooltip
+// instead of the slow native one, and a text field with no label gets one from its placeholder.
+function tidyControls(root) {
+  const scope = root && root.querySelectorAll ? root : document;
+  scope.querySelectorAll('button, a[href], [role="button"]').forEach((el) => {
+    if (el.textContent.trim()) return;
+    const label = el.getAttribute('aria-label') || el.getAttribute('data-tooltip') || el.getAttribute('title') || '';
+    if (!label) return;
+    if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', label);
+    if (!el.getAttribute('data-tooltip')) el.setAttribute('data-tooltip', label);
+    if (el.hasAttribute('title')) el.removeAttribute('title');
+  });
+  scope.querySelectorAll('input[data-combobox-input]').forEach((el) => {
+    if (el.getAttribute('aria-label') || (el.labels && el.labels.length)) return;
+    const field = el.closest('.field');
+    const text = field && field.querySelector('.field__label, label');
+    const label = (text && text.textContent.trim()) || el.getAttribute('placeholder') || '';
+    if (label) el.setAttribute('aria-label', label.replace(/\.{3}$/, ''));
   });
 }
+let tidyQueued = false;
+new MutationObserver(() => {
+  if (tidyQueued) return;
+  tidyQueued = true;
+  requestAnimationFrame(() => { tidyQueued = false; tidyControls(document); });
+}).observe(document.body, { childList: true, subtree: true });
+tidyControls(document);
 
-setTheme(localStorage.getItem('sample-theme') === 'dark');
+// A document card whose preview file is missing shows the plain placeholder instead of
+// the browser's broken-image icon.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest('.document-card__preview')) return;
+  const box = document.createElement('div');
+  box.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);';
+  box.innerHTML = icon('file') + '<span style="font-size: 12px;">Preview not available</span>';
+  img.replaceWith(box);
+}, true);
 
 let currentSpotlightTab = 'all';
 let currentSpotlightIndex = 0;
@@ -2635,7 +2721,7 @@ function applyTableFilters() {
   const start = (currentPage - 1) * itemsPerPage;
   const paginated = children.slice(start, start + itemsPerPage);
 
-  updateChildTable(paginated);
+  updateChildTable(paginated, itemsPerPage);
 
   const countSpan = document.getElementById('child-count');
   if (countSpan) {

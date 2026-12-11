@@ -187,6 +187,25 @@ const TOOLS = [
     }
   },
   {
+    name: 'compare_lab_results',
+    description: "One person's lab tests lined up across report dates (matched by LOINC code, else by test name): value, unit, the report's own range and direction of change, all computed in code. Use it for year-to-year or over-time comparisons; optionally one test and a date range.",
+    parameters: {
+      type: 'object',
+      properties: {
+        person: { type: 'string', description: 'Name or id' },
+        test: { type: 'string', description: 'Part of a test name or a LOINC code (omit for all tests)' },
+        from: { type: 'string', description: 'YYYY-MM-DD' },
+        to: { type: 'string', description: 'YYYY-MM-DD' }
+      },
+      required: ['person']
+    },
+    run(data, a) {
+      const r = resolveChild(data, a.person || a.child);
+      if (!r.child) return r;
+      return { childId: r.child.id, name: text(r.child.name), ...compareLabs(data, r.child.id, a) };
+    }
+  },
+  {
     name: 'insurance_overview',
     description: 'Insurance status for every child (Active, Upcoming, Expired, or none), with insurer and dates. Optionally only policies expiring within N days.',
     parameters: { type: 'object', properties: { expiring_within_days: { type: 'number' } } },
@@ -246,6 +265,124 @@ const TOOLS = [
   }
 ];
 
+/* ---------- Lab comparison over time (computed here, never by the model) ---------- */
+
+const num = v => { const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+const nameKey = n => text(n).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** The report's own range as numbers: stored low/high, else read from its printed text ("12 - 16", "< 5", "> 40"). */
+function rangeOf(l) {
+  let low = num(l.refLow), high = num(l.refHigh);
+  const ref = text(l.refText);
+  if (low === null && high === null && ref) {
+    let m = ref.match(/(-?\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(-?\d+(?:\.\d+)?)/i);
+    if (m) { low = parseFloat(m[1]); high = parseFloat(m[2]); }
+    else if ((m = ref.match(/(?:<=?|up to|less than)\s*(-?\d+(?:\.\d+)?)/i))) high = parseFloat(m[1]);
+    else if ((m = ref.match(/(?:>=?|more than|greater than)\s*(-?\d+(?:\.\d+)?)/i))) low = parseFloat(m[1]);
+  }
+  return { low, high, text: ref || (low !== null || high !== null ? `${low !== null ? low : ''} - ${high !== null ? high : ''}` : '') };
+}
+
+/** Below / within / above the report's own range; null when it prints none. */
+function positionIn(value, range, flag) {
+  if (value !== null && (range.low !== null || range.high !== null)) {
+    if (range.low !== null && value < range.low) return 'below';
+    if (range.high !== null && value > range.high) return 'above';
+    return 'within';
+  }
+  return { below: 'below', within: 'within', above: 'above' }[flag] || null;
+}
+
+/** How far outside its range a value sits (0 inside); null if there is no range. */
+function distanceOutside(value, range) {
+  if (value === null || (range.low === null && range.high === null)) return null;
+  if (range.low !== null && value < range.low) return range.low - value;
+  if (range.high !== null && value > range.high) return value - range.high;
+  return 0;
+}
+
+const round = n => Math.round(n * 1000) / 1000;
+
+function changeBetween(p, q) {
+  if (p.number === null || q.number === null) return { from: p.date, to: q.date, direction: 'not numeric' };
+  const diff = round(q.number - p.number);
+  const out = { from: p.date, to: q.date, change: diff, percent: p.number !== 0 ? round((diff / Math.abs(p.number)) * 100) : null, direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'unchanged' };
+  if (p.unit && q.unit && p.unit !== q.unit) out.note = 'units differ between the reports';
+  const dp = distanceOutside(p.number, p.range), dq = distanceOutside(q.number, q.range);
+  if (dp !== null && dq !== null) {
+    out.againstOwnRange = dq < dp ? 'towards range' : dq > dp ? 'away from range' : (dq === 0 ? 'within range in both' : 'same distance outside range');
+    if (dp > 0 && dq === 0) out.againstOwnRange = 'moved into range';
+    if (dp === 0 && dq > 0) out.againstOwnRange = 'moved out of range';
+  } else out.againstOwnRange = 'no range on one report';
+  return out;
+}
+
+/** Every lab value for one person, grouped per test across report dates. */
+function compareLabs(data, childId, a = {}) {
+  const rows = [];
+  data.health.filter(h => h.childId === childId && inRange(text(h.date), a.from, a.to)).forEach(h => {
+    const date = text(h.date);
+    (Array.isArray(h.labResults) ? h.labResults : []).forEach(l => {
+      if (text(l.name) && text(l.value)) rows.push({ date, name: text(l.name), loinc: text(l.loinc), loincName: text(l.loincName), value: text(l.value), unit: text(l.unit), range: rangeOf(l), flag: text(l.flag) });
+    });
+    Object.keys(BLOOD_FIELDS).forEach(k => {
+      if (text(h[k])) rows.push({ date, name: BLOOD_FIELDS[k].replace(/\s*\(.*\)$/, ''), loinc: '', loincName: '', value: text(h[k]), unit: (BLOOD_FIELDS[k].match(/\((.*)\)$/) || [])[1] || '', range: { low: null, high: null, text: '' }, flag: '' });
+    });
+  });
+  // A test with a LOINC code on one report and none on another is still one test.
+  const codeByName = new Map();
+  rows.forEach(r => { if (r.loinc && !codeByName.has(nameKey(r.name))) codeByName.set(nameKey(r.name), r.loinc); });
+  const groups = new Map();
+  rows.forEach(r => {
+    const code = r.loinc || codeByName.get(nameKey(r.name)) || '';
+    const key = code ? `loinc:${code}` : `name:${nameKey(r.name)}`;
+    if (!groups.has(key)) groups.set(key, { key, matchedBy: code ? 'LOINC' : 'name', loinc: code, loincName: '', name: r.name, points: [] });
+    const g = groups.get(key);
+    if (r.loincName && !g.loincName) g.loincName = r.loincName;
+    const number = num(r.value);
+    // Two entries on the same date and test: keep the first.
+    if (!g.points.some(p => p.date === r.date)) g.points.push({ date: r.date, value: r.value, number, unit: r.unit, range: r.range, position: positionIn(number, r.range, r.flag) });
+  });
+  const q = nameKey(a.test), qc = text(a.test).toLowerCase();
+  let tests = [...groups.values()].filter(g => !q && !qc ? true : (g.loinc && g.loinc.toLowerCase() === qc) || nameKey(g.name).includes(q) || nameKey(g.loincName).includes(q));
+  tests = tests.map(g => {
+    g.points.sort((x, y) => x.date.localeCompare(y.date));
+    const changes = g.points.slice(1).map((p, i) => changeBetween(g.points[i], p));
+    return {
+      test: g.name, loinc: g.loinc || null, loincName: g.loincName || null, matchedBy: g.matchedBy,
+      reports: g.points.length,
+      values: g.points.map(p => ({ date: p.date, value: p.value, unit: p.unit || null, reportRange: p.range.text || null, againstReportRange: p.position })),
+      changes,
+      overall: g.points.length > 1 ? changeBetween(g.points[0], g.points[g.points.length - 1]) : null
+    };
+  }).sort((x, y) => y.reports - x.reports || x.test.localeCompare(y.test));
+  return {
+    note: "Ranges are the ones printed on each report. 'againstReportRange' and 'againstOwnRange' use only that range.",
+    testCount: tests.length,
+    comparable: tests.filter(t => t.reports > 1).length,
+    tests: tests.slice(0, 80),
+    truncated: tests.length > 80
+  };
+}
+
+/** Text of the comparison for every person, for the model to read beside the blood source (the model never does the sums). */
+function labComparisonText(data) {
+  const parts = [];
+  data.children.forEach(c => {
+    const res = compareLabs(data, c.id).tests.filter(t => t.reports > 1);
+    if (!res.length) return;
+    parts.push(`#### ${text(c.name)} (${c.id})`);
+    res.forEach(t => {
+      const code = t.loinc ? ` [LOINC ${t.loinc}${t.loincName ? ', ' + t.loincName : ''}]` : ' [matched by name]';
+      const vals = t.values.map(v => `${v.value}${v.unit ? ' ' + v.unit : ''} (${v.date}${v.reportRange ? ', report range ' + v.reportRange : ', no range printed'}${v.againstReportRange ? ', ' + v.againstReportRange + ' range' : ''})`).join(' → ');
+      const o = t.overall;
+      const chg = o && o.change !== undefined ? `; overall ${o.direction}${o.direction === 'unchanged' ? '' : ' ' + (o.change > 0 ? '+' : '') + o.change}${o.percent !== null ? ` (${o.percent > 0 ? '+' : ''}${o.percent}%)` : ''}, ${o.againstOwnRange}` : '';
+      parts.push(`- ${t.test}${code}: ${vals}${chg}`);
+    });
+  });
+  return parts.length ? parts.join('\n') : '';
+}
+
 function childName(data, id, fallback) {
   const c = data.children.find(x => x.id === id);
   return c ? text(c.name) : text(fallback);
@@ -288,4 +425,4 @@ function runTool(data, name, args) {
   }
 }
 
-module.exports = { TOOLS, runTool, toolData, today, ageYears };
+module.exports = { TOOLS, runTool, toolData, today, ageYears, compareLabs, labComparisonText };

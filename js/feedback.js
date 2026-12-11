@@ -96,7 +96,6 @@ function currentContext({ bug = false } = {}) {
       userAgent: navigator.userAgent,
       width: window.innerWidth,
       height: window.innerHeight,
-      theme: document.body.classList.contains('theme-dark') ? 'dark' : 'light',
       online: navigator.onLine
     }),
     error: lastError,

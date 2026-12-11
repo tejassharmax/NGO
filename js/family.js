@@ -11,11 +11,15 @@
 
 import { icon, initials, pagePath, escapeHTML, formatDate } from './utils.js';
 import { getChildren, getChild, getUploadedDocs, getAppointments, getGrowthRecords, getHealthRecords, calculateAge } from './storage.js';
+import { growthStandardsCardHTML, growthChartApplies } from './whoGrowth.js';
 import { heading, statCard, formatDateForInput, getURLParam, getDynamicGreeting } from './ui.js';
 import { clinicalSectionHTML } from './clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
+import { vaccinationPanelHTML } from './vaccinePanel.js';
+import { printButtonsHTML } from './printActions.js';
 import { computeAppointmentStatus, formatSingleDisplayTime } from './googleCalendar.js';
 import { personLabel, RELATIONS } from './space.js';
+import { activePartners } from './partners.js';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -160,7 +164,24 @@ export function familyOverviewContent() {
       <header class="card__header"><div><h2 class="card__title">Upcoming appointments</h2><p class="card__caption">Doctor visits and tests that are coming up</p></div><a class="button button--sm" href="${pagePath('appointments')}">Calendar</a></header>
       <div class="card__body">${appointmentList(upcoming.slice(0, 6))}</div>
     </section>
-  </div>`;
+  </div>
+  ${partnerCardsHTML()}`;
+}
+
+/** "Book a lab test" cards for live partners only; empty while no partner is enabled with a URL. */
+function partnerCardsHTML() {
+  const partners = activePartners();
+  if (partners.length === 0) return '';
+  return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:20px; margin-top:20px;">${partners.map(p => `
+    <section class="card">
+      <div class="card__body" style="padding:16px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+        <div style="min-width:0;">
+          <h2 class="card__title" style="margin:0 0 4px;">Book a lab test</h2>
+          <p style="font-size:12.5px; color:var(--color-text-muted); margin:0;">Partner link. Ayusha may earn a commission.</p>
+        </div>
+        <a class="button button--sm" href="${escapeHTML(p.url)}" target="_blank" rel="noopener noreferrer sponsored">${escapeHTML(p.name)}</a>
+      </div>
+    </section>`).join('')}</div>`;
 }
 
 /* ─── Family members ─── */
@@ -206,7 +227,7 @@ export function familyMembersContent() {
 
 /* ─── One member's health profile ─── */
 
-const PROFILE_TABS = ['documents', 'clinical', 'overview'];
+const PROFILE_TABS = ['documents', 'clinical', 'vaccines', 'overview'];
 
 export function familyMemberContent() {
   const member = getChild(getURLParam('id'));
@@ -277,26 +298,29 @@ export function familyMemberContent() {
     <div class="profile-header">
       ${avatar(member.name, 64)}
       <div class="profile-header__copy">
-        <h1>${escapeHTML(member.name)}</h1>
+        <h2>${escapeHTML(member.name)}</h2>
         <p>${escapeHTML(memberSubtitle(member))}</p>
         <div class="profile-header__meta">
           ${member.gender ? `<span class="badge badge--neutral">${escapeHTML(member.gender)}</span>` : ''}
           ${member.blood ? `<span class="badge badge--blue">Blood: ${escapeHTML(member.blood)}</span>` : ''}
           ${member.allergies ? `<span class="badge badge--warning">Allergies: ${escapeHTML(member.allergies)}</span>` : ''}
         </div>
+        ${printButtonsHTML(member.id)}
       </div>
     </div>
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Reports &amp; documents (${docs.length})</button>
         <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Checkups &amp; tests</button>
+        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Details</button>
       </div>
     </div>
   </section>
   <div class="profile-tab-content-container" style="margin-top: 20px;">
     <div data-tab-panel="documents" style="${show('documents')}">${documentsPanel}</div>
-    <div data-tab-panel="clinical" style="${show('clinical')}">${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    <div data-tab-panel="clinical" style="${show('clinical')}">${growthChartApplies(member) ?`<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>` : ''}${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    <div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>
     <div data-tab-panel="overview" style="${show('overview')}">${overviewPanel}</div>
   </div>`;
 }

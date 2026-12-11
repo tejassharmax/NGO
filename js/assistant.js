@@ -16,6 +16,16 @@ import { apiFetch } from './apiClient.js';
 import { icon, escapeHTML, pagePath } from './utils.js';
 import { isFamilySpace } from './space.js';
 import { getSession } from './session.js';
+import { getChildren } from './storage.js';
+
+/** First name of the oldest person on the roll (usually a parent in a family space): the one a year-to-year question is about. */
+function comparisonPerson() {
+  try {
+    const people = getChildren().filter(c => c && String(c.name || '').trim());
+    people.sort((a, b) => String(a.dob || '9999').localeCompare(String(b.dob || '9999')));
+    return people.length ? String(people[0].name).trim() : '';
+  } catch (e) { return ''; }
+}
 
 /** Ready-made report questions (the "3–4 reporting prompts"). */
 function reports() {
@@ -26,7 +36,10 @@ function reports() {
     { icon: 'ruler', label: 'Growth', detail: 'Height and weight, last month', prompt: `For every ${person}, show the height and weight change over the last one month.` },
     { icon: 'stethoscope', label: 'Checkups', detail: `Who has had no checkup in 6 months`, prompt: `Which ${people} have had no checkup in the last 6 months?` },
     family
-      ? { icon: 'activity', label: 'Year to year', detail: 'Each test against a year earlier', prompt: 'For each family member, compare their latest blood test results with their results from about a year earlier. For each test give both values with their dates and the change.' }
+      ? (() => {
+        const who = comparisonPerson();
+        return { icon: 'activity', label: 'Year to year', detail: 'Each test across report dates', prompt: who ? `Compare ${who}\u2019s blood tests year to year` : 'Compare each family member\u2019s blood tests year to year' };
+      })()
       : { icon: 'activity', label: 'Blood tests', detail: 'Results from the last 3 months', prompt: 'List the blood test results from the last 3 months.' },
     { icon: 'calendar', label: 'Appointments', detail: 'Visits coming up in the next 30 days', prompt: 'What appointments are coming up in the next 30 days?' }
   ];

@@ -356,7 +356,7 @@ export function openGoogleSheetsTemplateModal() {
 
   const headerColsHTML = EXACT_SHEET_COLUMNS.map((col, idx) => `
     <th style="padding: 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; font-weight: 700; color: #334155; text-align: left; font-size: 12px; white-space: nowrap; user-select: none;">
-      <div style="font-size: 10px; color: #94a3b8; font-weight: 700; letter-spacing:0.05em; text-transform: uppercase; margin-bottom: 2px;">${colLetters[idx]}</div>
+      <div style="font-size: 12px; color: #94a3b8; font-weight: 700; letter-spacing:0.05em; text-transform: uppercase; margin-bottom: 2px;">${colLetters[idx]}</div>
       ${col}
     </th>
   `).join('');
@@ -373,7 +373,7 @@ export function openGoogleSheetsTemplateModal() {
         const badgeColor = isVerified ? '#15803d' : '#b45309';
         return `
           <td style="padding: 8px 14px; border: 1px solid #e2e8f0; font-size: 12.5px; ${bgStyle} white-space: nowrap;">
-            <span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size:11.5px; font-weight:600; background:${badgeBg}; color:${badgeColor};">${escapeHTML(String(val))}</span>
+            <span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size: 12px; font-weight:600; background:${badgeBg}; color:${badgeColor};">${escapeHTML(String(val))}</span>
           </td>
         `;
       }
@@ -387,7 +387,7 @@ export function openGoogleSheetsTemplateModal() {
 
     return `
       <tr>
-        <td style="padding: 8px 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #64748b; text-align: center; user-select: none;">${rowIdx + 1}</td>
+        <td style="padding: 8px 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 12px; font-weight: 700; color: #64748b; text-align: center; user-select: none;">${rowIdx + 1}</td>
         ${cellHTML}
       </tr>
     `;
@@ -406,7 +406,7 @@ export function openGoogleSheetsTemplateModal() {
             <div>
               <div style="font-weight:700; font-size:16px; display:flex; align-items:center; gap:10px; color:white;">
                 Child_Health_Records_${ngoName.replace(/[^a-zA-Z0-9]/g, '_')}
-                <span style="font-size:11px; background:rgba(255,255,255,0.22); backdrop-filter:blur(4px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+                <span style="font-size: 12px; background:rgba(255,255,255,0.22); backdrop-filter:blur(4px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
                   <span style="width:6px; height:6px; border-radius:50%; background:#4ade80; box-shadow:0 0 6px #4ade80;"></span>
                   Live Auto-Synced File
                 </span>
@@ -527,7 +527,7 @@ export function showSheetsSyncLoader(childName, onComplete) {
         </a>
       </div>
 
-      <div id="sync-footer-note" style="font-size:11px; color:var(--color-text-muted); display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px;">
+      <div id="sync-footer-note" style="font-size: 12px; color:var(--color-text-muted); display:flex; align-items:center; justify-content:center; gap:6px; margin-top:12px;">
         <span style="width:6px; height:6px; border-radius:50%; background:#10b981;"></span>
         <span id="sync-footer-label">${term('liveSheetLabel')}</span>
       </div>

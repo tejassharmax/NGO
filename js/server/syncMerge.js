@@ -19,7 +19,8 @@ const SYNC_KEYS = [
   'chm-children', 'chm-activity', 'chm-pending-docs', 'chm-documents', 'chm-growth',
   'chm-nutrition', 'chm-medicines', 'chm-appointments', 'chm-emergency',
   'chm-expenses', 'chm-alerts', 'chm-health-records', 'chm-deleted',
-  'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone'
+  'sample-org-name', 'sample-org-code', 'sample-org-email', 'sample-org-timezone',
+  'sample-org-checkup-plan'
 ];
 
 /**

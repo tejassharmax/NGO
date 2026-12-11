@@ -1,4 +1,5 @@
 import { invitesCardHTML } from './invites.js';
+import { yourDataCardHTML } from './yourData.js';
 import { icon, initials, pagePath, statusBadge, escapeHTML, formatDate } from './utils.js';
 import { getChildren, getChild, getActivities, timeAgo, getUploadedDocs, getAppointments, getMedicines, getGrowthRecords, getHealthRecords, getAlerts, healthStatus, calculateAge } from './storage.js';
 import { childRows, childTableHeaders } from './table.js';
@@ -11,7 +12,12 @@ import { isFamilySpace, term, personLabel } from './space.js';
 import { familyOverviewContent, familyMembersContent, familyMemberContent, familyMemberFormContent, familyDocumentsContent } from './family.js';
 import { clinicalSectionHTML } from './clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
+import { vaccinationPanelHTML } from './vaccinePanel.js';
+import { checkupPlanCardHTML } from './checkupPanel.js';
+import { printButtonsHTML } from './printActions.js';
 import { maskedValueHTML, isMaskedValue } from './reveal.js';
+import { growthStandardsCardHTML } from './whoGrowth.js';
+import { campEntryContent } from './campEntry.js';
 
 /* ═══════════════════════════════════════════════════════
    NAVIGATION
@@ -29,6 +35,7 @@ const pageTitles = {
   'child-profile': 'Child Health Profile',
   'register-child': 'Register child',
   documents: 'Health records & documents',
+  camp: 'Medical camp entry',
   reports: 'Health reports',
   settings: 'Settings'
 };
@@ -81,7 +88,7 @@ export function shell(page, content) {
       <div style="padding: 28px 16px; text-align: center; color: var(--color-text-muted);">
         <span style="font-size: 24px; display: block; margin-bottom: 4px;">🔔</span>
         <p style="margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text);">All Caught Up</p>
-        <span style="font-size: 11px; opacity: 0.8;">No new health or system alerts.</span>
+        <span style="font-size: 12px; opacity: 0.8;">No new health or system alerts.</span>
       </div>
     `;
   } else {
@@ -100,9 +107,9 @@ export function shell(page, content) {
             <div style="font-size: 12px; font-weight: 600; color: var(--color-text); line-height: 1.35; margin-bottom: 2px;">
               ${escapeHTML(alert.message)}
             </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--color-text-muted); margin-top: 3px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--color-text-muted); margin-top: 3px;">
               <span>${timeAgo(alert.timestamp)}</span>
-              ${alert.dismissed ? '<span style="font-size:10px; color:var(--color-text-muted);">Dismissed</span>' : `<button type="button" data-dismiss-alert-id="${alert.id}" style="background: none; border: none; color: var(--color-primary); cursor: pointer; font-size: 10.5px; padding: 0; font-weight: 600;">Dismiss</button>`}
+              ${alert.dismissed ? '<span style="font-size: 12px; color:var(--color-text-muted);">Dismissed</span>' : `<button type="button" data-dismiss-alert-id="${alert.id}" style="background: none; border: none; color: var(--color-primary); cursor: pointer; font-size: 12px; padding: 0; font-weight: 600;">Dismiss</button>`}
             </div>
           </div>
         </div>
@@ -112,8 +119,8 @@ export function shell(page, content) {
 
   return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark">${icon('heartPulse')}</span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
-      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Google Workspace</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
+      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
+      <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
       <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(role)}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
@@ -124,12 +131,6 @@ export function shell(page, content) {
         <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search><kbd>⌘ K</kbd></label>
         <div class="topbar__actions">
           <button class="assistant-trigger" data-assistant-open type="button" aria-label="Ask Ayusha" aria-controls="assistant-panel">${icon('sparkles')}<span>Ask Ayusha</span></button>
-          <button class="icon-button" data-theme-toggle type="button" aria-label="Toggle color theme" style="cursor: pointer;">
-            <span class="theme-icon-container">
-              ${document.body?.classList?.contains('theme-dark') || (typeof localStorage !== 'undefined' && localStorage.getItem('sample-theme') === 'dark') ? icon('sun') : icon('moon')}
-            </span>
-          </button>
-          
           <div class="topbar-notif" style="position: relative;">
             <button class="icon-button" data-notifications type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" style="cursor: pointer; position: relative;">
               ${icon('bell')}
@@ -139,15 +140,15 @@ export function shell(page, content) {
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--color-border); background: var(--color-bg-alt, #f8fafc);">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <b style="font-size: 13px; color: var(--color-text);">Notifications</b>
-                  <span class="badge ${unreadCount > 0 ? 'badge--danger' : 'badge--neutral'}" style="font-size: 10px; padding: 1px 6px;">${unreadCount} new</span>
+                  <span class="badge ${unreadCount > 0 ? 'badge--danger' : 'badge--neutral'}" style="font-size: 12px; padding: 1px 6px;">${unreadCount} new</span>
                 </div>
-                ${unreadCount > 0 ? `<button type="button" data-clear-all-notifs style="background: none; border: none; font-size: 11px; font-weight: 600; color: var(--color-primary); cursor: pointer; padding: 0;">Mark all as read</button>` : ''}
+                ${unreadCount > 0 ? `<button type="button" data-clear-all-notifs style="background: none; border: none; font-size: 12px; font-weight: 600; color: var(--color-primary); cursor: pointer; padding: 0;">Mark all as read</button>` : ''}
               </div>
               <div class="notif-dropdown__list" style="max-height: 340px; overflow-y: auto;">
                 ${notifItemsHTML}
               </div>
               <div style="padding: 10px 16px; border-top: 1px solid var(--color-border); background: var(--color-bg-alt, #f8fafc); text-align: center;">
-                <a href="${pagePath('appointments')}" style="font-size: 11.5px; font-weight: 600; color: var(--color-primary); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                <a href="${pagePath('appointments')}" style="font-size: 12px; font-weight: 600; color: var(--color-primary); text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px;">
                   ${icon('calendar')} View All Appointments & Vitals
                 </a>
               </div>
@@ -157,17 +158,17 @@ export function shell(page, content) {
           <!-- DASHBOARD HEADER GOOGLE USER PROFILE & NGO WORKSPACE -->
           <div class="topbar-profile" style="display:flex; align-items:center; gap:12px; position: relative;">
             <button class="topbar-profile__trigger" data-profile-menu type="button" aria-haspopup="true" aria-expanded="false" style="display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:20px; border:1px solid var(--color-border); background:var(--color-bg); cursor: pointer;">
-              ${photoURL ? `<img src="${escapeHTML(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size:11px; font-weight:700;">${userInitials}</span>`}
+              ${photoURL ? `<img src="${escapeHTML(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size: 12px; font-weight:700;">${userInitials}</span>`}
               <span class="topbar-profile__name" style="font-weight:600; font-size:13px;">${escapeHTML(displayName)}</span>
               ${icon('chevronDown')}
             </button>
             <div class="dropdown" hidden data-profile-dropdown style="position: absolute; top: calc(100% + 8px); right: 0; width: 240px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 12px 32px -4px rgba(0,0,0,0.15); z-index: 1000; overflow: hidden;">
               <div style="padding:12px 14px; border-bottom:1px solid var(--color-border); font-size:12px;">
                 <div style="font-weight:700; color:var(--color-text);">${escapeHTML(displayName)}</div>
-                <div style="color:var(--color-text-muted); font-size:11px; margin-top:2px;">${escapeHTML(email)}</div>
-                <div style="margin-top:6px; font-size:11px;"><span class="badge badge--success">${term('workspaceBadge')}: ${escapeHTML(ngoName)}</span></div>
+                <div style="color:var(--color-text-muted); font-size: 12px; margin-top:2px;">${escapeHTML(email)}</div>
+                <div style="margin-top:6px; font-size: 12px;"><span class="badge badge--success">${term('workspaceBadge')}: ${escapeHTML(ngoName)}</span></div>
               </div>
-              <a class="dropdown__item" href="${pagePath('settings')}">${icon('settings')}Account & Google Workspace</a>
+              <a class="dropdown__item" href="${pagePath('settings')}">${icon('settings')}Settings</a>
               <div class="divider" style="margin: 4px 0; border-top: 1px solid var(--color-border);"></div>
               <button class="dropdown__item" type="button" data-sign-out style="width: 100%; border: none; background: none; text-align: left; cursor: pointer; padding: 10px 14px; display: flex; align-items: center; gap: 8px; color: var(--color-danger); font-size: 12.5px; font-weight: 600;">${icon('lock')}Sign out</button>
             </div>
@@ -225,7 +226,7 @@ export function dashboardPage() {
     ${statCard('Prescriptions', medicinesCount.toLocaleString(), 'pill', 'violet')}
     ${statCard('Uploaded Documents', uploadedDocsCount.toLocaleString(), 'file', 'cyan')}
   </div>
-  <div style="margin-top: 20px;">
+  <div>
     ${calendarCard()}
   </div>`);
 }
@@ -244,7 +245,7 @@ export function loginPage() {
     <section class="login-panel">
       <div class="card login-card">
         <div class="login-card__hero" aria-hidden="true">
-          <div class="login-card__hero-icon">${icon('stethoscope')}</div>
+          <svg class="login-card__logo" viewBox="0 0 266.8 169.1"><use href="/assets/brand/mark.svg?v=1#mark"/></svg>
         </div>
         <h1>Welcome back</h1>
         <p>Sign in to your family's or home's health records</p>
@@ -277,11 +278,11 @@ export function loginPage() {
 export function childrenPage() {
   const children = getChildren();
   const totalItems = children.length;
-  const itemsPerPage = 5;
+  const itemsPerPage = 25;
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
   const paginated = children.slice(0, itemsPerPage);
 
-  return shell('children', `${heading('Children', 'Search, monitor, and manage every child health record in one place.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
+  return shell('children', `${heading('Children', 'Search, monitor, and manage every child health record in one place.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button" href="${pagePath('camp')}">${icon('heartPulse')}Medical camp entry</a><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
   <section class="card"><div class="table-toolbar"><label class="input-group table-toolbar__search">${icon('search')}<input class="input" id="child-search" type="search" placeholder="Search name, guardian, phone, ID…" aria-label="Search children"></label><div class="table-toolbar__actions"><button class="button button--sm" type="button" data-filter-toggle>${icon('filter')}Filters</button><button class="icon-button tooltip" data-tooltip="Column visibility" type="button" aria-label="Change visible columns" data-column-visibility-toggle>${icon('settings')}</button></div></div><div class="filter-row" hidden data-filter-row><label class="field"><span class="field__label">Status</span><select class="select" data-filter-status><option value="">All statuses</option><option>Active</option><option>Pending</option><option>Verified</option></select></label><label class="field"><span class="field__label">Blood group</span><select class="select" data-filter-blood><option value="">All groups</option><option>A+</option><option>B+</option><option>O+</option><option>AB+</option><option>A-</option><option>B-</option><option>O-</option><option>AB-</option></select></label><button class="button button--ghost button--sm" type="button" data-clear-filters>Clear filters</button></div><div class="data-table-wrap"><table class="data-table"><thead>${childTableHeaders()}</thead><tbody id="child-table-body">${childRows(paginated)}</tbody></table></div><footer class="pagination"><span id="child-count">${totalItems} children (Page 1 of ${totalPages})</span><div class="pagination__buttons"><button class="button button--sm" id="btn-prev" disabled>${icon('chevronLeft')}Previous</button><button class="button button--sm" id="btn-next" ${totalPages <= 1 ? 'disabled' : ''}>Next${icon('chevronRight')}</button></div></footer></section>`);
 }
 
@@ -311,14 +312,14 @@ export function childProfilePage() {
   } else {
     docsHTML = `<div class="document-grid">${docs.map((d, idx) => `
       <article class="card document-card" style="position:relative;">
-        <button class="icon-button tooltip" data-tooltip="Delete document" type="button" data-delete-doc-id="${d.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
+        <button class="icon-button tooltip" data-tooltip="Delete document" aria-label="Delete ${escapeHTML(d.name || 'document')}" type="button" data-delete-doc-id="${d.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
           ${icon('trash')}
         </button>
         <div class="document-card__body" style="padding:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-right:24px; gap:8px;">
             <h3 style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(d.name || d.title || 'Medical Document')}</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size:11px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
               <span class="badge badge--success">${d.status || 'Verified'}</span>
             </div>
           </div>
@@ -441,6 +442,8 @@ export function childProfilePage() {
         </div>
       </section>
 
+      ${growthStandardsCardHTML(child, growth)}
+
       <!-- Editable Health Summary & Growth Form -->
       <section class="card" id="child-growth-editor-card">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -465,7 +468,7 @@ export function childProfilePage() {
                   ${icon('calendar')}
                 </span>
                 <div>
-                  <label style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">
+                  <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">
                     Measurement Date Reference *
                   </label>
                   <input class="input" type="date" name="date" id="growth-input-date" value="${defaultDate}" required style="padding: 4px 8px; font-size: 13px; font-weight: 600; width: 175px;">
@@ -602,12 +605,12 @@ export function childProfilePage() {
 
   const activeTab = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('chm_active_profile_tab')) || 'overview';
 
-  return shell('child-profile', `${heading('Child Health Profile', 'A complete, well-organized health record for this child.', `<button class="button" type="button" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML(child.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button" type="button" data-profile-print>${icon('printer')}Print profile</button><button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>`)}
+  return shell('child-profile', `${heading('Child Health Profile', 'A complete, well-organized health record for this child.', `<button class="button" type="button" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML(child.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>`)}
   <section class="card">
     <div class="profile-header">
       <span class="profile-header__avatar">${initials(child.name)}</span>
       <div class="profile-header__copy">
-        <h1>${escapeHTML(child.name)}</h1>
+        <h2>${escapeHTML(child.name)}</h2>
         <p>${child.id} · ${age ? age + ' old' : 'Age unknown'}</p>
         <div class="profile-header__meta">
           ${statusBadge(child.status)}
@@ -615,6 +618,7 @@ export function childProfilePage() {
           <span class="badge badge--blue">Blood: ${escapeHTML(child.blood || 'Unknown')}</span>
           ${hs.flags.length ? `<span class="badge badge--warning">${hs.flags.join(', ')}</span>` : ''}
         </div>
+        ${printButtonsHTML(child.id)}
       </div>
       <div class="profile-header__actions">
         <button class="icon-button tooltip" type="button" data-tooltip="More actions" aria-label="More actions">${icon('more')}</button>
@@ -628,6 +632,7 @@ export function childProfilePage() {
           Clinical &amp; Sheet Sync
         </button>
         <button class="tab ${activeTab === 'growth' ? 'tab--active' : ''}" type="button" data-profile-tab="growth">Growth</button>
+        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Documents (${docs.length})</button>
       </div>
     </div>
@@ -639,7 +644,7 @@ export function childProfilePage() {
       <section class="card">
         <header class="card__header">
           <div><h2 class="card__title">Personal information</h2><p class="card__caption">Core child details</p></div>
-          <button class="icon-button icon-button--small" type="button" data-edit="${child.id}">${icon('pencil')}</button>
+          <button class="icon-button icon-button--small" type="button" data-edit="${child.id}" aria-label="Edit details">${icon('pencil')}</button>
         </header>
         <div class="card__body">
           <div class="detail-list">
@@ -731,6 +736,11 @@ export function childProfilePage() {
     <!-- GROWTH TAB -->
     <div data-tab-panel="growth" style="${activeTab === 'growth' ? 'display: block;' : 'display: none;'}">
       ${growthHTML}
+    </div>
+
+    <!-- VACCINATIONS TAB -->
+    <div data-tab-panel="vaccines" style="${activeTab === 'vaccines' ? 'display: block;' : 'display: none;'}">
+      ${vaccinationPanelHTML(child)}
     </div>
 
     <!-- DOCUMENTS TAB -->
@@ -903,7 +913,7 @@ export function medicinesPage() {
       const totalDays = Math.max(1, Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)));
       const elapsed = Math.max(0, Math.ceil((now - startDate) / (1000 * 60 * 60 * 24)));
       const pct = Math.min(100, Math.round((elapsed / totalDays) * 100));
-      return `<article class="card document-card card--interactive"><div class="document-card__body" style="padding:14px"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px"><h3 style="font-size:14px; font-weight:600; margin:0">${escapeHTML(m.medicineName)}</h3>${statusBadge(m.status)}</div><p style="font-size:13px; color:var(--color-text-muted); margin:0 0 4px">${escapeHTML(m.childName || '—')} · ${escapeHTML(m.dosage)}</p><p style="font-size:12px; color:var(--color-text-muted); margin:0 0 8px">${escapeHTML(m.frequency)} · ${m.startDate} → ${m.endDate}</p><div class="progress" style="height:6px"><div class="progress__bar" style="width:${pct}%; background:${m.status === 'Completed' ? 'var(--color-success)' : 'var(--color-primary)'}"></div></div><span style="font-size:11px; color:var(--color-text-muted)">${pct}% complete</span></div></article>`;
+      return `<article class="card document-card card--interactive"><div class="document-card__body" style="padding:14px"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px"><h3 style="font-size:14px; font-weight:600; margin:0">${escapeHTML(m.medicineName)}</h3>${statusBadge(m.status)}</div><p style="font-size:13px; color:var(--color-text-muted); margin:0 0 4px">${escapeHTML(m.childName || '—')} · ${escapeHTML(m.dosage)}</p><p style="font-size:12px; color:var(--color-text-muted); margin:0 0 8px">${escapeHTML(m.frequency)} · ${m.startDate} → ${m.endDate}</p><div class="progress" style="height:6px"><div class="progress__bar" style="width:${pct}%; background:${m.status === 'Completed' ? 'var(--color-success)' : 'var(--color-primary)'}"></div></div><span style="font-size: 12px; color:var(--color-text-muted)">${pct}% complete</span></div></article>`;
     }).join('')}</div>`;
   }
 
@@ -939,17 +949,17 @@ export function documentsPage() {
     contentHTML = `<div class="document-grid" id="document-grid">
       ${docs.map((doc, idx) => `
         <article class="card document-card card--interactive" data-document-idx="${idx}" data-doc-id="${doc.id || ''}" data-child-name="${(doc.child || doc.childName || doc.student || '').toLowerCase()}" data-document="${(doc.name || '').toLowerCase()} ${(doc.child || doc.childName || doc.student || '').toLowerCase()}" style="position:relative;">
-          <button class="icon-button tooltip" data-tooltip="Delete document" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
+          <button class="icon-button tooltip" data-tooltip="Delete document" aria-label="Delete ${escapeHTML(doc.name || 'document')}" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
             ${icon('trash')}
           </button>
           <div class="document-card__preview" style="position:relative; width:100%; height:140px; overflow:hidden; background:var(--color-bg-alt); display:flex; align-items:center; justify-content:center; border-radius:6px;">
-            ${doc.image || doc.fileData ? `<img src="${doc.image || doc.fileData}" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;" />` : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);">${icon('file')}<span style="font-size:11px;">Cloud Document</span></div>`}
+            ${doc.image || doc.fileData ? `<img src="${doc.image || doc.fileData}" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;" />` : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);">${icon('file')}<span style="font-size: 12px;">Cloud Document</span></div>`}
           </div>
           <div class="document-card__body" style="padding-top:12px;">
             <div class="document-card__title-line" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <h2 class="document-card__title" style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(doc.name)}</h2>
               <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size:11px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
                 ${statusBadge(doc.status || 'Verified')}
               </div>
             </div>
@@ -1002,14 +1012,14 @@ export function reportsPage() {
   return shell('reports', `${heading('Health reports & analytics', 'Summary of children\u2019s health status and clinical records.', `<button class="button" type="button" data-report-print>${icon('printer')}Print summary</button>`)}
   <div class="report-grid section-gap"><article class="card report-card"><span class="eyebrow">Children</span><div class="report-card__value">${total}</div><p class="report-card__caption">total children registered</p></article><article class="card report-card"><span class="eyebrow">Healthy</span><div class="report-card__value">${total - flaggedCount}</div><p class="report-card__caption">${healthyPct}% with optimal health</p></article><article class="card report-card"><span class="eyebrow">Health Records</span><div class="report-card__value">${getHealthRecords().length}</div><p class="report-card__caption">lab test reports on file</p></article></div>
 
-  <section class="card section-gap" style="margin-top: 24px;">
+  <section class="card section-gap">
     <header class="card__header">
       <div>
         <h2 class="card__title">NGO Health Platform Executive Summary</h2>
         <p class="card__caption">Health status and checkup coverage, as of ${formatDate(new Date())}</p>
       </div>
     </header>
-    <div class="card__body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 20px 0;">
+    <div class="card__body" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding: 20px 24px;">
       <div>
         <h3 style="font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; color: var(--color-primary);">
           ${icon('heartPulse')} Health Status Overview
@@ -1056,7 +1066,7 @@ export function settingsPage() {
   const dateRangeReportUrl = getDateRangeReportUrl();
   const bloodTestSheetUrl = getBloodTestSheetUrl();
 
-  return shell('settings', `${heading('Settings & Google Workspace', 'Manage platform configuration and Google Sheets synchronization.')}
+  return shell('settings', `${heading('Settings', 'Manage platform configuration and Google Sheets synchronization.')}
   <div class="settings-layout">
     <nav class="card settings-nav" aria-label="Settings sections" style="align-self: flex-start; height: fit-content; min-height: auto; padding: 12px;">
       <button type="button" class="active">Google Workspace</button>
@@ -1069,7 +1079,7 @@ export function settingsPage() {
         <!-- Google Sheets Live Sync Highlight Card (TOP) -->
         <div class="card" style="padding: 20px; border: 2px solid ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-border)'}; background: var(--color-bg); grid-column: 1 / -1; border-radius: 8px; box-shadow: 0 4px 12px ${isTokenExpired ? 'rgba(234, 67, 53, 0.08)' : 'rgba(15, 157, 88, 0.08)'};">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <b style="font-size: 16px; font-weight: 700; color: ${isTokenExpired ? '#ea4335' : '#0F9D58'}; display: flex; align-items: center; gap: 10px;">
+            <b style="font-size: 16px; font-weight: 700; color: ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-text)'}; display: flex; align-items: center; gap: 10px;">
               ${icon('googleSheets')}
               Google Sheets Live Sync
             </b>
@@ -1157,7 +1167,7 @@ export function settingsPage() {
 
             ${isConnected && !isTokenExpired ? `
               <button class="button button--ghost" type="button" data-sync-from-sheets style="font-weight: 600; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                ${icon('rotate')} Pull from Sheets
+                ${icon('rotate')} Sync from Sheets
               </button>
             ` : ''}
 
@@ -1171,9 +1181,16 @@ export function settingsPage() {
 
         <div class="card gemini-card" id="ask-ayusha" data-gemini-card hidden></div>
 
+        ${yourDataCardHTML([
+          { label: isFamilySpace() ? 'Family Members sheet' : 'Master Directory sheet', url: masterSheetUrl },
+          { label: 'Medical Records sheet', url: clinicalSheetUrl },
+          { label: 'Monthly Checkup Register', url: isFamilySpace() ? '' : monthlySheetUrl },
+          { label: 'Blood Test Reports', url: bloodTestSheetUrl }
+        ])}
+
         ${invitesCardHTML()}
 
-        <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg);">
+        <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg); grid-column: 1 / -1;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>
             <span class="badge badge--success">${escapeHTML(session.role || 'Admin')}</span>
@@ -1238,7 +1255,7 @@ export function appointmentsPage() {
                       <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1a73e8; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
                       <div>
                         <strong style="font-size:13.5px; display:block; color:var(--color-text);">${escapeHTML(personLabel(a.childName) || term('person'))}</strong>
-                        <span style="font-size:11px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
+                        <span style="font-size: 12px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
                       </div>
                     </div>
                   </td>
@@ -1250,15 +1267,15 @@ export function appointmentsPage() {
                   <td>
                     <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text);">
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#70757a" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                      <span>${escapeHTML(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size:11px; color:var(--color-text-muted);">${escapeHTML(a.specialty)}</span>` : ''}</span>
+                      <span>${escapeHTML(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML(a.specialty)}</span>` : ''}</span>
                     </div>
                   </td>
                   <td>
                     <div style="font-size:13px; font-weight:600; color:var(--color-text);">${formattedDate}</div>
-                    <div style="font-size:11.5px; color:var(--color-text-muted);">${formattedTime}</div>
+                    <div style="font-size: 12px; color:var(--color-text-muted);">${formattedTime}</div>
                   </td>
                   <td>
-                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size:10px; font-weight:700;">
+                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size: 12px; font-weight:700;">
                       ${currentStatus}
                     </span>
                   </td>
@@ -1289,6 +1306,7 @@ export function appointmentsPage() {
     ${statCard('Completed', completedCount.toLocaleString(), 'check', 'green')}
   </div>
   ${calendarCard()}
+  ${checkupPlanCardHTML()}
   <div style="margin-top: 20px;">
     <section class="card">
       <header class="card__header">
@@ -1341,6 +1359,7 @@ export function renderPage(page) {
     'child_profile': childProfilePage,
     'register-child': registerChildPage,
     documents: documentsPage,
+    camp: () => shell('camp', campEntryContent()),
     reports: reportsPage,
     settings: settingsPage,
     growth: growthPage,

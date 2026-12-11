@@ -54,7 +54,8 @@ const SCALAR_FIELDS = {
   'sample-org-name': 'name',
   'sample-org-code': 'code',
   'sample-org-email': 'email',
-  'sample-org-timezone': 'timezone'
+  'sample-org-timezone': 'timezone',
+  'sample-org-checkup-plan': 'checkupPlan'
 };
 
 /** Fields that can hold a base64 payload big enough to burst a document. */
@@ -303,7 +304,20 @@ function fitToDocumentLimit(item, collectionName) {
 // In-memory cache for Firestore snapshots to protect Spark tier quota (50k daily limit).
 // Caches reads for 60s while invalidating immediately whenever a write or delete occurs.
 const snapshotMemoryCache = new Map(); // slug -> { payload, index, timestamp }
-const SNAPSHOT_CACHE_TTL_MS = 60 * 1000;
+// Writes on this instance refresh the cache at once, so the TTL only bounds how long a
+// write made by ANOTHER server instance can go unseen. Override with SNAPSHOT_CACHE_TTL_MS.
+const SNAPSHOT_CACHE_TTL_MS = Math.max(0, Number(process.env.SNAPSHOT_CACHE_TTL_MS)) || 5 * 60 * 1000;
+
+/**
+ * Append-only log collections that are read newest-first and capped, not read whole.
+ * The merge keeps only the newest LOG_CAP (100) of these, so older documents are never
+ * sent to a client. They are NOT loaded, and so are never rewritten or deleted by a sync.
+ * Ordered by the record's own `timestamp` (all log records carry one) rather than
+ * `_seq`, because `_seq` goes stale for records that fall out of the cap.
+ * Alerts are left out on purpose: they are few, and an old unresolved alert must stay visible.
+ */
+const POSITION_FREE_KEYS = new Set(['chm-activity', 'chm-alerts']);
+const LIMITED_READS = { 'chm-activity': { orderBy: 'timestamp', limit: 200 } };
 
 /**
  * Update the in-memory snapshot cache for an NGO immediately.
@@ -347,12 +361,15 @@ function clearSnapshotMemoryCache(ngoSlug) {
  *   its stored documents (docId -> canonical JSON plus sequence), for diffing
  *   on write.
  */
-async function readSnapshot(ngoSlug, forceRefresh = false) {
+async function readSnapshot(ngoSlug, forceRefresh = false, options = {}) {
   const db = getDb();
   if (!db) throw new Error('Firestore is not available');
 
   const slug = sanitizeNgoSlug(ngoSlug);
-  const cached = snapshotMemoryCache.get(slug);
+  // `full` reads every document of every collection (backup import dedupe) and
+  // neither uses nor fills the cache, which holds the limited view.
+  const full = !!(options && options.full);
+  const cached = full ? undefined : snapshotMemoryCache.get(slug);
   const now = Date.now();
 
   // If cached and within TTL, return cached payload & index directly
@@ -367,7 +384,22 @@ async function readSnapshot(ngoSlug, forceRefresh = false) {
   try {
     const collectionReads = COLLECTION_KEYS.map(async key => {
       const collectionName = COLLECTION_NAMES[key];
-      const snap = await root.collection(collectionName).get();
+      const colRef = root.collection(collectionName);
+      const limited = full ? null : LIMITED_READS[key];
+      let snap;
+      if (limited) {
+        // Documents lacking the order field are simply not returned (no backfill).
+        // If nothing comes back (old data without it, or a query error) read the
+        // whole collection once, which is the previous behaviour.
+        try {
+          snap = await colRef.orderBy(limited.orderBy, 'desc').limit(limited.limit).get();
+        } catch (e) {
+          snap = null;
+        }
+        if (!snap || snap.empty) snap = await colRef.get();
+      } else {
+        snap = await colRef.get();
+      }
 
       const rows = [];
       const docIndex = new Map();
@@ -403,7 +435,7 @@ async function readSnapshot(ngoSlug, forceRefresh = false) {
     await Promise.all([...collectionReads, settingsRead]);
 
     // Save snapshot in cache
-    snapshotMemoryCache.set(slug, { payload, index, timestamp: now });
+    if (!full) snapshotMemoryCache.set(slug, { payload, index, timestamp: now });
     return { payload, index };
   } catch (err) {
     // If Firestore read fails (e.g. quota limit reached) but we have warm cached data, serve it gracefully
@@ -482,7 +514,10 @@ async function writeSnapshot(ngoSlug, merged, index = new Map()) {
         writtenChildren.push(item);
       }
       const json = canonicalJSON(item);
-      if (previous && previous.json === json && previous.seq === position) {
+      // Log collections are ordered by each record's own timestamp, so a shifted
+      // position alone is not worth a write; the stored _seq is kept.
+      const positionMatters = !POSITION_FREE_KEYS.has(key);
+      if (previous && previous.json === json && (!positionMatters || previous.seq === position)) {
         return;
       }
 
@@ -517,6 +552,15 @@ async function writeSnapshot(ngoSlug, merged, index = new Map()) {
           next.delete(docId);
         }
       });
+      // A partially loaded collection may hold a tombstoned record we never read.
+      // The tombstone is an explicit delete, so remove it too (a no-op if absent).
+      if (LIMITED_READS[key]) {
+        deletedDocIds.forEach(docId => {
+          if (!stored.has(docId) && !seen.has(docId)) {
+            operations.push({ type: 'delete', ref: root.collection(collectionName).doc(docId) });
+          }
+        });
+      }
     }
   });
 
@@ -594,5 +638,6 @@ module.exports = {
   clearSnapshotMemoryCache,
   DEFAULT_NGO,
   COLLECTION_NAMES,
-  SCALAR_FIELDS
+  SCALAR_FIELDS,
+  LIMITED_READS
 };

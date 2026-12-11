@@ -170,16 +170,16 @@ export function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'a
 
     if (itemType === 'student') {
       iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
-      badgeHtml = `<span class="badge badge--primary" style="font-size:10px; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadge')}</span>`;
+      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadge')}</span>`;
     } else if (itemType === 'appointment') {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
-      badgeHtml = `<span class="badge badge--primary" style="font-size:10px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
+      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
     } else if (itemType === 'alert') {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
-      badgeHtml = `<span class="badge badge--danger" style="font-size:10px; padding:2px 8px; border-radius:10px;">Attention</span>`;
+      badgeHtml = `<span class="badge badge--danger" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Attention</span>`;
     } else {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cmd">${item.iconSvg || '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>'}</div>`;
-      badgeHtml = `<span class="badge badge--neutral" style="font-size:10px; padding:2px 8px; border-radius:10px;">${item.badge || 'Action'}</span>`;
+      badgeHtml = `<span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.badge || 'Action'}</span>`;
     }
 
     return `
@@ -224,9 +224,9 @@ export function renderSpotlightPreviewHTML(item) {
           <div class="spotlight-preview-avatar">${initials(item.name)}</div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadgeCaps')}</span>
-              <span class="badge ${statusClass}" style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
-              <span style="font-size:11px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadgeCaps')}</span>
+              <span class="badge ${statusClass}" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
+              <span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
             </div>
             <h3 style="margin:0; font-size:18px; font-weight:700; color:var(--color-text); line-height:1.2;">${escapeHTML(item.name)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${spaceTerm('searchProfileLabel')}</div>
@@ -277,8 +277,8 @@ export function renderSpotlightPreviewHTML(item) {
           </div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
-              <span class="badge badge--neutral" style="font-size:10px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
+              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
             </div>
             <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML(item.childName)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${item.date} • ${item.time || '10:00 AM'}</div>
@@ -286,7 +286,7 @@ export function renderSpotlightPreviewHTML(item) {
         </div>
 
         <div class="spotlight-preview-notes-box">
-          <div style="font-size:11px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:4px;">Clinical Notes</div>
+          <div style="font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; margin-bottom:4px;">Clinical Notes</div>
           <div style="font-size:12.5px; color:var(--color-text); line-height:1.4;">${escapeHTML(item.notes || 'No specific clinical instructions provided.')}</div>
         </div>
 
@@ -308,7 +308,7 @@ export function renderSpotlightPreviewHTML(item) {
         </div>
         <div style="min-width:0; flex:1;">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-            <span class="badge badge--neutral" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.badge || 'Quick Command'}</span>
+            <span class="badge badge--neutral" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.badge || 'Quick Command'}</span>
           </div>
           <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML(item.title)}</h3>
           <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${escapeHTML(item.subtitle)}</div>

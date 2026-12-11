@@ -29,7 +29,7 @@
 .ask__mark { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 6px 14px -6px var(--color-primary); }
 .ask__mark svg { width: 17px; height: 17px; }
 .ask__title { margin: 0 0 0 2px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-.ask__tag { padding: 3px 8px; color: var(--color-primary-strong); font-size: 11px; font-weight: 700; letter-spacing: .04em; background: var(--color-primary-soft); border-radius: 999px; }
+.ask__tag { padding: 3px 8px; color: var(--color-primary-strong); font-size: 12px; font-weight: 700; letter-spacing: .04em; background: var(--color-primary-soft); border-radius: 999px; }
 .ask__spacer { flex: 1; }
 .ask__btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; color: var(--color-text); font: 600 13px/1 var(--font); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; transition: border-color .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease); }
 .ask__btn svg { width: 15px; height: 15px; color: var(--color-text-muted); }

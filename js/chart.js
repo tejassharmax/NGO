@@ -23,7 +23,7 @@ export function registrationChart() {
   const pctChange = prevValue > 0 ? Math.round((currentValue - prevValue) / prevValue * 100) : (currentValue > 0 ? 100 : 0);
   const changeText = pctChange >= 0 ? `+${pctChange}%` : `${pctChange}%`;
 
-  return `<div class="chart-summary"><b>${currentValue}</b><span>${changeText} vs. last month</span></div>
+  return `<div class="chart-summary${pctChange < 0 ? ' chart-summary--down' : ''}"><b>${currentValue}</b><span>${changeText} vs. last month</span></div>
   <div class="chart-interactive" id="registration-chart">
     <svg class="chart-canvas" viewBox="0 0 640 180" preserveAspectRatio="none" aria-label="Children registered chart">
       <defs>

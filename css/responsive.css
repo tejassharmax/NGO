@@ -202,8 +202,13 @@ img, svg, canvas {
 
   /* Stat Cards */
   .stat-grid {
-    grid-template-columns: 1fr !important;
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+  /* Two-up stat cards leave about 90px for a label: let long ones wrap. */
+  .stat-card__label {
+    line-height: 1.25;
+    white-space: normal;
   }
   .card {
     border-radius: 10px;
@@ -288,7 +293,7 @@ img, svg, canvas {
     gap: 6px;
   }
   .clinical-sync-badge {
-    font-size: 10px;
+    font-size: 12px;
     padding: 2px 8px;
     align-self: flex-start;
   }
@@ -371,4 +376,114 @@ img, svg, canvas {
     width: 100%;
     justify-content: center;
   }
+}
+
+/* ───────────────────────────────────────────────────────────────────
+   4. LAYOUT AND TOUCH FIXES FROM THE UI AUDIT (10 Dec 2026)
+   ─────────────────────────────────────────────────────────────────── */
+
+/* Settings: the section list sat beside the panel at every width, squeezing the
+   panel to ~200px on phones. Stack them, and turn the list into a row. */
+@media (max-width: 820px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .settings-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .settings-nav button {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .settings-panel {
+    padding: 20px 16px;
+  }
+  .settings-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+/* Touch devices and phones: 44px tall targets for the small controls. */
+@media (pointer: coarse), (max-width: 820px) {
+  .gcal-nav-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .gcal-toggle-btn {
+    min-height: 40px;
+    padding: 0 16px;
+  }
+  .icon-button--small {
+    width: 40px;
+    height: 40px;
+  }
+  .assistant-trigger,
+  .topbar-search input {
+    min-height: 44px;
+  }
+  .topbar-profile__trigger {
+    min-height: 44px;
+  }
+}
+
+/* Phone top bar: seven controls shared 366px and left search about 60px wide.
+   Drop the redundant ones (back is the phone's own gesture; the chevron adds
+   nothing next to an avatar) so the search stays usable. */
+@media (max-width: 580px) {
+  .topbar [data-topbar-back],
+  .topbar-profile__trigger > svg {
+    display: none;
+  }
+  .topbar-profile__trigger {
+    padding: 4px !important;
+  }
+  .topbar__actions {
+    gap: 2px;
+  }
+}
+
+/* UI audit, desktop (10 Dec 2026) */
+
+/* Settings: one section only, so no side menu; the panel takes a readable width. */
+.settings-layout { grid-template-columns: minmax(0, 880px); }
+.settings-nav { display: none; }
+
+/* A falling count is information, not a success: keep the green for rises. */
+.chart-summary--down span { color: var(--color-text-muted); }
+
+/* "Register appointment" must not outshout the page's own primary action:
+   flat primary fill, no gradient, glow or grow-on-hover. */
+.gcal-btn--create { background: var(--color-primary); border-color: transparent; box-shadow: none; }
+.gcal-btn--create:hover { background: var(--color-primary-strong); box-shadow: none; transform: none; }
+
+/* Children list on phones: the table was 710px wide in a 366px screen, so Status and
+   the view/edit/delete buttons sat off-screen. Drop the columns that matter least on a
+   phone (drag handle, bulk-select checkbox, age) so the rest fits without sideways scroll. */
+@media (max-width: 580px) {
+  .data-table:has(.drag-handle-th) { min-width: 0; }
+  .data-table:has(.drag-handle-th) th:nth-child(1),
+  .data-table:has(.drag-handle-th) td:nth-child(1),
+  .data-table:has(.drag-handle-th) th:nth-child(2),
+  .data-table:has(.drag-handle-th) td:nth-child(2),
+  .data-table:has(.drag-handle-th) th:nth-child(4),
+  .data-table:has(.drag-handle-th) td:nth-child(4) { display: none; }
+  .data-table:has(.drag-handle-th) th,
+  .data-table:has(.drag-handle-th) td { padding-left: 3px; padding-right: 3px; }
+  .data-table:has(.drag-handle-th) th:nth-child(3),
+  .data-table:has(.drag-handle-th) td:nth-child(3) { padding-left: 14px; }
+  .data-table:has(.drag-handle-th) .badge { padding: 0 6px; }
+  .data-table:has(.drag-handle-th) .table-actions { gap: 0; }
+  .data-table:has(.drag-handle-th) th:last-child,
+  .data-table:has(.drag-handle-th) td:last-child { padding-right: 4px; }
+  .data-table:has(.drag-handle-th) .table-avatar { display: none; }
+  .data-table:has(.drag-handle-th) .column-resizer { display: none; }
+  .data-table:has(.drag-handle-th) th { padding-left: 4px; padding-right: 4px; }
+  .data-table:has(.drag-handle-th) th:nth-child(3) { padding-left: 14px; }
+  .data-table:has(.drag-handle-th) .table-actions .icon-button--small { width: 32px; height: 32px; flex-basis: 32px; }
+  .data-table:has(.drag-handle-th) .table-person__name .icon-button--small { width: 28px; height: 28px; flex-basis: 28px; }
 }

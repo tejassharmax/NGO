@@ -63,13 +63,13 @@ export function childRows(children) {
   }).join('');
 }
 
-export function updateChildTable(children) {
+export function updateChildTable(children, pageSize) {
   const list = (children && Array.isArray(children)) ? children : (getChildren() || []);
   const body = document.querySelector('#child-table-body');
   if (body) body.innerHTML = childRows(list);
   const count = document.querySelector('#child-count');
   if (count) {
-    const totalPages = Math.ceil(list.length / 5) || 1;
+    const totalPages = Math.ceil(list.length / pageSize) || 1;
     count.textContent = `${list.length} children (Page 1 of ${totalPages})`;
   }
 }

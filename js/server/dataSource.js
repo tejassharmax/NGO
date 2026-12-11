@@ -61,14 +61,14 @@ function writeFileStore(snapshot) {
  * @returns {Promise<{payload: Record<string,string>, index: Map|null, firestore: boolean}>}
  *   `index` is the per-document diff index and is null in file-store mode.
  */
-async function readTenant(ngoSlug) {
+async function readTenant(ngoSlug, options = {}) {
   if (!isFirestoreEnabled()) {
     return { payload: readFileStore(), index: null, firestore: false };
   }
   const slug = sanitizeNgoSlug(ngoSlug);
   // A failed read is an error for the caller: answering from any other copy
   // could merge stale records back into Firestore.
-  const { payload, index } = await readSnapshot(slug);
+  const { payload, index } = await readSnapshot(slug, false, options);
   return { payload, index, firestore: true };
 }
 

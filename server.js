@@ -559,6 +559,57 @@ app.get('/api/sheets/config', requireAuth, async (req, res) => {
   });
 });
 
+/* ─── "Your data": a full copy of the space in its own Google Drive ─── */
+const spaceBackup = require('./js/server/spaceBackup');
+const backupLimiter = createRateLimiter({
+  windowMs: 10 * 60000, max: 3, message: 'A backup was just made. Please wait a few minutes.',
+  onLimit: (req) => audit(req, 'backup-limit-reached', { limit: 3, windowMinutes: 10 })
+});
+const backupsRunning = new Set();
+
+// GET /api/data/backup -> last backup and the Drive folder for this space
+app.get('/api/data/backup', requireAuth, async (req, res) => {
+  try {
+    const { slug } = await tenantFor(req);
+    const integration = (await getNgoIntegration(slug)) || {};
+    res.json({
+      connected: !!integration.refresh_token && !integration.tokenExpired,
+      lastBackupAt: integration.lastBackupAt || null,
+      lastBackupFileUrl: integration.lastBackupFileUrl || null,
+      backupFolderUrl: integration.backupFolderUrl || null,
+      documentsFolderUrl: integration.documentsRootFolderUrl || null,
+      lastBackupError: integration.lastBackupError ? { at: integration.lastBackupError.at } : null,
+      keep: spaceBackup.KEEP_BACKUPS,
+      canBackUp: req.user.role === 'Admin'
+    });
+  } catch (err) {
+    console.warn('[backup] Status notice:', err.message);
+    res.status(500).json({ error: 'Could not read the backup status.' });
+  }
+});
+
+// POST /api/data/backup -> Admin: save a full copy to the space's Drive now
+app.post('/api/data/backup', requireAuth, adminOnly, backupLimiter, async (req, res) => {
+  let slug;
+  try {
+    const tenant = await tenantFor(req);
+    slug = tenant.slug;
+    if (backupsRunning.has(slug)) return res.status(409).json({ error: 'A backup is already running.' });
+    backupsRunning.add(slug);
+    audit(req, 'backup-requested', {});
+    const result = await spaceBackup.backupSpace(slug, tenant.name);
+    audit(req, 'backup-saved', { fileId: result.fileId, removedOld: result.deleted });
+    res.json({ success: true, lastBackupAt: result.at, lastBackupFileUrl: result.fileUrl, backupFolderUrl: result.folderUrl });
+  } catch (err) {
+    audit(req, 'backup-failed', { reason: err.code || 'error' });
+    console.warn('[backup] Manual backup failed (%s): %s', slug, err.message);
+    const status = err.code === 'not-connected' ? 400 : 502;
+    res.status(status).json({ error: err.code === 'not-connected' ? 'Connect Google Drive first.' : 'The backup could not be saved. Please try again later.' });
+  } finally {
+    if (slug) backupsRunning.delete(slug);
+  }
+});
+
 // POST /api/sheets/sync
 app.post('/api/sheets/sync', requireAuth, async (req, res) => {
   try {
@@ -1094,7 +1145,8 @@ app.post('/api/import', requireAuth, adminOnly, async (req, res) => {
     if (problem) return res.status(400).json({ success: false, message: problem });
 
     const tenant = await tenantFor(req);
-    const { payload: serverData, index } = await readTenant(tenant.slug);
+    // Full read: the import compares against every stored record, not the newest log entries.
+    const { payload: serverData, index } = await readTenant(tenant.slug, { full: true });
     const plan = planRestore(serverData, backup);
     if (plan.totalAdded === 0) {
       return res.json({ success: true, totalAdded: 0, added: {} });
@@ -1215,4 +1267,6 @@ app.listen(PORT, () => {
     `[Server] Database: ${isFirestoreEnabled() ? 'Firestore (per NGO)' : 'data/db.json (fallback)'}` +
     ` — ${firestoreStatus()}`
   );
+  // Once a day per connected space: a full copy into the space's own Drive.
+  spaceBackup.startBackupSchedule({ isProduction: IS_PRODUCTION });
 });
