@@ -319,7 +319,7 @@ export function childProfilePage() {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-right:24px; gap:8px;">
             <h3 style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(d.name || d.title || 'Medical Document')}</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
               <span class="badge badge--success">${d.status || 'Verified'}</span>
             </div>
           </div>
@@ -421,7 +421,7 @@ export function childProfilePage() {
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div>
             <h2 class="card__title">Health summary</h2>
-            <p class="card__caption">Latest vitals and health status (Recorded: <strong style="color:var(--color-primary); font-weight:700;">${formatDate(defaultDate)}</strong>)</p>
+            <p class="card__caption">Latest vitals and health status · recorded ${formatDate(defaultDate)}</p>
           </div>
           <button class="button button--secondary button--sm" type="button" data-new-growth-entry="${child.id}">
             ${icon('plus')} Add / Log Measurement
@@ -464,7 +464,7 @@ export function childProfilePage() {
             <!-- Date Reference Strip -->
             <div style="background: var(--color-bg-alt, #f8fafc); border: 1px solid var(--color-border); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--color-primary-bg, #eff6ff); color: var(--color-primary);">
+                <span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--color-primary-bg, #eef4ef); color: var(--color-primary);">
                   ${icon('calendar')}
                 </span>
                 <div>
@@ -627,10 +627,7 @@ export function childProfilePage() {
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Overview</button>
-        <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical" style="display:inline-flex; align-items:center; gap:6px;">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          Clinical &amp; Sheet Sync
-        </button>
+        <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Clinical records</button>
         <button class="tab ${activeTab === 'growth' ? 'tab--active' : ''}" type="button" data-profile-tab="growth">Growth</button>
         <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Documents (${docs.length})</button>
@@ -668,7 +665,7 @@ export function childProfilePage() {
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <h2 class="card__title" style="display:flex; align-items:center; gap:8px;">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               Clinical Checkup &amp; Blood Test Sync
             </h2>
             <p class="card__caption">Synced with Google Sheet (Row 3 Routine Checkup &amp; Row 19 Blood Test)</p>
@@ -690,7 +687,7 @@ export function childProfilePage() {
             <div style="background:var(--color-surface-sunken, #f8fafc); border:1px solid var(--color-border); border-radius:8px; padding:16px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                 <span style="font-weight:600; font-size:13px; color:var(--color-text); display:flex; align-items:center; gap:6px;">
-                  <span style="width:8px; height:8px; border-radius:50%; background:#2563eb;"></span>
+                  <span style="width:8px; height:8px; border-radius:50%; background:#1b6b47;"></span>
                   Routine Checkup (Row 3)
                 </span>
                 <span style="font-size:12px; color:var(--color-text-muted);">${latestGrowth ? (latestGrowth.date || 'Recent') : 'No records'}</span>
@@ -959,7 +956,7 @@ export function documentsPage() {
             <div class="document-card__title-line" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <h2 class="document-card__title" style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(doc.name)}</h2>
               <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
                 ${statusBadge(doc.status || 'Verified')}
               </div>
             </div>
@@ -1252,7 +1249,7 @@ export function appointmentsPage() {
                 <tr class="gcal-appt-row">
                   <td>
                     <div style="display:flex; align-items:center; gap:10px;">
-                      <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1a73e8; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
+                      <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1b6b47; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
                       <div>
                         <strong style="font-size:13.5px; display:block; color:var(--color-text);">${escapeHTML(personLabel(a.childName) || term('person'))}</strong>
                         <span style="font-size: 12px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
@@ -1285,7 +1282,7 @@ export function appointmentsPage() {
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         View
                       </button>
-                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1a73e8;">
+                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
                       </button>
                       <button class="button button--danger-outline button--sm" type="button" data-delete-event-id="${a.id}" title="Delete Appointment" style="padding:6px 8px; color:#d93025;">

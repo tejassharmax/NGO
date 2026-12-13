@@ -4,7 +4,7 @@
 @keyframes pulse { 50% { opacity: .45; } }
 .page-enter { animation: enter 280ms ease both; }
 .modal { animation: pop 180ms ease both; }
-.spinner { width: 18px; height: 18px; border: 2px solid #dbeafe; border-top-color: var(--color-primary); border-radius: 50%; animation: spin 650ms linear infinite; }
+.spinner { width: 18px; height: 18px; border: 2px solid #dfeae2; border-top-color: var(--color-primary); border-radius: 50%; animation: spin 650ms linear infinite; }
 .skeleton { background: linear-gradient(90deg, #f3f4f6 25%, #f9fafb 38%, #f3f4f6 63%); background-size: 400% 100%; border-radius: 5px; animation: pulse 1.3s ease infinite; }
 
 /* ───────────────────────────────────────────────────────
@@ -16,8 +16,8 @@
   left: 0;
   width: 0%;
   height: 3px;
-  background: linear-gradient(90deg, #2563eb, #7c3aed, #06b6d4);
-  box-shadow: 0 0 10px rgba(37, 99, 235, 0.7), 0 0 4px rgba(124, 58, 237, 0.5);
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #06b6d4);
+  box-shadow: 0 0 10px rgba(27, 107, 71, 0.7), 0 0 4px rgba(124, 58, 237, 0.5);
   z-index: 9999999;
   pointer-events: none;
   opacity: 0;
@@ -302,8 +302,8 @@
   left: 0;
   width: 25%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2563eb, #6366f1, #06b6d4);
-  box-shadow: 0 0 10px rgba(37, 99, 235, 0.35);
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #06b6d4);
+  box-shadow: 0 0 10px rgba(27, 107, 71, 0.35);
   transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -320,8 +320,8 @@
 .initial-loader__spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(37, 99, 235, 0.2);
-  border-top-color: #2563eb;
+  border: 2px solid rgba(27, 107, 71, 0.2);
+  border-top-color: #1b6b47;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

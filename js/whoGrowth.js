@@ -178,6 +178,8 @@ function chartSVG(sex, indicator, points) {
 }
 
 /** True for under-19s, and for anyone whose DOB is missing (so the card can ask for it). */
+const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+
 export function growthChartApplies(person, today = new Date().toISOString().slice(0, 10)) {
   if (!person?.dob) return true;
   const m = ageInMonths(person.dob, today);
@@ -215,7 +217,7 @@ export function growthStandardsCardHTML(person, records, today = new Date().toIS
         <h3 class="who-growth__title">${LABELS[ind]}</h3>
         <span class="badge ${outside ? 'badge--warning' : 'badge--blue'}">${percentileText(p)}</span>
       </div>
-      <p class="who-growth__summary">${last.value.toFixed(1)} ${UNITS[ind]} on ${esc(last.date)}${last.fromProfile ? ' (height from the profile; no measuring date saved)' : ''}.${explain}${outside ? ' This is outside the usual 3rd–97th range, which is worth mentioning at the next checkup.' : ''}</p>
+      <p class="who-growth__summary">${last.value.toFixed(1)} ${UNITS[ind]} on ${esc(fmtDate(last.date))}${last.fromProfile ? ' (height from the profile; no measuring date saved)' : ''}.${explain}${outside ? ' This is outside the usual 3rd–97th range, which is worth mentioning at the next checkup.' : ''}</p>
       ${chartSVG(sex, ind, points)}
     </div>`;
   }).join('');

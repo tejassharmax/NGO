@@ -49,7 +49,7 @@ function upcomingAppointments() {
 }
 
 function avatar(name, size = 44) {
-  return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef2ff); color:var(--color-primary); font-weight:700; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
+  return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef4ef); color:var(--color-primary); font-weight:700; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
 }
 
 function emptyState(glyph, title, text, action = '') {

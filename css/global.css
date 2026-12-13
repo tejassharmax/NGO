@@ -1,21 +1,21 @@
 /* Orbit design system — foundational tokens and global element defaults */
 :root {
-  --color-bg: #fafafa;
+  --color-bg: #f6f4ef;
   --color-surface: #ffffff;
-  --color-text: #111827;
-  --color-text-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --color-hover: #f3f4f6;
-  --color-primary: #2563eb;
-  --color-primary-strong: #1d4ed8;
-  --color-primary-soft: #eff6ff;
+  --color-text: #12241b;
+  --color-text-muted: #56635b;
+  --color-border: #e4e1d9;
+  --color-hover: #efede6;
+  --color-primary: #1b6b47;
+  --color-primary-strong: #12382a;
+  --color-primary-soft: #eef4ef;
   --color-success: #059669;
   --color-success-soft: #ecfdf5;
   --color-warning: #d97706;
   --color-warning-soft: #fffbeb;
   --color-danger: #dc2626;
   --color-danger-soft: #fef2f2;
-  --color-violet: #7c3aed;
+  --color-violet: #1b6b47;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;

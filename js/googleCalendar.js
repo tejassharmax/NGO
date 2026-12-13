@@ -559,12 +559,12 @@ export function renderEventDetailsModalMarkup(eventId) {
   const timeRangeFormatted = formatDisplayTimeRange(appt.time || '10:00 AM');
 
   const hexColors = {
-    blue: '#2563eb',
+    blue: '#1b6b47',
     green: '#16a34a',
     amber: '#ea580c',
     violet: '#9333ea'
   };
-  const colorHex = hexColors[typeColor(appt.type)] || '#2563eb';
+  const colorHex = hexColors[typeColor(appt.type)] || '#1b6b47';
 
   return `
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
@@ -617,7 +617,7 @@ export function renderEventDetailsModalMarkup(eventId) {
           <div class="gcal-popover-info-grid">
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#2563eb" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Doctor / Title</span>
@@ -628,7 +628,7 @@ export function renderEventDetailsModalMarkup(eventId) {
             ${appt.clinicName || appt.doctorName ? `
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#2563eb" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Clinic / Doctor</span>
@@ -665,14 +665,14 @@ export function renderEventDetailsModalMarkup(eventId) {
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
                 Clinical Notes
               </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
+              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1b6b47; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 <span>Edit</span>
               </button>
             </div>
             <div class="gcal-notes-view-mode" id="notes-view-${escapeHTML(appt.id)}" style="font-size:13px; color:var(--color-text); line-height:1.5; white-space:pre-wrap;">${escapeHTML(appt.notes || 'No specific clinical instructions provided.')}</div>
             <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
-              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1a73e8; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
+              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1b6b47; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
               <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
                 <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
                 <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
@@ -716,7 +716,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
     <div class="clinical-section-card" style="margin-bottom: 24px;">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
           <span>Routine Clinical Checkup</span>
         </div>
         <span class="clinical-sync-badge">
@@ -1188,7 +1188,7 @@ export function calendarCard(viewMode = 'month', initialYear, initialMonth, init
       <header class="card__header gcal-header">
         <div class="gcal-header-left">
           <div class="gcal-brand-icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
           </div>
           <h2 class="gcal-title" data-calendar-title>${titleText}</h2>
         </div>

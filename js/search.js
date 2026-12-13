@@ -172,7 +172,7 @@ export function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'a
       iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
       badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadge')}</span>`;
     } else if (itemType === 'appointment') {
-      iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
+      iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
       badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
     } else if (itemType === 'alert') {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
@@ -272,7 +272,7 @@ export function renderSpotlightPreviewHTML(item) {
     return `
       <div class="spotlight-preview-card">
         <div class="spotlight-preview-header">
-          <div class="spotlight-preview-icon-box" style="background:#eff6ff; color:#2563eb;">
+          <div class="spotlight-preview-icon-box" style="background:#eef4ef; color:#1b6b47;">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           </div>
           <div style="min-width:0; flex:1;">

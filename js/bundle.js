@@ -36428,8 +36428,8 @@
     <svg class="chart-canvas" viewBox="0 0 640 180" preserveAspectRatio="none" aria-label="Children registered chart">
       <defs>
         <linearGradient id="chartAreaGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.00"/>
+          <stop offset="0%" stop-color="#1b6b47" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#1b6b47" stop-opacity="0.00"/>
         </linearGradient>
       </defs>
       <g class="chart-grid"></g>
@@ -38701,12 +38701,12 @@
       const timeRangeFormatted = formatDisplayTimeRange(appt.time || '10:00 AM');
 
       const hexColors = {
-        blue: '#2563eb',
+        blue: '#1b6b47',
         green: '#16a34a',
         amber: '#ea580c',
         violet: '#9333ea'
       };
-      const colorHex = hexColors[typeColor(appt.type)] || '#2563eb';
+      const colorHex = hexColors[typeColor(appt.type)] || '#1b6b47';
 
       return `
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
@@ -38759,7 +38759,7 @@
           <div class="gcal-popover-info-grid">
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#2563eb" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Doctor / Title</span>
@@ -38770,7 +38770,7 @@
             ${appt.clinicName || appt.doctorName ? `
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#2563eb" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Clinic / Doctor</span>
@@ -38807,14 +38807,14 @@
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
                 Clinical Notes
               </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1a73e8; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
+              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1b6b47; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 <span>Edit</span>
               </button>
             </div>
             <div class="gcal-notes-view-mode" id="notes-view-${escapeHTML(appt.id)}" style="font-size:13px; color:var(--color-text); line-height:1.5; white-space:pre-wrap;">${escapeHTML(appt.notes || 'No specific clinical instructions provided.')}</div>
             <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
-              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1a73e8; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
+              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1b6b47; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
               <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
                 <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
                 <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
@@ -38858,7 +38858,7 @@
     <div class="clinical-section-card" style="margin-bottom: 24px;">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
           <span>Routine Clinical Checkup</span>
         </div>
         <span class="clinical-sync-badge">
@@ -39330,7 +39330,7 @@
       <header class="card__header gcal-header">
         <div class="gcal-header-left">
           <div class="gcal-brand-icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
           </div>
           <h2 class="gcal-title" data-calendar-title>${titleText}</h2>
         </div>
@@ -39628,6 +39628,8 @@
     }
 
     /** True for under-19s, and for anyone whose DOB is missing (so the card can ask for it). */
+    const fmtDate$1 = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+
     function growthChartApplies(person, today = new Date().toISOString().slice(0, 10)) {
       if (!person?.dob) return true;
       const m = ageInMonths(person.dob, today);
@@ -39665,7 +39667,7 @@
         <h3 class="who-growth__title">${LABELS[ind]}</h3>
         <span class="badge ${outside ? 'badge--warning' : 'badge--blue'}">${percentileText(p)}</span>
       </div>
-      <p class="who-growth__summary">${last.value.toFixed(1)} ${UNITS$1[ind]} on ${esc$1(last.date)}${last.fromProfile ? ' (height from the profile; no measuring date saved)' : ''}.${explain}${outside ? ' This is outside the usual 3rd–97th range, which is worth mentioning at the next checkup.' : ''}</p>
+      <p class="who-growth__summary">${last.value.toFixed(1)} ${UNITS$1[ind]} on ${esc$1(fmtDate$1(last.date))}${last.fromProfile ? ' (height from the profile; no measuring date saved)' : ''}.${explain}${outside ? ' This is outside the usual 3rd–97th range, which is worth mentioning at the next checkup.' : ''}</p>
       ${chartSVG(sex, ind, points)}
     </div>`;
       }).join('');
@@ -39758,10 +39760,10 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); flex-wrap: wrap; gap: 12px;">
           <div>
             <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              ${family ? 'Add a checkup or blood test' : 'Clinical Details &amp; Google Sheet Sync Form'}
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              ${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
-            <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Fill in clinical checkup vitals and blood test parameters. Saving automatically updates the database and Google Sheets.'}</p>
+            <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -39769,12 +39771,12 @@
           </button>
         </div>
 
-        <div id="prof-edit-banner" style="display: none; margin-bottom: 18px; padding: 10px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #1d4ed8; font-weight: 600;">
+        <div id="prof-edit-banner" style="display: none; margin-bottom: 18px; padding: 10px 16px; background: #eef4ef; border: 1px solid #b9d3c1; border-radius: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #12382a; font-weight: 600;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             <span id="prof-edit-banner-text">Editing historical clinical entry</span>
           </div>
-          <button type="button" class="button button--ghost button--sm" id="prof-cancel-edit-btn" style="color: #1d4ed8; font-size: 12px; padding: 4px 12px; border-color: #bfdbfe;">
+          <button type="button" class="button button--ghost button--sm" id="prof-cancel-edit-btn" style="color: #12382a; font-size: 12px; padding: 4px 12px; border-color: #b9d3c1;">
             Cancel &amp; New Entry
           </button>
         </div>
@@ -40728,7 +40730,7 @@
     }
 
     function avatar$1(name, size = 44) {
-      return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef2ff); color:var(--color-primary); font-weight:700; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
+      return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef4ef); color:var(--color-primary); font-weight:700; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
     }
 
     function emptyState(glyph, title, text, action = '') {
@@ -42117,7 +42119,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-right:24px; gap:8px;">
             <h3 style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML$1(d.name || d.title || 'Medical Document')}</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
               <span class="badge badge--success">${d.status || 'Verified'}</span>
             </div>
           </div>
@@ -42214,7 +42216,7 @@
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div>
             <h2 class="card__title">Health summary</h2>
-            <p class="card__caption">Latest vitals and health status (Recorded: <strong style="color:var(--color-primary); font-weight:700;">${formatDate(defaultDate)}</strong>)</p>
+            <p class="card__caption">Latest vitals and health status · recorded ${formatDate(defaultDate)}</p>
           </div>
           <button class="button button--secondary button--sm" type="button" data-new-growth-entry="${child.id}">
             ${icon('plus')} Add / Log Measurement
@@ -42257,7 +42259,7 @@
             <!-- Date Reference Strip -->
             <div style="background: var(--color-bg-alt, #f8fafc); border: 1px solid var(--color-border); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--color-primary-bg, #eff6ff); color: var(--color-primary);">
+                <span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--color-primary-bg, #eef4ef); color: var(--color-primary);">
                   ${icon('calendar')}
                 </span>
                 <div>
@@ -42420,10 +42422,7 @@
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Overview</button>
-        <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical" style="display:inline-flex; align-items:center; gap:6px;">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          Clinical &amp; Sheet Sync
-        </button>
+        <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Clinical records</button>
         <button class="tab ${activeTab === 'growth' ? 'tab--active' : ''}" type="button" data-profile-tab="growth">Growth</button>
         <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
         <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Documents (${docs.length})</button>
@@ -42461,7 +42460,7 @@
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
             <h2 class="card__title" style="display:flex; align-items:center; gap:8px;">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
               Clinical Checkup &amp; Blood Test Sync
             </h2>
             <p class="card__caption">Synced with Google Sheet (Row 3 Routine Checkup &amp; Row 19 Blood Test)</p>
@@ -42483,7 +42482,7 @@
             <div style="background:var(--color-surface-sunken, #f8fafc); border:1px solid var(--color-border); border-radius:8px; padding:16px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                 <span style="font-weight:600; font-size:13px; color:var(--color-text); display:flex; align-items:center; gap:6px;">
-                  <span style="width:8px; height:8px; border-radius:50%; background:#2563eb;"></span>
+                  <span style="width:8px; height:8px; border-radius:50%; background:#1b6b47;"></span>
                   Routine Checkup (Row 3)
                 </span>
                 <span style="font-size:12px; color:var(--color-text-muted);">${latestGrowth ? (latestGrowth.date || 'Recent') : 'No records'}</span>
@@ -42738,7 +42737,7 @@
             <div class="document-card__title-line" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <h2 class="document-card__title" style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML$1(doc.name)}</h2>
               <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1a73e8; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
                 ${statusBadge(doc.status || 'Verified')}
               </div>
             </div>
@@ -43031,7 +43030,7 @@
                 <tr class="gcal-appt-row">
                   <td>
                     <div style="display:flex; align-items:center; gap:10px;">
-                      <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1a73e8; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
+                      <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1b6b47; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
                       <div>
                         <strong style="font-size:13.5px; display:block; color:var(--color-text);">${escapeHTML$1(personLabel(a.childName) || term('person'))}</strong>
                         <span style="font-size: 12px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
@@ -43064,7 +43063,7 @@
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         View
                       </button>
-                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1a73e8;">
+                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
                       </button>
                       <button class="button button--danger-outline button--sm" type="button" data-delete-event-id="${a.id}" title="Delete Appointment" style="padding:6px 8px; color:#d93025;">
@@ -43315,7 +43314,7 @@
           iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
           badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${term('searchBadge')}</span>`;
         } else if (itemType === 'appointment') {
-          iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
+          iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
           badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
         } else if (itemType === 'alert') {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
@@ -43415,7 +43414,7 @@
         return `
       <div class="spotlight-preview-card">
         <div class="spotlight-preview-header">
-          <div class="spotlight-preview-icon-box" style="background:#eff6ff; color:#2563eb;">
+          <div class="spotlight-preview-icon-box" style="background:#eef4ef; color:#1b6b47;">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           </div>
           <div style="min-width:0; flex:1;">

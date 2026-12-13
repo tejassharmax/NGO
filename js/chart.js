@@ -28,8 +28,8 @@ export function registrationChart() {
     <svg class="chart-canvas" viewBox="0 0 640 180" preserveAspectRatio="none" aria-label="Children registered chart">
       <defs>
         <linearGradient id="chartAreaGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.00"/>
+          <stop offset="0%" stop-color="#1b6b47" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#1b6b47" stop-opacity="0.00"/>
         </linearGradient>
       </defs>
       <g class="chart-grid"></g>

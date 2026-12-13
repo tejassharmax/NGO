@@ -18,7 +18,7 @@
   body.is-printing #print-sheet { display: block; }
   #print-sheet { font-family: 'Manrope', system-ui, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pe-head { border-bottom: 2px solid #111827; padding-bottom: 8pt; margin-bottom: 12pt; }
-  .pe-head__brand { font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb; }
+  .pe-head__brand { font-size: 9pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1b6b47; }
   .pe-title { font-size: 22pt; margin: 4pt 0 2pt; line-height: 1.1; }
   .pe-sub { margin: 0; color: #4b5563; }
   .pe-period { margin: 0 0 10pt; font-weight: 600; }
