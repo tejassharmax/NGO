@@ -2562,3 +2562,16 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .settings-layout { max-width: none; }
 .data-table thead th { background: transparent; }
 .settings-panel p, .settings-panel .muted, .settings-panel [style*="max-width"] { max-width: none !important; }
+
+/* ---- Rhythm pass: one card-title size, controls on the 4px grid ---- */
+.card__title, .settings-panel h2, .gcal-title, .card h2:not(.profile-header__copy h2) { font-size: 15px !important; font-weight: 600; letter-spacing: -0.1px; }
+.badge { gap: 4px; min-height: 24px; padding: 0 8px; border-radius: 6px; font-weight: 500; }
+.button { min-height: 36px; padding: 0 12px; border-radius: 8px; font-weight: 500; }
+.button--sm { min-height: 32px; padding: 0 12px; }
+.icon-button { width: 36px; height: 36px; border-radius: 8px; }
+.icon-button--small { width: 32px; height: 32px; }
+.input, .select, textarea.input { min-height: 40px; border-radius: 8px; }
+.page-heading { margin-bottom: 24px; gap: 16px; }
+.page-heading__copy p { margin-top: 4px; }
+.stat-grid { gap: 12px; margin-bottom: 16px; }
+.stat-card { padding: 16px; border-radius: 12px; }

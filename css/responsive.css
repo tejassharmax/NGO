@@ -487,3 +487,32 @@ img, svg, canvas {
   .data-table:has(.drag-handle-th) .table-actions .icon-button--small { width: 32px; height: 32px; flex-basis: 32px; }
   .data-table:has(.drag-handle-th) .table-person__name .icon-button--small { width: 28px; height: 28px; flex-basis: 28px; }
 }
+
+/* Phone: compact profile header */
+@media (max-width: 760px) {
+  .profile-header { display: grid !important; grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 4px 12px; padding: 16px !important; }
+  .profile-header__avatar, .profile-header > .avatar { width: 48px !important; height: 48px !important; flex-basis: 48px !important; font-size: 15px !important; }
+  .profile-header__copy h2 { font-size: 20px !important; }
+  .profile-header__copy p { font-size: 13px; }
+  .profile-header__actions { grid-column: 1 / -1; display: flex !important; flex-direction: row !important; gap: 8px; margin: 8px 0 0 !important; width: 100%; }
+  .profile-header__actions > .button { flex: 1; }
+  .profile-tabs { padding: 0 16px !important; }
+  .profile-tabs .tabs { scrollbar-width: none; }
+  .profile-tabs .tabs::-webkit-scrollbar { display: none; }
+  .card__header { padding: 16px 16px 8px !important; }
+  .card__body { padding: 8px 16px 16px !important; }
+  .detail-row b { word-break: break-word; }
+}
+@media (max-width: 760px) {
+  .page-heading { flex-direction: column; align-items: stretch !important; gap: 12px; }
+  .page-heading__actions { display: flex !important; flex-wrap: wrap; gap: 8px; width: 100%; overflow: visible !important; }
+  .page-heading__actions > * { flex: 1 1 auto; justify-content: center; }
+  .page-heading__actions > .button--primary { order: -1; flex-basis: 100%; }
+  .table-toolbar { gap: 8px; }
+  .table-toolbar__actions .button { width: auto !important; }
+}
+@media (max-width: 760px) {
+  .page-heading__actions > div { display: flex !important; flex-wrap: wrap !important; gap: 8px; width: 100%; overflow: visible !important; }
+  .page-heading__actions > div > * { flex: 1 1 auto; justify-content: center; }
+  .page-heading__actions > div > .button--primary { order: -1; flex-basis: 100%; }
+}
