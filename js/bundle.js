@@ -41909,7 +41909,7 @@
           <div class="vitals">
             <div class="vital"><span class="vital__label">Height</span><span class="vital__value">${curHeight || '—'}<small>${curHeight ? ' cm' : ''}</small></span></div>
             <div class="vital"><span class="vital__label">Weight</span><span class="vital__value">${curWeight || '—'}<small>${curWeight ? ' kg' : ''}</small></span></div>
-            <div class="vital"><span class="vital__label">BMI</span><span class="vital__value">${curBmi || '—'}</span>${curBmi ? (curBmi < 16 ? '<span class="vital__tag vital__tag--danger">Underweight</span>' : curBmi > 25 ? '<span class="vital__tag vital__tag--warning">Overweight</span>' : '<span class="vital__tag">Normal</span>') : ''}</div>
+            <div class="vital"><span class="vital__label">BMI</span><span class="vital__value">${curBmi || '—'}${curBmi ? (curBmi < 16 ? '<span class="vital__tag vital__tag--danger">Underweight</span>' : curBmi > 25 ? '<span class="vital__tag vital__tag--warning">Overweight</span>' : '<span class="vital__tag">Normal</span>') : ''}</span></div>
           </div>
           <div class="detail-list">
             <div class="detail-row"><span>Health status</span><b>${escapeHTML$1(curHealthStatus)}</b></div>

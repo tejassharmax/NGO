@@ -2575,3 +2575,7 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .page-heading__copy p { margin-top: 4px; }
 .stat-grid { gap: 12px; margin-bottom: 16px; }
 .stat-card { padding: 16px; border-radius: 12px; }
+.vital__value { display: flex; align-items: baseline; gap: 2px; }
+.vital__value .vital__tag { align-self: center; margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: var(--color-success-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.vital__value .vital__tag--warning { background: var(--color-warning-soft); }
+.vital__value .vital__tag--danger { background: var(--color-danger-soft); }
