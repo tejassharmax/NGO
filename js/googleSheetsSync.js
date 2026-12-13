@@ -431,14 +431,14 @@ export function openGoogleSheetsTemplateModal() {
         <!-- Guidance Banner -->
         <div style="padding:12px 24px; background:#f0fdf4; border-bottom:1px solid #bbf7d0; display:flex; align-items:center; justify-content:space-between;">
           <div style="display:flex; align-items:center; gap:12px; font-size:13px; color:#166534;">
-            <span style="font-size:16px;">💡</span>
+            
             <span>
               <b>Live Sheet Connected</b>: Click <b>Open Live Google Sheet</b> to open <a href="${getGoogleSheetUrl()}" target="_blank" style="color:#0b8043; font-weight:700; text-decoration:underline;">Connected Sheet</a> directly in Google Drive!
             </span>
           </div>
 
           <button id="modal-copy-only-btn" class="button button--sm button--ghost" type="button" style="color:#15803d; border-color:rgba(21,128,61,0.3); font-weight:600;">
-            📋 Copy 18-Column Data
+            Copy 18-Column Data
           </button>
         </div>
 
@@ -589,7 +589,7 @@ export function showSheetsSyncLoader(childName, onComplete) {
               modal({
                 title: 'Google Workspace Not Connected',
                 body: `<div style="text-align:center; padding:16px 8px;">
-                  <div style="font-size:44px; margin-bottom:8px;">📊</div>
+                  
                   <h3 style="color:var(--color-primary); margin:0 0 8px 0; font-size:18px; font-weight:700;">Connect to Google Workspace</h3>
                   <p style="font-size:13px; color:var(--color-text); margin:0 0 16px 0; line-height:1.5;">
                     To view and open your live Google Sheet in real-time, please click <b>Connect to Google Workspace</b> once under <b>Settings</b>.

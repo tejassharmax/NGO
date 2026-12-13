@@ -204,7 +204,7 @@ export function renderSpotlightPreviewHTML(item) {
   if (!item) {
     return `
       <div class="spotlight-preview-empty">
-        <div style="font-size:40px; margin-bottom:12px;">✨</div>
+        
         <div style="font-size:15px; font-weight:700; color:var(--color-text); margin-bottom:4px;">Spotlight Command Center</div>
         <div style="font-size:12.5px; color:var(--color-text-muted); line-height:1.5;">${spaceTerm('searchIntro')}</div>
       </div>

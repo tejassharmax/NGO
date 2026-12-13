@@ -16,7 +16,6 @@ import { heading, statCard, formatDateForInput, getURLParam, getDynamicGreeting 
 import { clinicalSectionHTML } from './clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
 import { vaccinationPanelHTML } from './vaccinePanel.js';
-import { printButtonsHTML } from './printActions.js';
 import { computeAppointmentStatus, formatSingleDisplayTime } from './googleCalendar.js';
 import { personLabel, RELATIONS } from './space.js';
 import { activePartners } from './partners.js';
@@ -49,7 +48,7 @@ function upcomingAppointments() {
 }
 
 function avatar(name, size = 44) {
-  return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef4ef); color:var(--color-primary); font-weight:700; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
+  return `<span aria-hidden="true" style="display:grid; place-items:center; flex:0 0 ${size}px; width:${size}px; height:${size}px; border-radius:50%; background:var(--color-primary-soft, #eef4ef); color:var(--color-primary); font-weight: 600; font-size:${Math.round(size * 0.36)}px;">${initials(name)}</span>`;
 }
 
 function emptyState(glyph, title, text, action = '') {
@@ -132,7 +131,7 @@ export function familyOverviewContent() {
           <div class="document-card__body" style="padding:16px; display:flex; gap:12px; align-items:center;">
             ${avatar(m.name)}
             <div style="min-width:0;">
-              <h3 style="font-size:15px; font-weight:700; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(m.name)}</h3>
+              <h3 style="font-size:15px; font-weight: 600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(m.name)}</h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 6px;">${escapeHTML(memberSubtitle(m))}</p>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 ${m.blood ? `<span class="badge badge--blue">${escapeHTML(m.blood)}</span>` : ''}
@@ -197,7 +196,7 @@ export function familyMembersContent() {
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight:700; margin:0;">${escapeHTML(m.name)}</h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;">${escapeHTML(m.name)}</h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
           </div>
@@ -293,19 +292,25 @@ export function familyMemberContent() {
       </section>
     </div>`;
 
-  return `${heading('Health profile', `Everything about ${escapeHTML(member.name)}’s health in one place.`, `<button class="button" type="button" data-open-child-sheet="${escapeHTML(member.id)}" data-child-name="${escapeHTML(member.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button button--primary" type="button" data-edit="${escapeHTML(member.id)}">${icon('pencil')}Edit details</button>`)}
+  return `
   <section class="card">
     <div class="profile-header">
       ${avatar(member.name, 64)}
       <div class="profile-header__copy">
         <h2>${escapeHTML(member.name)}</h2>
-        <p>${escapeHTML(memberSubtitle(member))}</p>
-        <div class="profile-header__meta">
-          ${member.gender ? `<span class="badge badge--neutral">${escapeHTML(member.gender)}</span>` : ''}
-          ${member.blood ? `<span class="badge badge--blue">Blood: ${escapeHTML(member.blood)}</span>` : ''}
-          ${member.allergies ? `<span class="badge badge--warning">Allergies: ${escapeHTML(member.allergies)}</span>` : ''}
-        </div>
-        ${printButtonsHTML(member.id)}
+        <p>${[memberSubtitle(member), member.gender, member.blood ? 'Blood group ' + member.blood : ''].filter(Boolean).map(escapeHTML).join(' · ')}</p>
+        ${member.allergies ? `<div class="profile-header__meta"><span class="badge badge--warning">Allergies: ${escapeHTML(member.allergies)}</span></div>` : ''}
+      </div>
+      <div class="profile-header__actions">
+        <button class="button button--primary" type="button" data-edit="${escapeHTML(member.id)}">${icon('pencil')}Edit details</button>
+        <details class="menu">
+          <summary class="icon-button" aria-label="More actions">${icon('more')}</summary>
+          <div class="menu__list" role="menu">
+            <button class="menu__item" type="button" role="menuitem" data-open-child-sheet="${escapeHTML(member.id)}" data-child-name="${escapeHTML(member.name)}">${icon('googleSheets')}Open Google Sheet</button>
+            <button class="menu__item" type="button" role="menuitem" data-print-export="card" data-person-id="${escapeHTML(member.id)}">${icon('printer')}Emergency card</button>
+            <button class="menu__item" type="button" role="menuitem" data-print-export="doctor" data-person-id="${escapeHTML(member.id)}">${icon('send')}Share with doctor</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="profile-tabs">

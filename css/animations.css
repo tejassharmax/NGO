@@ -16,7 +16,7 @@
   left: 0;
   width: 0%;
   height: 3px;
-  background: linear-gradient(90deg, #1b6b47, #1b6b47, #06b6d4);
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #3f8f68);
   box-shadow: 0 0 10px rgba(27, 107, 71, 0.7), 0 0 4px rgba(124, 58, 237, 0.5);
   z-index: 9999999;
   pointer-events: none;
@@ -270,7 +270,7 @@
 .initial-loader__title {
   margin: 0 0 6px;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.3px;
   color: #0f172a;
@@ -302,7 +302,7 @@
   left: 0;
   width: 25%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #1b6b47, #1b6b47, #06b6d4);
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #3f8f68);
   box-shadow: 0 0 10px rgba(27, 107, 71, 0.35);
   transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }

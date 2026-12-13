@@ -86,15 +86,13 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); flex-wrap: wrap; gap: 12px;">
           <div>
-            <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              ${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
+            <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
             <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            Save &amp; Sync to Sheet
+            Save
           </button>
         </div>
 
@@ -119,7 +117,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">
           <button class="button button--primary" id="btn-save-profile-clinical-bottom" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            Save &amp; Sync to Sheet
+            Save
           </button>
         </div>
       </form>

@@ -316,7 +316,7 @@ export function applyReportPrefill() {
   banner.innerHTML = `
     <div>
       <b>${readParts} read from “${escapeHTML(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
-      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML(matchNote)} Nothing is saved until you press <b>Save &amp; Sync to Sheet</b>.</p>
+      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML(matchNote)} Nothing is saved until you press <b>Save</b>.</p>
     </div>
     <button type="button" class="button button--ghost button--sm" data-clear-report-read>Clear these values</button>`;
   const anchor = form.querySelector('#prof-edit-banner') || form.firstElementChild;

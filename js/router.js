@@ -14,7 +14,6 @@ import { clinicalSectionHTML } from './clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
 import { vaccinationPanelHTML } from './vaccinePanel.js';
 import { checkupPlanCardHTML } from './checkupPanel.js';
-import { printButtonsHTML } from './printActions.js';
 import { maskedValueHTML, isMaskedValue } from './reveal.js';
 import { growthStandardsCardHTML } from './whoGrowth.js';
 import { campEntryContent } from './campEntry.js';
@@ -32,11 +31,13 @@ const pageTitles = {
   dashboard: 'Dashboard',
   children: 'Children',
   appointments: 'Appointments',
-  'child-profile': 'Child Health Profile',
+  'child-profile': 'Health profile',
+  growth: 'Growth',
+  medicines: 'Prescriptions',
   'register-child': 'Register child',
-  documents: 'Health records & documents',
+  documents: 'Documents',
   camp: 'Medical camp entry',
-  reports: 'Health reports',
+  reports: 'Reports',
   settings: 'Settings'
 };
 
@@ -86,8 +87,7 @@ export function shell(page, content) {
   if (alerts.length === 0) {
     notifItemsHTML = `
       <div style="padding: 28px 16px; text-align: center; color: var(--color-text-muted);">
-        <span style="font-size: 24px; display: block; margin-bottom: 4px;">🔔</span>
-        <p style="margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text);">All Caught Up</p>
+        <p style="margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text);">You’re all caught up</p>
         <span style="font-size: 12px; opacity: 0.8;">No new health or system alerts.</span>
       </div>
     `;
@@ -158,13 +158,13 @@ export function shell(page, content) {
           <!-- DASHBOARD HEADER GOOGLE USER PROFILE & NGO WORKSPACE -->
           <div class="topbar-profile" style="display:flex; align-items:center; gap:12px; position: relative;">
             <button class="topbar-profile__trigger" data-profile-menu type="button" aria-haspopup="true" aria-expanded="false" style="display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:20px; border:1px solid var(--color-border); background:var(--color-bg); cursor: pointer;">
-              ${photoURL ? `<img src="${escapeHTML(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size: 12px; font-weight:700;">${userInitials}</span>`}
+              ${photoURL ? `<img src="${escapeHTML(photoURL)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" />` : `<span class="avatar" style="width:28px; height:28px; border-radius:50%; font-size: 12px; font-weight: 600;">${userInitials}</span>`}
               <span class="topbar-profile__name" style="font-weight:600; font-size:13px;">${escapeHTML(displayName)}</span>
               ${icon('chevronDown')}
             </button>
             <div class="dropdown" hidden data-profile-dropdown style="position: absolute; top: calc(100% + 8px); right: 0; width: 240px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 12px 32px -4px rgba(0,0,0,0.15); z-index: 1000; overflow: hidden;">
               <div style="padding:12px 14px; border-bottom:1px solid var(--color-border); font-size:12px;">
-                <div style="font-weight:700; color:var(--color-text);">${escapeHTML(displayName)}</div>
+                <div style="font-weight: 600; color:var(--color-text);">${escapeHTML(displayName)}</div>
                 <div style="color:var(--color-text-muted); font-size: 12px; margin-top:2px;">${escapeHTML(email)}</div>
                 <div style="margin-top:6px; font-size: 12px;"><span class="badge badge--success">${term('workspaceBadge')}: ${escapeHTML(ngoName)}</span></div>
               </div>
@@ -187,7 +187,7 @@ export function shell(page, content) {
 function oldSiteBanner() {
   if (!/\.onrender\.com$/i.test(window.location.hostname)) return '';
   return `<div class="card" style="padding: 14px 18px; margin-bottom: 18px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 13px; line-height: 1.5;">
-    <b>This old address is being retired.</b> The live site is <a href="https://ayushahealth.in" style="color: #b45309; font-weight: 700;">ayushahealth.in</a>.
+    <b>This old address is being retired.</b> The live site is <a href="https://ayushahealth.in" style="color: #b45309; font-weight: 600;">ayushahealth.in</a>.
     Records entered here are copied to the live site automatically when this page opens. Please use ayushahealth.in from now on.
   </div>`;
 }
@@ -219,12 +219,12 @@ export function dashboardPage() {
     }).join('');
   }
 
-  return shell('dashboard', `${heading(getDynamicGreeting(), 'Welcome to the Google Workspace-integrated Child Health Management Platform.', `<a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a>`)}
+  return shell('dashboard', `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a>`)}
   <div class="stat-grid">
-    ${statCard('Total Children', totalChildren.toLocaleString(), 'users', 'blue')}
+    ${statCard('Children', totalChildren.toLocaleString(), 'users', 'blue')}
     ${statCard('Growth Records', growthCount.toLocaleString(), 'ruler', 'amber')}
     ${statCard('Prescriptions', medicinesCount.toLocaleString(), 'pill', 'violet')}
-    ${statCard('Uploaded Documents', uploadedDocsCount.toLocaleString(), 'file', 'cyan')}
+    ${statCard('Documents', uploadedDocsCount.toLocaleString(), 'file', 'cyan')}
   </div>
   <div>
     ${calendarCard()}
@@ -282,7 +282,7 @@ export function childrenPage() {
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
   const paginated = children.slice(0, itemsPerPage);
 
-  return shell('children', `${heading('Children', 'Search, monitor, and manage every child health record in one place.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button" href="${pagePath('camp')}">${icon('heartPulse')}Medical camp entry</a><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
+  return shell('children', `${heading('Children', 'Everyone in your care, with their latest status.', `<div style="display:flex; align-items:center; gap:8px;"><button class="button" type="button" data-sync-from-sheets style="display:inline-flex; align-items:center; gap:6px;">${icon('googleSheets')}Sync from Sheets</button><a class="button" href="${pagePath('camp')}">${icon('heartPulse')}Medical camp entry</a><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Register child</a></div>`)}
   <section class="card"><div class="table-toolbar"><label class="input-group table-toolbar__search">${icon('search')}<input class="input" id="child-search" type="search" placeholder="Search name, guardian, phone, ID…" aria-label="Search children"></label><div class="table-toolbar__actions"><button class="button button--sm" type="button" data-filter-toggle>${icon('filter')}Filters</button><button class="icon-button tooltip" data-tooltip="Column visibility" type="button" aria-label="Change visible columns" data-column-visibility-toggle>${icon('settings')}</button></div></div><div class="filter-row" hidden data-filter-row><label class="field"><span class="field__label">Status</span><select class="select" data-filter-status><option value="">All statuses</option><option>Active</option><option>Pending</option><option>Verified</option></select></label><label class="field"><span class="field__label">Blood group</span><select class="select" data-filter-blood><option value="">All groups</option><option>A+</option><option>B+</option><option>O+</option><option>AB+</option><option>A-</option><option>B-</option><option>O-</option><option>AB-</option></select></label><button class="button button--ghost button--sm" type="button" data-clear-filters>Clear filters</button></div><div class="data-table-wrap"><table class="data-table"><thead>${childTableHeaders()}</thead><tbody id="child-table-body">${childRows(paginated)}</tbody></table></div><footer class="pagination"><span id="child-count">${totalItems} children (Page 1 of ${totalPages})</span><div class="pagination__buttons"><button class="button button--sm" id="btn-prev" disabled>${icon('chevronLeft')}Previous</button><button class="button button--sm" id="btn-next" ${totalPages <= 1 ? 'disabled' : ''}>Next${icon('chevronRight')}</button></div></footer></section>`);
 }
 
@@ -319,7 +319,7 @@ export function childProfilePage() {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-right:24px; gap:8px;">
             <h3 style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(d.name || d.title || 'Medical Document')}</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-              ${d.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
+              ${d.driveUrl ? `<span class="badge" style="background:#eef4ef; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:13px; height:13px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
               <span class="badge badge--success">${d.status || 'Verified'}</span>
             </div>
           </div>
@@ -415,7 +415,7 @@ export function childProfilePage() {
 
   // Growth Tab Content HTML
   let growthHTML = `
-    <div style="display: flex; flex-direction: column; gap: 24px;">
+    <div class="stack-16">
       <!-- Health Summary Display Card (The Div) -->
       <section class="card" id="child-health-summary-card">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -424,15 +424,17 @@ export function childProfilePage() {
             <p class="card__caption">Latest vitals and health status · recorded ${formatDate(defaultDate)}</p>
           </div>
           <button class="button button--secondary button--sm" type="button" data-new-growth-entry="${child.id}">
-            ${icon('plus')} Add / Log Measurement
+            ${icon('plus')}Add measurement
           </button>
         </header>
         <div class="card__body">
+          <div class="vitals">
+            <div class="vital"><span class="vital__label">Height</span><span class="vital__value">${curHeight || '—'}<small>${curHeight ? ' cm' : ''}</small></span></div>
+            <div class="vital"><span class="vital__label">Weight</span><span class="vital__value">${curWeight || '—'}<small>${curWeight ? ' kg' : ''}</small></span></div>
+            <div class="vital"><span class="vital__label">BMI</span><span class="vital__value">${curBmi || '—'}</span>${curBmi ? (curBmi < 16 ? '<span class="vital__tag vital__tag--danger">Underweight</span>' : curBmi > 25 ? '<span class="vital__tag vital__tag--warning">Overweight</span>' : '<span class="vital__tag">Normal</span>') : ''}</div>
+          </div>
           <div class="detail-list">
             <div class="detail-row"><span>Health status</span><b>${escapeHTML(curHealthStatus)}</b></div>
-            <div class="detail-row"><span>Height</span><b>${curHeight ? curHeight + ' cm' : '—'}</b></div>
-            <div class="detail-row"><span>Weight</span><b>${curWeight ? curWeight + ' kg' : '—'}</b></div>
-            <div class="detail-row"><span>BMI</span><b>${curBmi || '—'} ${curBmi ? (curBmi < 16 ? '<span class="badge badge--danger" style="margin-left:4px;">Underweight</span>' : curBmi > 25 ? '<span class="badge badge--warning" style="margin-left:4px;">Overweight</span>' : '<span class="badge badge--success" style="margin-left:4px;">Normal</span>') : ''}</b></div>
             <div class="detail-row"><span>Medical conditions</span><b>${escapeHTML(curConditions) || 'None reported'}</b></div>
             <div class="detail-row"><span>Allergies</span><b>${escapeHTML(curAllergies) || 'None reported'}</b></div>
             <div class="detail-row"><span>Current medications</span><b>${escapeHTML(curMeds) || 'None'}</b></div>
@@ -445,41 +447,19 @@ export function childProfilePage() {
       ${growthStandardsCardHTML(child, growth)}
 
       <!-- Editable Health Summary & Growth Form -->
-      <section class="card" id="child-growth-editor-card">
+      <section class="card" id="child-growth-editor-card" hidden>
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div>
-            <h2 class="card__title" id="growth-form-title">Health summary & Growth vitals</h2>
-            <p class="card__caption" id="growth-form-caption">Edit and save date-referenced vitals and health status</p>
+            <h2 class="card__title" id="growth-form-title">New measurement</h2>
+            <p class="card__caption" id="growth-form-caption">Height and weight from today’s check. BMI is worked out for you.</p>
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="button button--secondary button--sm" type="button" data-new-growth-entry="${child.id}">
-              ${icon('plus')} New Date Entry
-            </button>
-          </div>
+
         </header>
         <div class="card__body">
           <form id="child-growth-form" data-child-id="${child.id}" data-child-name="${escapeHTML(child.name)}">
             <input type="hidden" name="id" id="growth-input-id" value="${latestGrowth?.id || ''}">
 
-            <!-- Date Reference Strip -->
-            <div style="background: var(--color-bg-alt, #f8fafc); border: 1px solid var(--color-border); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--color-primary-bg, #eef4ef); color: var(--color-primary);">
-                  ${icon('calendar')}
-                </span>
-                <div>
-                  <label style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); display: block; margin-bottom: 2px;">
-                    Measurement Date Reference *
-                  </label>
-                  <input class="input" type="date" name="date" id="growth-input-date" value="${defaultDate}" required style="padding: 4px 8px; font-size: 13px; font-weight: 600; width: 175px;">
-                </div>
-              </div>
-              <div id="growth-date-badge-wrap">
-                <span class="badge badge--blue" id="growth-status-badge">
-                  ${latestGrowth?.date ? `Record Date: ${formatDate(latestGrowth.date)}` : `New Entry`}
-                </span>
-              </div>
-            </div>
+            <label class="field growth-date-field"><span class="field__label">Date measured *</span><input class="input" type="date" name="date" id="growth-input-date" value="${defaultDate}" required></label>
 
             <!-- 2-Column Form Fields Matching Health Summary -->
             <div class="form-grid--two">
@@ -553,16 +533,14 @@ export function childProfilePage() {
             </div>
 
             <!-- Submit Buttons -->
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; padding-top:16px; border-top:1px solid var(--color-border); flex-wrap:wrap; gap:12px;">
-              <span style="font-size:12px; color:var(--color-text-muted);">
-                Saves to database with date reference and live synchronizes to Google Sheets.
-              </span>
+            <div class="form-actions">
+              <span class="form-actions__note">Also saved to the Google Sheet.</span>
               <div style="display:flex; gap:10px;">
                 <button class="button button--ghost" type="button" id="growth-cancel-edit-btn" style="display:none;" data-cancel-growth-edit>
                   Cancel
                 </button>
                 <button class="button button--primary" type="submit" id="growth-submit-btn">
-                  ${icon('check')} Save Growth Record
+                  Save measurement
                 </button>
               </div>
             </div>
@@ -574,8 +552,7 @@ export function childProfilePage() {
       <section class="card">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <h2 class="card__title">Growth & Health History by Date</h2>
-            <p class="card__caption">All recorded vitals and health progression for ${escapeHTML(child.name)}</p>
+            <h2 class="card__title">Measurement history</h2>
           </div>
         </header>
         <div class="data-table-wrap">
@@ -605,23 +582,25 @@ export function childProfilePage() {
 
   const activeTab = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('chm_active_profile_tab')) || 'overview';
 
-  return shell('child-profile', `${heading('Child Health Profile', 'A complete, well-organized health record for this child.', `<button class="button" type="button" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML(child.name)}" style="display:inline-flex; align-items:center; gap:8px;">${icon('googleSheets')}Open Google Sheet</button><button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>`)}
+  return shell('child-profile', `
   <section class="card">
     <div class="profile-header">
       <span class="profile-header__avatar">${initials(child.name)}</span>
       <div class="profile-header__copy">
         <h2>${escapeHTML(child.name)}</h2>
-        <p>${child.id} · ${age ? age + ' old' : 'Age unknown'}</p>
-        <div class="profile-header__meta">
-          ${statusBadge(child.status)}
-          <span class="badge badge--neutral">${escapeHTML(child.gender || 'Not specified')}</span>
-          <span class="badge badge--blue">Blood: ${escapeHTML(child.blood || 'Unknown')}</span>
-          ${hs.flags.length ? `<span class="badge badge--warning">${hs.flags.join(', ')}</span>` : ''}
-        </div>
-        ${printButtonsHTML(child.id)}
+        <p>${[child.id, age ? age + ' old' : '', child.gender, child.blood ? 'Blood group ' + child.blood : ''].filter(Boolean).map(escapeHTML).join(' · ')}</p>
+        ${(child.status && child.status !== 'Active') || hs.flags.length ? `<div class="profile-header__meta">${child.status && child.status !== 'Active' ? statusBadge(child.status) : ''}${hs.flags.map(f => `<span class="badge badge--warning">${escapeHTML(f)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="profile-header__actions">
-        <button class="icon-button tooltip" type="button" data-tooltip="More actions" aria-label="More actions">${icon('more')}</button>
+        <button class="button button--primary" type="button" data-edit="${child.id}">${icon('pencil')}Edit profile</button>
+        <details class="menu">
+          <summary class="icon-button" aria-label="More actions">${icon('more')}</summary>
+          <div class="menu__list" role="menu">
+            <button class="menu__item" type="button" role="menuitem" data-open-child-sheet="${child.id}" data-child-name="${escapeHTML(child.name)}">${icon('googleSheets')}Open Google Sheet</button>
+            <button class="menu__item" type="button" role="menuitem" data-print-export="card" data-person-id="${escapeHTML(child.id)}">${icon('printer')}Emergency card</button>
+            <button class="menu__item" type="button" role="menuitem" data-print-export="doctor" data-person-id="${escapeHTML(child.id)}">${icon('send')}Share with doctor</button>
+          </div>
+        </details>
       </div>
     </div>
     <div class="profile-tabs">
@@ -640,16 +619,12 @@ export function childProfilePage() {
     <div data-tab-panel="overview" style="${activeTab === 'overview' ? 'display: block;' : 'display: none;'}">
       <section class="card">
         <header class="card__header">
-          <div><h2 class="card__title">Personal information</h2><p class="card__caption">Core child details</p></div>
+          <div><h2 class="card__title">Personal information</h2></div>
           <button class="icon-button icon-button--small" type="button" data-edit="${child.id}" aria-label="Edit details">${icon('pencil')}</button>
         </header>
         <div class="card__body">
           <div class="detail-list">
-            <div class="detail-row"><span>Full name</span><b>${escapeHTML(child.name)}</b></div>
             <div class="detail-row"><span>Date of birth</span><b>${child.dob ? formatDate(child.dob) : 'Not specified'}</b></div>
-            <div class="detail-row"><span>Age</span><b>${age || 'Not specified'}</b></div>
-            <div class="detail-row"><span>Gender</span><b>${escapeHTML(child.gender || 'Not specified')}</b></div>
-            <div class="detail-row"><span>Blood group</span><b>${escapeHTML(child.blood || 'Not specified')}</b></div>
             <div class="detail-row"><span>ID number (Aadhaar)</span><b>${child.idNumber ? maskedValueHTML(child.idNumber, child.id, 'idNumber') : 'Not specified'}</b></div>
             <div class="detail-row"><span>Parent / Guardian</span><b>${escapeHTML(child.father || 'Not specified')}</b></div>
             <div class="detail-row"><span>Mother name</span><b>${escapeHTML(child.mother || 'Not specified')}</b></div>
@@ -664,9 +639,7 @@ export function childProfilePage() {
       <section class="card" style="margin-top: 20px;">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
-            <h2 class="card__title" style="display:flex; align-items:center; gap:8px;">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              Clinical Checkup &amp; Blood Test Sync
+            <h2 class="card__title" style="display:flex; align-items:center; gap:8px;">Clinical Checkup &amp; Blood Test Sync
             </h2>
             <p class="card__caption">Synced with Google Sheet (Row 3 Routine Checkup &amp; Row 19 Blood Test)</p>
           </div>
@@ -860,18 +833,23 @@ export function growthPage() {
   if (recentGrowth.length === 0) {
     tableHTML = `<tr><td colspan="6"><div class="empty-state" style="padding:30px 12px"><span class="empty-state__icon">${icon('ruler')}</span><h3 style="font-size:13px">No growth records yet</h3><p>Add a growth measurement using the form above.</p></div></td></tr>`;
   } else {
-    tableHTML = recentGrowth.map(r => `<tr><td><b>${r.childName || '—'}</b></td><td>${r.date || '—'}</td><td>${r.height} cm</td><td>${r.weight} kg</td><td>${r.bmi || '—'}</td><td>${r.bmi ? (r.bmi < 16 ? '<span class="badge badge--danger">Underweight</span>' : r.bmi > 25 ? '<span class="badge badge--warning">Overweight</span>' : '<span class="badge badge--success">Normal</span>') : '—'}</td></tr>`).join('');
+    tableHTML = recentGrowth.map(r => {
+      const h = Number(r.height) || 0, w = Number(r.weight) || 0;
+      const bmi = Number(r.bmi) || (h && w ? +(w / ((h / 100) ** 2)).toFixed(1) : 0);
+      const tag = bmi ? (bmi < 16 ? '<span class="text-danger">Underweight</span>' : bmi > 25 ? '<span class="text-warning">Overweight</span>' : '<span class="text-success">Normal</span>') : '<span class="text-muted">—</span>';
+      return `<tr><td class="cell-strong">${escapeHTML(r.childName || '—')}</td><td>${r.date ? formatDate(r.date) : '—'}</td><td class="num">${h ? h + ' cm' : '—'}</td><td class="num">${w ? w + ' kg' : '—'}</td><td class="num">${bmi || '—'}</td><td>${tag}</td></tr>`;
+    }).join('');
   }
 
   const childOptions = children.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
 
-  return shell('growth', `${heading('Growth tracking', 'Track height, weight, and BMI for every child.', `<button class="button button--primary" type="button" data-add-measurement>${icon('plus')}Add measurement</button>`)}
-  <div class="form-layout">
-    <div style="display: flex; flex-direction: column; gap: 24px;">
-      <div id="growth-forms-container" style="display: flex; flex-direction: column; gap: 24px;">
+  return shell('growth', `${heading('Growth', 'Height, weight and BMI for every child.', `<button class="button" type="button" data-add-measurement>${icon('plus')}Another child</button>`)}
+  <div class="stack-16 growth-page">
+    <div>
+      <div id="growth-forms-container" class="stack-16">
         <form class="card growth-form-instance" id="growth-form">
           <section class="form-section">
-            <div class="form-section__heading"><h2 class="card__title">New measurement</h2><p>Record height and weight for a child. BMI will be auto-calculated.</p></div>
+            <div class="form-section__heading"><h2 class="card__title">New measurement</h2><p>BMI is worked out from height and weight.</p></div>
             <div class="form-grid--two">
               <label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>
               ${field('Date *', 'date', '', 'date', '', new Date().toISOString().slice(0, 10))}
@@ -879,12 +857,12 @@ export function growthPage() {
               ${field('Weight (kg) *', 'weight', 'e.g. 35', 'number', '', '', 'step="any" min="0" required')}
             </div>
             <div style="display:flex; justify-content:flex-end; margin-top:20px;">
-              <button class="button button--primary" type="submit">${icon('check')} Save measurement</button>
+              <button class="button button--primary" type="submit">Save measurement</button>
             </div>
           </section>
         </form>
       </div>
-      <section class="card"><header class="card__header"><div><h2 class="card__title">Recent measurements</h2><p class="card__caption">All growth records across children</p></div></header><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Child</th><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Status</th></tr></thead><tbody>${tableHTML}</tbody></table></div></section>
+      <section class="card"><header class="card__header"><div><h2 class="card__title">Recent measurements</h2></div></header><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Child</th><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Status</th></tr></thead><tbody>${tableHTML}</tbody></table></div></section>
     </div>
   </div>`);
 }
@@ -943,41 +921,32 @@ export function documentsPage() {
       <p>Click "Upload document" to attach medical reports, certificates or ID documents.</p>
     </div>`;
   } else {
-    contentHTML = `<div class="document-grid" id="document-grid">
-      ${docs.map((doc, idx) => `
-        <article class="card document-card card--interactive" data-document-idx="${idx}" data-doc-id="${doc.id || ''}" data-child-name="${(doc.child || doc.childName || doc.student || '').toLowerCase()}" data-document="${(doc.name || '').toLowerCase()} ${(doc.child || doc.childName || doc.student || '').toLowerCase()}" style="position:relative;">
-          <button class="icon-button tooltip" data-tooltip="Delete document" aria-label="Delete ${escapeHTML(doc.name || 'document')}" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); backdrop-filter:blur(4px); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.1); cursor:pointer; z-index:2;">
-            ${icon('trash')}
-          </button>
-          <div class="document-card__preview" style="position:relative; width:100%; height:140px; overflow:hidden; background:var(--color-bg-alt); display:flex; align-items:center; justify-content:center; border-radius:6px;">
-            ${doc.image || doc.fileData ? `<img src="${doc.image || doc.fileData}" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;" />` : `<div style="display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--color-text-muted);">${icon('file')}<span style="font-size: 12px;">Cloud Document</span></div>`}
+    contentHTML = `<div class="doc-list" id="document-grid">
+      ${docs.map((doc, idx) => {
+        const who = doc.child || doc.childName || doc.student || '';
+        const file = doc.image || doc.fileData;
+        return `
+        <article class="document-card doc-row" data-document-idx="${idx}" data-doc-id="${doc.id || ''}" data-child-name="${who.toLowerCase()}" data-document="${(doc.name || '').toLowerCase()} ${who.toLowerCase()}">
+          <div class="doc-row__thumb document-card__preview">${file ? `<img src="${file}" alt="">` : icon('file')}</div>
+          <div class="doc-row__main">
+            <h2 class="doc-row__title">${escapeHTML(doc.name || 'Untitled document')}</h2>
+            <p class="doc-row__meta">${[who || '—', doc.docType || doc.category || doc.meta || 'Medical document'].map(escapeHTML).join(' · ')}</p>
           </div>
-          <div class="document-card__body" style="padding-top:12px;">
-            <div class="document-card__title-line" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <h2 class="document-card__title" style="font-size:14px; font-weight:600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(doc.name)}</h2>
-              <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                ${doc.driveUrl ? `<span class="badge" style="background:#e8f0fe; color:#1b6b47; border:1px solid #cce0ff; display:inline-flex; align-items:center; gap:4px; font-size: 12px; padding:2px 8px; border-radius:12px; font-weight:600;"><span style="display:inline-flex; width:12px; height:12px;">${icon('googleDrive')}</span> Drive</span>` : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0; font-size: 12px; padding:2px 8px; border-radius:12px;">Not in Drive yet</span>`}
-                ${statusBadge(doc.status || 'Verified')}
-              </div>
-            </div>
-            <div class="document-card__meta" style="margin-top:6px; font-size:12px; color:var(--color-text-muted); display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-weight:600; color:var(--color-text);">${escapeHTML(doc.child || doc.childName || doc.student || '—')}</span>
-              <span>${escapeHTML(doc.docType || doc.category || doc.meta || 'Medical Document')}</span>
-            </div>
-            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-              ${doc.driveUrl ? `<a class="button button--sm button--primary" href="${doc.driveUrl}" target="_blank" rel="noopener noreferrer" style="flex:1; justify-content:center; display:inline-flex; align-items:center; gap:6px;">${icon('external')} View in Drive</a>` : ''}
-              ${doc.image || doc.fileData ? `<a class="button button--sm ${doc.driveUrl ? 'button--ghost' : 'button--primary'}" href="${doc.image || doc.fileData}" target="_blank" download="${escapeHTML(doc.name || 'document')}.png" style="flex:1; justify-content:center; display:inline-flex; align-items:center; gap:6px;">${icon('download')} Download</a>` : ''}
-              ${!doc.driveUrl && (doc.image || doc.fileData) ? `<button class="button button--sm button--ghost" type="button" data-sync-doc-id="${doc.id}" style="width:100%; justify-content:center; display:inline-flex; align-items:center; gap:6px; margin-top:2px;">${icon('refresh')} Sync to Google Drive</button>` : ''}
-            </div>
+          <span class="doc-row__where">${doc.driveUrl ? 'In Google Drive' : 'Not in Drive yet'}</span>
+          <div class="doc-row__actions">
+            ${doc.driveUrl ? `<a class="button button--sm" href="${doc.driveUrl}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
+            ${!doc.driveUrl && file ? `<button class="button button--sm" type="button" data-sync-doc-id="${doc.id}">Save to Drive</button>` : ''}
+            ${file ? `<a class="icon-button icon-button--small tooltip" data-tooltip="Download" aria-label="Download ${escapeHTML(doc.name || 'document')}" href="${file}" target="_blank" download="${escapeHTML(doc.name || 'document')}.png">${icon('download')}</a>` : ''}
+            <button class="icon-button icon-button--small tooltip doc-row__delete" data-tooltip="Delete" aria-label="Delete ${escapeHTML(doc.name || 'document')}" type="button" data-delete-doc-id="${doc.id || ''}" data-delete-doc-idx="${idx}">${icon('trash')}</button>
           </div>
-        </article>
-      `).join('')}
+        </article>`;
+      }).join('')}
     </div>`;
   }
 
   const childOptions = children.map(c => `<option value="${c.name.toLowerCase()}">${escapeHTML(c.name)} (${c.id})</option>`).join('');
 
-  return shell('documents', `${heading('Health records & documents', 'Google Drive Storage for medical reports, Aadhaar cards, and certificates.', `<button class="button button--primary" type="button" data-open-upload-modal>${icon('upload')}Upload document</button>${unsyncedCount > 0 ? `<button class="button button--ghost" type="button" data-auto-sync-drive style="display:inline-flex; align-items:center; gap:6px;">${icon('refresh')}Sync ${unsyncedCount} to Drive</button>` : ''}`)}<section class="card"><div class="table-toolbar" style="flex-wrap:wrap; gap:12px;"><label class="input-group table-toolbar__search" style="flex:1; min-width:220px;">${icon('search')}<input class="input" type="search" placeholder="Search documents or children" data-document-search></label><div style="display:flex; align-items:center; gap:10px;"><label class="field" style="margin:0; min-width:210px;"><select class="select" data-child-document-filter><option value="">Filter by Child: All (${children.length})</option>${childOptions}</select></label></div></div><div class="card__body">${contentHTML}</div></section>`);
+  return shell('documents', `${heading('Documents', 'Reports, certificates and ID copies, stored in your Google Drive.', `<button class="button button--primary" type="button" data-open-upload-modal>${icon('upload')}Upload document</button>${unsyncedCount > 0 ? `<button class="button button--ghost" type="button" data-auto-sync-drive style="display:inline-flex; align-items:center; gap:6px;">${icon('refresh')}Save ${unsyncedCount} to Drive</button>` : ''}`)}<section class="card"><div class="table-toolbar" style="flex-wrap:wrap; gap:12px;"><label class="input-group table-toolbar__search" style="flex:1; min-width:220px;">${icon('search')}<input class="input" type="search" placeholder="Search documents or children" data-document-search></label><div style="display:flex; align-items:center; gap:10px;"><label class="field" style="margin:0; min-width:210px;"><select class="select" data-child-document-filter><option value="">All children</option>${childOptions}</select></label></div></div><div class="card__body">${contentHTML}</div></section>`);
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1006,7 +975,7 @@ export function reportsPage() {
   const checkupsThisMonth = growthRecords.filter(g => (g.date || '').startsWith(thisMonth)).length;
   const neverSeen = children.filter(c => !growthRecords.some(g => g.childId === c.id)).length;
 
-  return shell('reports', `${heading('Health reports & analytics', 'Summary of children\u2019s health status and clinical records.', `<button class="button" type="button" data-report-print>${icon('printer')}Print summary</button>`)}
+  return shell('reports', `${heading('Reports', 'Health status and clinical records across all children.', `<button class="button" type="button" data-report-print>${icon('printer')}Print summary</button>`)}
   <div class="report-grid section-gap"><article class="card report-card"><span class="eyebrow">Children</span><div class="report-card__value">${total}</div><p class="report-card__caption">total children registered</p></article><article class="card report-card"><span class="eyebrow">Healthy</span><div class="report-card__value">${total - flaggedCount}</div><p class="report-card__caption">${healthyPct}% with optimal health</p></article><article class="card report-card"><span class="eyebrow">Health Records</span><div class="report-card__value">${getHealthRecords().length}</div><p class="report-card__caption">lab test reports on file</p></article></div>
 
   <section class="card section-gap">
@@ -1063,34 +1032,31 @@ export function settingsPage() {
   const dateRangeReportUrl = getDateRangeReportUrl();
   const bloodTestSheetUrl = getBloodTestSheetUrl();
 
-  return shell('settings', `${heading('Settings', 'Manage platform configuration and Google Sheets synchronization.')}
+  return shell('settings', `${heading('Settings', 'Google connection, Ask Ayusha, backups and access.')}
   <div class="settings-layout">
-    <nav class="card settings-nav" aria-label="Settings sections" style="align-self: flex-start; height: fit-content; min-height: auto; padding: 12px;">
-      <button type="button" class="active">Google Workspace</button>
-    </nav>
-    <section class="card settings-panel">
-      <h2>Google Workspace Connections</h2>
-      <p class="muted">${isFamilySpace() ? 'Keep a copy of your family\u2019s health records in your own Google Sheets, and reports in Google Drive.' : 'Manage real-time Google Sheets Live Synchronization for child health records.'}</p>
+        <section class="card settings-panel">
+      <h2>Google account</h2>
+      <p class="muted">${isFamilySpace() ? 'Keep a copy of your family\u2019s health records in your own Google Sheets, and reports in Google Drive.' : 'Every child’s record is kept in your own Google Sheets, and reports in Google Drive.'}</p>
       
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0;">
         <!-- Google Sheets Live Sync Highlight Card (TOP) -->
-        <div class="card" style="padding: 20px; border: 2px solid ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-border)'}; background: var(--color-bg); grid-column: 1 / -1; border-radius: 8px; box-shadow: 0 4px 12px ${isTokenExpired ? 'rgba(234, 67, 53, 0.08)' : 'rgba(15, 157, 88, 0.08)'};">
+        <div class="card" style="padding: 20px; border: 2px solid ${isTokenExpired ? '#ea4335' : isConnected ? '#1b6b47' : 'var(--color-border)'}; background: var(--color-bg); grid-column: 1 / -1; border-radius: 8px; box-shadow: 0 4px 12px ${isTokenExpired ? 'rgba(234, 67, 53, 0.08)' : 'rgba(15, 157, 88, 0.08)'};">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <b style="font-size: 16px; font-weight: 700; color: ${isTokenExpired ? '#ea4335' : isConnected ? '#0F9D58' : 'var(--color-text)'}; display: flex; align-items: center; gap: 10px;">
+            <b style="font-size: 16px; font-weight: 600; color: ${isTokenExpired ? '#ea4335' : isConnected ? '#1b6b47' : 'var(--color-text)'}; display: flex; align-items: center; gap: 10px;">
               ${icon('googleSheets')}
-              Google Sheets Live Sync
+              Google Sheets and Drive
             </b>
             ${isTokenExpired 
-              ? `<span class="badge" style="background: rgba(234, 67, 53, 0.12); color: #ea4335; border: 1px solid rgba(234, 67, 53, 0.3); font-weight: 700;">⚠️ Reconnect needed</span>`
+              ? `<span class="badge" style="background: rgba(234, 67, 53, 0.12); color: #ea4335; border: 1px solid rgba(234, 67, 53, 0.3); font-weight: 600;">Reconnect needed</span>`
               : isConnected 
                 ? `<span class="badge badge--success">Connected as ${escapeHTML(adminEmail)}</span>` 
-                : `<span class="badge badge--neutral">Not Connected</span>`
+                : `<span class="badge badge--neutral">Not connected</span>`
             }
           </div>
 
           ${isWrongOwner ? `
             <div style="background: rgba(251, 188, 4, 0.12); border-left: 4px solid #f9ab00; padding: 12px 14px; border-radius: 4px; margin-bottom: 16px;">
-              <div style="font-size: 13.5px; font-weight: 700; margin-bottom: 4px;">Connected to the wrong Google account</div>
+              <div style="font-size: 13.5px; font-weight: 600; margin-bottom: 4px;">Connected to the wrong Google account</div>
               <div style="font-size: 12.5px; color: var(--color-text); line-height: 1.4;">
                 Files are being saved in <b>${escapeHTML(adminEmail)}</b>. They belong in <b>${escapeHTML(driveOwnerEmail)}</b>.
                 Click <strong>Switch to ${escapeHTML(driveOwnerEmail)}</strong> and choose that account; its existing sheets are reused.
@@ -1100,7 +1066,7 @@ export function settingsPage() {
 
           ${isTokenExpired ? `
             <div style="background: rgba(234, 67, 53, 0.08); border-left: 4px solid #ea4335; padding: 12px 14px; border-radius: 4px; margin-bottom: 16px;">
-              <div style="font-size: 13.5px; font-weight: 700; color: #ea4335; margin-bottom: 4px;">The Google connection needs to be renewed</div>
+              <div style="font-size: 13.5px; font-weight: 600; color: #ea4335; margin-bottom: 4px;">The Google connection needs to be renewed</div>
               <div style="font-size: 12.5px; color: var(--color-text); line-height: 1.4;">
                 Google no longer accepts this connection, so new records are not reaching Google Sheets yet. They are safe in the database and will sync once it is renewed.
                 ${driveOwnerEmail
@@ -1112,53 +1078,53 @@ export function settingsPage() {
             <p style="font-size: 13px; color: var(--color-text); margin: 0 0 16px 0; line-height: 1.5;">
               ${isConnected 
                 ? (isFamilySpace() ? `Sync is on for your Google account (${escapeHTML(adminEmail)}). Every health record you add or change is copied to your Google Sheets, and reports you upload are saved in your Google Drive.` : `Real-time automated sync is active for your NGO's Google Account (${escapeHTML(adminEmail)}). Every child health record registered or updated is automatically synchronized directly to your Google Spreadsheets.`)
-                : (isFamilySpace() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Authorize your NGO Google Account once to enable real-time Google Sheets synchronization. All master health records and individual student medical tabs are stored directly in your own Google Spreadsheets.`)
+                : (isFamilySpace() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Connect your Google account once. Each child’s records are then copied to your own Google Sheets, and uploaded reports to your Google Drive.`)
               }
             </p>
           `}
 
           <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
             ${isWrongOwner ? `
-              <a href="/api/google/connect?ngo=${encodeURIComponent(ngoSlug)}" class="button button--primary" style="font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #f9ab00; border-color: #f9ab00; color: #202124;">
-                Switch to ${escapeHTML(driveOwnerEmail)} ↗
+              <a href="/api/google/connect?ngo=${encodeURIComponent(ngoSlug)}" class="button button--primary" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #f9ab00; border-color: #f9ab00; color: #202124;">
+                Switch to ${escapeHTML(driveOwnerEmail)}
               </a>
             ` : ''}
 
             ${(!isConnected || isTokenExpired) ? `
-              <a href="/api/google/connect?ngo=${encodeURIComponent(ngoSlug)}" class="button button--primary" style="font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: ${isTokenExpired ? '#ea4335' : '#0F9D58'}; border-color: ${isTokenExpired ? '#ea4335' : '#0F9D58'};">
+              <a href="/api/google/connect?ngo=${encodeURIComponent(ngoSlug)}" class="button button--primary" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: ${isTokenExpired ? '#ea4335' : '#1b6b47'}; border-color: ${isTokenExpired ? '#ea4335' : '#1b6b47'};">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1-2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-                ${isTokenExpired ? `Reconnect${driveOwnerEmail ? ` as ${escapeHTML(driveOwnerEmail)}` : ''} ↗` : 'Connect to Google Workspace'}
+                ${isTokenExpired ? `Reconnect${driveOwnerEmail ? ` as ${escapeHTML(driveOwnerEmail)}` : ''}` : 'Connect Google account'}
               </a>
             ` : ''}
 
             ${clinicalSheetUrl ? `
-              <a href="${escapeHTML(clinicalSheetUrl)}" target="_blank" class="button button--primary" style="font-weight: 700; background: #0b8043; border-color: #0b8043; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px;">
+              <a href="${escapeHTML(clinicalSheetUrl)}" target="_blank" class="button button--primary" style="font-weight: 600; background: #1b6b47; border-color: #1b6b47; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px;">
                 ${icon('googleSheets')}
-                Open ${term('medicalWorkbook')} Workbook ↗
+                Open ${term('medicalWorkbook')} Workbook
               </a>
             ` : ''}
 
             ${monthlySheetUrl ? `
               <a href="${escapeHTML(monthlySheetUrl)}" target="_blank" class="button button--ghost" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                📅 Monthly Checkup Register ↗
+                Monthly Checkup Register
               </a>
             ` : ''}
 
             ${dateRangeReportUrl ? `
               <a href="${escapeHTML(dateRangeReportUrl)}" target="_blank" class="button button--ghost" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                🗓️ Date Range Report ↗
+                Date Range Report
               </a>
             ` : ''}
 
             ${bloodTestSheetUrl ? `
               <a href="${escapeHTML(bloodTestSheetUrl)}" target="_blank" class="button button--ghost" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                🩸 Blood Test Reports ↗
+                Blood Test Reports
               </a>
             ` : ''}
 
             ${masterSheetUrl ? `
               <a href="${escapeHTML(masterSheetUrl)}" target="_blank" class="button button--ghost" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--color-border);">
-                📄 ${isFamilySpace() ? 'Family Members Sheet' : 'Master Directory Sheet'} ↗
+                ${isFamilySpace() ? 'Family Members Sheet' : 'Master Directory Sheet'}
               </a>
             ` : ''}
 
@@ -1219,8 +1185,8 @@ export function appointmentsPage() {
   // All appointments list sorted by date
   const allApptsHTML = appointments.length === 0
     ? `<div class="empty-state" style="padding:40px 16px; text-align:center;">
-        <span class="empty-state__icon" style="font-size:40px; display:block; margin-bottom:8px;">📅</span>
-        <h3 style="font-size:15px; font-weight:700; margin:0 0 4px 0;">No appointments recorded</h3>
+        
+        <h3 style="font-size:15px; font-weight: 600; margin:0 0 4px 0;">No appointments recorded</h3>
         <p style="font-size:13px; color:var(--color-text-muted); margin:0;">Register an appointment using the calendar above.</p>
        </div>`
     : `
@@ -1249,7 +1215,7 @@ export function appointmentsPage() {
                 <tr class="gcal-appt-row">
                   <td>
                     <div style="display:flex; align-items:center; gap:10px;">
-                      <div class="avatar avatar--sm" style="background:#e8f0fe; color:#1b6b47; font-weight:700; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
+                      <div class="avatar avatar--sm" style="background:#eef4ef; color:#1b6b47; font-weight: 600; font-size:12px; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;">${initials(a.childName || 'C')}</div>
                       <div>
                         <strong style="font-size:13.5px; display:block; color:var(--color-text);">${escapeHTML(personLabel(a.childName) || term('person'))}</strong>
                         <span style="font-size: 12px; color:var(--color-text-muted);">${a.childId && !isFamilySpace() ? `ID: ${a.childId}` : ''}</span>
@@ -1272,7 +1238,7 @@ export function appointmentsPage() {
                     <div style="font-size: 12px; color:var(--color-text-muted);">${formattedTime}</div>
                   </td>
                   <td>
-                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size: 12px; font-weight:700;">
+                    <span class="gcal-status-pill gcal-status-pill--${isCompleted ? 'done' : 'upcoming'}" style="display:inline-block; border-radius:12px; padding:3px 10px; font-size: 12px; font-weight: 600;">
                       ${currentStatus}
                     </span>
                   </td>
@@ -1296,9 +1262,9 @@ export function appointmentsPage() {
         </table>
       </div>`;
 
-  return shell('appointments', `${heading('Appointments', 'Book and manage health appointments — synced to Google Calendar', `<a class="button button--primary" href="${pagePath('children')}">${icon('users')}${term('viewPeople')}</a>`)}
+  return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${new Date().toISOString().slice(0, 10)}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
-    ${statCard('Total Appointments', appointments.length.toLocaleString(), 'calendar', 'blue')}
+    ${statCard('Total', appointments.length.toLocaleString(), 'calendar', 'blue')}
     ${statCard('Upcoming', upcomingCount.toLocaleString(), 'clock', 'amber')}
     ${statCard('Completed', completedCount.toLocaleString(), 'check', 'green')}
   </div>

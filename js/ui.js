@@ -12,7 +12,6 @@ export const statCard = (label, value, glyph, color = 'blue') => `
   <article class="stat-card stat-card--${color}">
     <div class="stat-card__top">
       <span class="stat-card__label" title="${escapeHTML(label)}">${label}</span>
-      <span class="stat-card__icon stat-card__icon--${color}">${icon(glyph)}</span>
     </div>
     <div class="stat-card__number">${value}</div>
   </article>

@@ -64,14 +64,14 @@ export function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChil
 
     const childrenNames = list.map((c, i) => `  ${i + 1}. ${c.name} (ID: ${c.id || 'N/A'})`).join('\n');
     detailsStr =
-      `📋 GROUP APPOINTMENT: ${term('everyone')} — ${appointment.type}\n` +
+      `GROUP APPOINTMENT: ${term('everyone')} — ${appointment.type}\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      (isFamilySpace() ? `👥 Everyone in the family (${groupCount})\n` : `👥 Target: All Registered Children (${groupCount} Students)\n`) +
-      `🩺 Doctor / Title: ${appointment.doctor || 'Routine Healthcare Session'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
-      `📅 Date: ${appointment.date}\n` +
+      (isFamilySpace() ? `Everyone in the family (${groupCount})\n` : `Target: All Registered Children (${groupCount} Students)\n`) +
+      `Doctor / Title: ${appointment.doctor || 'Routine Healthcare Session'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
+      `Date: ${appointment.date}\n` +
       `⏰ Time: ${formatSingleDisplayTime(appointment.time || '10:00')}\n\n` +
-      `📋 ${isFamilySpace() ? 'Family members included' : 'Children Included in this Plan'} (${groupCount}):\n${childrenNames}\n\n` +
-      `📝 Notes: ${appointment.notes || 'No additional notes'}\n\n` +
+      `${isFamilySpace() ? 'Family members included' : 'Children Included in this Plan'} (${groupCount}):\n${childrenNames}\n\n` +
+      `Notes: ${appointment.notes || 'No additional notes'}\n\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       term('calendarFooter');
   } else {
@@ -716,23 +716,18 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
     <div class="clinical-section-card" style="margin-bottom: 24px;">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          <span>Routine Clinical Checkup</span>
+          <span>Checkup</span>
         </div>
-        <span class="clinical-sync-badge">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M4 10h16"/><path d="M10 4v16"/></svg>
-          Syncs to Sheet Row 3
-        </span>
       </div>
 
       <div class="clinical-grid-3">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-date">DATE</label>
+          <label class="clinical-field-label" for="${prefix}checkup-date">Date</label>
           <input class="clinical-input" id="${prefix}checkup-date" type="date" name="checkup_date" value="${existingGrowth.date || dateVal}" required />
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-temp">TEMP (F)</label>
+          <label class="clinical-field-label" for="${prefix}checkup-temp">Temperature</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}checkup-temp" type="text" name="temperature" placeholder="98.6" value="${escapeHTML(existingGrowth.temperature || existingGrowth.temp || '')}" />
             <span class="clinical-input-unit">°F</span>
@@ -740,12 +735,12 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-bp">B/P</label>
+          <label class="clinical-field-label" for="${prefix}checkup-bp">Blood pressure</label>
           <input class="clinical-input" id="${prefix}checkup-bp" type="text" name="bp" placeholder="110/70" value="${escapeHTML(existingGrowth.bp || existingGrowth.bloodPressure || '')}" />
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-weight">WEIGHT</label>
+          <label class="clinical-field-label" for="${prefix}checkup-weight">Weight</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}checkup-weight" type="number" step="0.1" name="weight" placeholder="32.5" value="${escapeHTML(existingGrowth.weight || '')}" />
             <span class="clinical-input-unit">kg</span>
@@ -753,7 +748,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-pulse">P/R</label>
+          <label class="clinical-field-label" for="${prefix}checkup-pulse">Pulse</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}checkup-pulse" type="number" name="pulse" placeholder="78" value="${escapeHTML(existingGrowth.pulse || existingGrowth.pulseRate || '')}" />
             <span class="clinical-input-unit">bpm</span>
@@ -761,7 +756,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-spo2">SPO2</label>
+          <label class="clinical-field-label" for="${prefix}checkup-spo2">SpO₂</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}checkup-spo2" type="number" name="spo2" placeholder="99" value="${escapeHTML(existingGrowth.spo2 || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -770,27 +765,27 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
 
         <div class="clinical-grid-full" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px 14px;">
           <div class="clinical-field-group">
-            <label class="clinical-field-label" for="${prefix}checkup-clinic">CLINIC NAME</label>
+            <label class="clinical-field-label" for="${prefix}checkup-clinic">Clinic name</label>
             <input class="clinical-input" id="${prefix}checkup-clinic" type="text" name="clinicName" placeholder="Clinic or hospital visited" value="${escapeHTML(clinicVal)}" autocomplete="off" />
           </div>
           <div class="clinical-field-group">
-            <label class="clinical-field-label" for="${prefix}checkup-doctor">DOCTOR NAME</label>
+            <label class="clinical-field-label" for="${prefix}checkup-doctor">Doctor name</label>
             <input class="clinical-input" id="${prefix}checkup-doctor" type="text" name="doctorName" placeholder="${term('doctorPlaceholder')}" value="${escapeHTML(doctorVal)}" autocomplete="off" />
           </div>
         </div>
 
         <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-eye">EYE CHECK UP</label>
+          <label class="clinical-field-label" for="${prefix}checkup-eye">Eye check up</label>
           <input class="clinical-input" id="${prefix}checkup-eye" type="text" name="eyeCheckup" placeholder="e.g. Normal 6/6, Clear vision" value="${escapeHTML(existingGrowth.eyeCheckup || existingGrowth.eyeRemarks || '')}" />
         </div>
 
         <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-complaint">COMPLAINT</label>
+          <label class="clinical-field-label" for="${prefix}checkup-complaint">Complaint</label>
           <textarea class="clinical-textarea" id="${prefix}checkup-complaint" name="complaint" rows="2" placeholder="Presenting complaint or symptoms...">${escapeHTML(existingGrowth.complaint || existingGrowth.symptoms || '')}</textarea>
         </div>
 
         <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-prescription">PRESCRIPTION</label>
+          <label class="clinical-field-label" for="${prefix}checkup-prescription">Prescription</label>
           <textarea class="clinical-textarea" id="${prefix}checkup-prescription" name="prescription" rows="2" placeholder="Prescription, medicines advised, treatment given...">${escapeHTML(existingGrowth.prescription || existingGrowth.medication || '')}</textarea>
         </div>
       </div>
@@ -800,8 +795,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
     <div class="clinical-section-card">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2.2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-          <span>Blood Test Report</span>
+          <span>Blood test</span>
         </div>
         <span class="clinical-sync-badge" style="background:#fee2e2; color:#b91c1c;">
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M4 10h16"/><path d="M10 4v16"/></svg>
@@ -811,12 +805,12 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
 
       <div class="clinical-grid-4">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-date">DATE</label>
+          <label class="clinical-field-label" for="${prefix}blood-date">Date</label>
           <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" />
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-hb">HAEMOGLOBIN</label>
+          <label class="clinical-field-label" for="${prefix}blood-hb">Haemoglobin</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-hb" type="text" name="hemoglobin" placeholder="13.2" value="${escapeHTML(existingBlood.hemoglobin || existingBlood.hb || '')}" />
             <span class="clinical-input-unit">g/dL</span>
@@ -834,7 +828,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-platelets">PLATELETS</label>
+          <label class="clinical-field-label" for="${prefix}blood-platelets">Platelets</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-platelets" type="text" name="platelets" placeholder="2.5" value="${escapeHTML(existingBlood.platelets || '')}" />
             <span class="clinical-input-unit">Lakhs</span>
@@ -861,7 +855,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-neutrophil">NEUTROPHIL</label>
+          <label class="clinical-field-label" for="${prefix}blood-neutrophil">Neutrophil</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-neutrophil" type="text" name="neutrophil" placeholder="62" value="${escapeHTML(existingBlood.neutrophil || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -870,7 +864,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-lymphocytes">LYMPHOCYTES</label>
+          <label class="clinical-field-label" for="${prefix}blood-lymphocytes">Lymphocytes</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-lymphocytes" type="text" name="lymphocytes" placeholder="30" value="${escapeHTML(existingBlood.lymphocytes || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -879,7 +873,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-eosinophils">EOSINOPHILS</label>
+          <label class="clinical-field-label" for="${prefix}blood-eosinophils">Eosinophils</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-eosinophils" type="text" name="eosinophils" placeholder="4" value="${escapeHTML(existingBlood.eosinophils || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -888,7 +882,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-monocytes">MONOCYTES</label>
+          <label class="clinical-field-label" for="${prefix}blood-monocytes">Monocytes</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-monocytes" type="text" name="monocytes" placeholder="3" value="${escapeHTML(existingBlood.monocytes || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -897,7 +891,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-basophils">BASOPHILS</label>
+          <label class="clinical-field-label" for="${prefix}blood-basophils">Basophils</label>
           <div class="clinical-input-unit-wrapper">
             <input class="clinical-input" id="${prefix}blood-basophils" type="text" name="basophils" placeholder="1" value="${escapeHTML(existingBlood.basophils || '')}" />
             <span class="clinical-input-unit">%</span>
@@ -906,17 +900,17 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
         </div>
 
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-platelets-adequacy">PLATELETS ADEQUACY</label>
+          <label class="clinical-field-label" for="${prefix}blood-platelets-adequacy">Platelets adequacy</label>
           <input class="clinical-input" id="${prefix}blood-platelets-adequacy" type="text" name="plateletsAdequacy" placeholder="Adequate on smear" value="${escapeHTML(existingBlood.plateletsAdequacy || '')}" />
         </div>
 
         <div class="clinical-field-group" style="grid-column: span 2;">
-          <label class="clinical-field-label" for="${prefix}blood-rbc-morph">RBC MORPHOLOGY</label>
+          <label class="clinical-field-label" for="${prefix}blood-rbc-morph">RBC morphology</label>
           <input class="clinical-input" id="${prefix}blood-rbc-morph" type="text" name="rbcMorphology" placeholder="e.g. Normocytic Normochromic" value="${escapeHTML(existingBlood.rbcMorphology || '')}" />
         </div>
 
         <div class="clinical-field-group" style="grid-column: span 2;">
-          <label class="clinical-field-label" for="${prefix}blood-wbc-morph">WBC MORPHOLOGY</label>
+          <label class="clinical-field-label" for="${prefix}blood-wbc-morph">WBC morphology</label>
           <input class="clinical-input" id="${prefix}blood-wbc-morph" type="text" name="wbcMorphology" placeholder="e.g. Normal in number and morphology" value="${escapeHTML(existingBlood.wbcMorphology || '')}" />
         </div>
       </div>
@@ -998,7 +992,7 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
             </button>
             <button class="gcal-btn gcal-btn--create" id="btn-save-clinical-data" type="submit" style="padding:8px 20px; font-size:13px; gap:6px;">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              Save &amp; Sync to Sheet
+              Save
             </button>
           </div>
         </form>
@@ -1196,7 +1190,7 @@ export function calendarCard(viewMode = 'month', initialYear, initialMonth, init
         <div class="gcal-header-right">
           <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}" data-slot-time="10:00">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-            Register Appointment
+            Book appointment
           </button>
 
           <button class="gcal-btn gcal-btn--secondary" type="button" data-calendar-today>Today</button>

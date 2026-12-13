@@ -28,8 +28,8 @@
 .ask__mark, .ask-avatar, .ask-hero__mark { display: grid; flex: none; color: #fff; background: var(--color-primary); place-items: center; }
 .ask__mark { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 6px 14px -6px var(--color-primary); }
 .ask__mark svg { width: 17px; height: 17px; }
-.ask__title { margin: 0 0 0 2px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-.ask__tag { padding: 3px 8px; color: var(--color-primary-strong); font-size: 12px; font-weight: 700; letter-spacing: .04em; background: var(--color-primary-soft); border-radius: 999px; }
+.ask__title { margin: 0 0 0 2px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.ask__tag { padding: 3px 8px; color: var(--color-primary-strong); font-size: 12px; font-weight: 600; letter-spacing: .04em; background: var(--color-primary-soft); border-radius: 999px; }
 .ask__spacer { flex: 1; }
 .ask__btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; color: var(--color-text); font: 600 13px/1 var(--font); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; transition: border-color .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease); }
 .ask__btn svg { width: 15px; height: 15px; color: var(--color-text-muted); }
@@ -98,7 +98,7 @@
 .ask-hero { display: grid; justify-items: center; gap: 22px; text-align: center; }
 .ask-hero__mark { width: 52px; height: 52px; border-radius: 16px; box-shadow: 0 14px 28px -12px var(--color-primary), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .ask-hero__mark svg { width: 26px; height: 26px; }
-.ask-hero__title { margin: 0; font-size: clamp(28px, 3vw, 40px); font-weight: 700; line-height: 1.15; letter-spacing: -.03em; text-wrap: balance; }
+.ask-hero__title { margin: 0; font-size: clamp(28px, 3vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -.03em; text-wrap: balance; }
 .ask-hero__title span { display: block; color: var(--color-text-muted); font-weight: 600; }
 
 /* Question box */
@@ -132,7 +132,7 @@
 .ask-card__icon { display: grid; flex: 0 0 36px; width: 36px; height: 36px; color: var(--color-primary); background: var(--color-primary-soft); border-radius: 10px; place-items: center; }
 .ask-card__icon svg { width: 18px; height: 18px; }
 .ask-card__text { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.ask-card__text b { font-size: 13.5px; font-weight: 700; }
+.ask-card__text b { font-size: 13.5px; font-weight: 600; }
 .ask-card__text small { overflow: hidden; color: var(--color-text-muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
 .ask-card__go { display: grid; color: var(--color-text-muted); place-items: center; opacity: 0; transform: translateX(-6px); transition: opacity .2s var(--ease), transform .2s var(--ease), color .2s var(--ease); }
 .ask-card__go svg { width: 16px; height: 16px; }
@@ -172,7 +172,7 @@
 /* "Before → after" answers: a ranked change list, biggest change first */
 .ask-chart { width: 100%; margin: 0; padding: 16px 20px 8px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: var(--shadow-soft); }
 .ask-chart__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; }
-.ask-chart__head b { font-size: 14px; font-weight: 700; }
+.ask-chart__head b { font-size: 14px; font-weight: 600; }
 .ask-chart__head span { color: var(--color-text-muted); font-size: 13px; }
 .ask-chart__row { display: grid; grid-template-columns: minmax(96px, 1.2fr) minmax(110px, 1fr) minmax(60px, 1.4fr) 96px; align-items: center; gap: 16px; min-height: 40px; border-top: 1px solid var(--color-border); }
 .ask-chart__name { overflow: hidden; color: var(--color-text); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; text-overflow: ellipsis; }
@@ -183,7 +183,7 @@
 .ask-chart__bar i { display: block; height: 100%; background: var(--color-text-muted); border-radius: 999px; transform-origin: left; }
 .ask-chart__bar i.is-up { background: var(--color-success); }
 .ask-chart__bar i.is-down { background: var(--color-danger); }
-.ask-chart__delta { color: var(--color-text-muted); font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ask-chart__delta { color: var(--color-text-muted); font-size: 14px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ask-chart__delta.is-up { color: var(--color-success); }
 .ask-chart__delta.is-down { color: var(--color-danger); }
 .ask-rise .ask-chart__bar i { animation: ask-grow .5s var(--ease) calc(150ms + var(--i, 0) * 50ms) backwards; }

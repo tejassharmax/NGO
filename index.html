@@ -11,11 +11,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/global.css?v=g3" />
+    <link rel="stylesheet" href="css/global.css?v=g4" />
     <link rel="stylesheet" href="css/layout.css?v=l3" />
-    <link rel="stylesheet" href="css/components.css?v=3.7.1" />
-    <link rel="stylesheet" href="css/pages.css?v=3.13.1" />
-    <link rel="stylesheet" href="css/animations.css?v=3.3.0" />
+    <link rel="stylesheet" href="css/components.css?v=3.8.1" />
+    <link rel="stylesheet" href="css/pages.css?v=3.16.7" />
+    <link rel="stylesheet" href="css/animations.css?v=3.4.0" />
     <link rel="stylesheet" href="css/ask.css?v=4.4.0" />
     <link rel="stylesheet" href="css/responsive.css?v=3.2.2" />
     <link rel="stylesheet" href="css/print.css?v=2" />
@@ -27,7 +27,7 @@
         left: 0;
         width: 0%;
         height: 3px;
-        background: linear-gradient(90deg, #2563eb, #6366f1, #06b6d4);
+        background: #1b6b47;
         box-shadow: 0 0 10px rgba(37, 99, 235, 0.6), 0 0 4px rgba(99, 102, 241, 0.4);
         z-index: 9999999;
         pointer-events: none;
@@ -44,8 +44,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f8fafc;
-        color: #0f172a;
+        background: #f6f4ef;
+        color: #12241b;
         font-family: "Manrope", system-ui, -apple-system, sans-serif;
         transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
       }
@@ -56,7 +56,7 @@
         padding: 32px 36px 28px;
         border-radius: 26px;
         background: #ffffff;
-        border: 1px solid #e2e8f0;
+        border: 1px solid #e4e1d9;
         box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
         max-width: 360px;
         width: 88%;
@@ -97,17 +97,17 @@
         left: 64px;
         top: -7px;
         font: 700 12px/1 "Manrope", system-ui, sans-serif;
-        color: #64748b;
+        color: #56635b;
         white-space: nowrap;
       }
       .growth i:nth-child(1) { bottom: 8px;  width: 30px; animation-delay: 0s; }
       .growth i:nth-child(2) { bottom: 30px; width: 38px; animation-delay: 0.45s; }
       .growth i:nth-child(3) { bottom: 52px; width: 46px; animation-delay: 0.9s; }
       .growth i:nth-child(4) { bottom: 70px; width: 54px; animation-delay: 1.35s; }
-      .growth i:nth-child(5) { bottom: 84px; width: 62px; animation-delay: 1.8s; background: #2563eb; }
+      .growth i:nth-child(5) { bottom: 84px; width: 62px; animation-delay: 1.8s; background: #1b6b47; }
       .growth i:nth-child(1) b { left: 40px; } .growth i:nth-child(2) b { left: 48px; }
       .growth i:nth-child(3) b { left: 56px; } .growth i:nth-child(4) b { left: 64px; }
-      .growth i:nth-child(5) b { left: 72px; color: #2563eb; }
+      .growth i:nth-child(5) b { left: 72px; color: #1b6b47; }
       @keyframes growthMark {
         0%   { transform: scaleX(0); opacity: 1; }
         14%  { transform: scaleX(1); }
@@ -126,21 +126,21 @@
         font-weight: 700;
         line-height: 1.25;
         letter-spacing: -0.3px;
-        color: #0f172a;
+        color: #12241b;
       }
       .initial-loader__subtitle {
         max-width: 26ch;
         margin: 0 0 24px;
         font-size: 13.5px;
         line-height: 1.5;
-        color: #64748b;
+        color: #56635b;
         text-wrap: balance;
       }
       .initial-loader__track {
         width: 100%;
         height: 5px;
         border-radius: 999px;
-        background: #e2e8f0;
+        background: #e4e1d9;
         overflow: hidden;
         position: relative;
         margin: 0 0 16px;
@@ -152,7 +152,7 @@
         left: 0;
         width: 25%;
         border-radius: 999px;
-        background: linear-gradient(90deg, #2563eb, #6366f1, #06b6d4);
+        background: #1b6b47;
         box-shadow: 0 0 10px rgba(37, 99, 235, 0.35);
         transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
       }
@@ -163,13 +163,13 @@
         font-size: 13px;
         font-weight: 600;
         line-height: 1;
-        color: #64748b;
+        color: #56635b;
       }
       .initial-loader__spinner {
         width: 14px;
         height: 14px;
         border: 2px solid rgba(37, 99, 235, 0.2);
-        border-top-color: #2563eb;
+        border-top-color: #1b6b47;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
       }
@@ -213,6 +213,6 @@
     <div id="app"></div>
     <div id="modal-root"></div>
     <div id="toast-root" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
-    <script defer src="js/bundle.js?v=3.35.2"></script>
+    <script defer src="js/bundle.js?v=3.38.8"></script>
   </body>
 </html>

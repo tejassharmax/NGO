@@ -238,7 +238,6 @@ function endSession(reason) {
             title: 'Account Authorization Notice',
             body: `
               <div style="text-align:center; padding:12px 8px;">
-                <div style="font-size:40px; margin-bottom:10px;">⚠️</div>
                 <h4 style="margin:0 0 8px 0; font-size:16px; font-weight:700; color:var(--color-danger);">Google Account Not Authorized</h4>
                 <p style="font-size:13px; color:var(--color-text-muted); line-height:1.5; margin:0;">
                   Please ensure you connect using an authorized NGO administrator Google account.
@@ -426,6 +425,13 @@ function endSession(reason) {
 // ─── Event Listeners ───
 
 // Document Clicks
+// Close any open overflow menu on an outside click or after choosing an item.
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('details.menu[open]').forEach((menu) => {
+    if (!menu.contains(event.target) || event.target.closest('.menu__item')) menu.removeAttribute('open');
+  });
+});
+
 document.addEventListener('click', (event) => {
   const target = event.target.closest('button, a, input[data-global-search], [data-close-sidebar], [data-topbar-back], [data-calendar-day], [data-open-booking-modal], [data-close-cal-modal], [data-toggle-cal-more], [data-open-child-sheet], [data-open-clinical-modal], [data-event-id], [data-delete-event-id], [data-edit-event-id], [data-sync-event-id], .modal-backdrop, .gcal-popup-backdrop');
   if (!target) return;
@@ -861,7 +867,6 @@ document.addEventListener('click', (event) => {
       title: 'Disconnect Google Sheets?',
       body: `
         <div style="text-align:center; padding:12px 8px;">
-          <div style="font-size:38px; margin-bottom:10px;">🔌</div>
           <h4 style="margin:0 0 8px 0; font-size:15px; font-weight:700; color:var(--color-text);">Disconnect Workspace Sync</h4>
           <p style="font-size:13px; color:var(--color-text-muted); line-height:1.5; margin:0;">
             Are you sure you want to disconnect Google Sheets sync for <b>${escapeHTML(ngoSlug)}</b>? Live updates to spreadsheets will be paused until you reconnect.
@@ -1329,6 +1334,7 @@ document.addEventListener('click', (event) => {
     try {
       const g = JSON.parse(editGrowthBtn.dataset.editGrowthItem);
       const form = document.querySelector('#child-growth-form');
+      document.querySelector('#child-growth-editor-card')?.removeAttribute('hidden');
       if (form && g) {
         if (form.querySelector('#growth-input-id')) form.querySelector('#growth-input-id').value = g.id || '';
         if (form.querySelector('#growth-input-date')) form.querySelector('#growth-input-date').value = g.date || '';
@@ -1355,9 +1361,9 @@ document.addEventListener('click', (event) => {
         }
 
         const title = document.querySelector('#growth-form-title');
-        if (title) title.textContent = `Editing Growth Record (${formatDate(g.date)})`;
+        if (title) title.textContent = `Edit measurement · ${formatDate(g.date)}`;
         const caption = document.querySelector('#growth-form-caption');
-        if (caption) caption.textContent = `Update the vitals recorded on ${formatDate(g.date)} and click Save.`;
+        if (caption) caption.textContent = 'Change the values and save. The Google Sheet updates too.';
         const badge = document.querySelector('#growth-status-badge');
         if (badge) badge.textContent = `Editing: ${formatDate(g.date)}`;
         const cancelBtn = document.querySelector('#growth-cancel-edit-btn');
@@ -1373,6 +1379,8 @@ document.addEventListener('click', (event) => {
   // Reset/New growth entry
   if (target.closest('[data-new-growth-entry], [data-cancel-growth-edit]')) {
     const form = document.querySelector('#child-growth-form');
+    const editor = document.querySelector('#child-growth-editor-card');
+    if (editor) editor.hidden = !!target.closest('[data-cancel-growth-edit]');
     if (form) {
       form.reset();
       const idInput = form.querySelector('#growth-input-id');
@@ -1380,18 +1388,18 @@ document.addEventListener('click', (event) => {
       const dateInput = form.querySelector('#growth-input-date');
       if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
       const title = document.querySelector('#growth-form-title');
-      if (title) title.textContent = 'Health summary & Growth vitals';
+      if (title) title.textContent = 'New measurement';
       const caption = document.querySelector('#growth-form-caption');
-      if (caption) caption.textContent = 'Edit and save date-referenced vitals and health status';
+      if (caption) caption.textContent = 'Height and weight from today’s check. BMI is worked out for you.';
       const badge = document.querySelector('#growth-status-badge');
       if (badge) badge.textContent = 'New Entry';
       const cancelBtn = document.querySelector('#growth-cancel-edit-btn');
-      if (cancelBtn) cancelBtn.style.display = 'none';
+      if (cancelBtn) cancelBtn.style.display = 'inline-flex';
       const bmiDisp = document.querySelector('#growth-display-bmi');
       if (bmiDisp) bmiDisp.textContent = '—';
       const bmiBadge = document.querySelector('#growth-display-bmi-badge');
       if (bmiBadge) bmiBadge.innerHTML = '';
-      form.scrollIntoView({ behavior: 'smooth' });
+      if (editor && !editor.hidden) editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
@@ -2347,7 +2355,7 @@ function initFormListeners() {
       toast('Save Error', 'Failed to save clinical details. Please try again.');
       saveBtns.forEach(btn => {
         btn.disabled = false;
-        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Save &amp; Sync to Sheet`;
+        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Save`;
       });
     }
   });
