@@ -5,9 +5,14 @@
 // wrong, the app reloads once with the right one.
 (function () {
   var t = 'home';
-  try { t = localStorage.getItem('ayusha-space-type') === 'family' ? 'family' : 'home'; } catch (e) { }
+  try {
+    // Signed out: everyone gets the new sign-in page (family interface). After sign-in the
+    // app learns the space type and reloads once into the right interface.
+    var signedIn = !!localStorage.getItem('chm_firebase_user_session');
+    t = (!signedIn || localStorage.getItem('ayusha-space-type') === 'family') ? 'family' : 'home';
+  } catch (e) { }
   window.__AYUSHA_UI = t;
-  var V = 'f1';
+  var V = 'f2';
   if (t === 'family') {
     window.__AYUSHA_LEGACY_SERVER = true;
     var links = document.querySelectorAll('link[rel="stylesheet"][href^="css/"]');

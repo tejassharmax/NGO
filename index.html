@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="css/animations.css?v=3.2.0" />
     <link rel="stylesheet" href="css/ask.css?v=4.3.0" />
     <link rel="stylesheet" href="css/responsive.css?v=3.0.2" />
-    <script src="js/ui-loader.js?v=1"></script>
+    <script src="js/ui-loader.js?v=2"></script>
     <style>
       /* Critical preloader & route progress bar styles (rendered immediately in first paint) */
       .global-progress-bar {
@@ -34,303 +34,80 @@
       .global-progress-bar.active { opacity: 1; }
 
       /* Light Theme Instant Preloader */
-      .initial-loader {
+      /* Preloader: the brand mark on warm paper with a thin green line that fills as the app loads. */
+      #initial-loader.initial-loader {
         position: fixed;
         inset: 0;
         z-index: 999999;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f8fafc;
-        color: #0f172a;
+        background: #f6f4ef;
+        color: #12241b;
         font-family: "Manrope", system-ui, -apple-system, sans-serif;
-        transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 0.3s ease;
       }
-      .initial-loader__card {
+      #initial-loader .initial-loader__card {
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 32px 36px 28px;
-        border-radius: 26px;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
-        max-width: 360px;
-        width: 88%;
+        width: 260px;
         text-align: center;
-        animation: initialPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
-      /* Typewriter Animation (from Uiverse.io by Nawsome) */
-      .initial-loader__typewriter-box {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 96px;
-        margin: 0 0 20px;
+      #initial-loader .initial-loader__mark {
+        width: 64px;
+        height: auto;
+        margin-bottom: 16px;
+        animation: loaderBreathe 2.4s ease-in-out infinite;
       }
-      .typewriter {
-        --blue: #5C86FF;
-        --blue-dark: #275EFE;
-        --key: #fff;
-        --paper: #EEF0FD;
-        --text: #D3D4EC;
-        --tool: #FBC56C;
-        --duration: 3s;
-        position: relative;
-        -webkit-animation: bounce05 var(--duration) linear infinite;
-        animation: bounce05 var(--duration) linear infinite;
-      }
-      .typewriter .slide {
-        width: 92px;
-        height: 20px;
-        border-radius: 3px;
-        margin-left: 14px;
-        transform: translateX(14px);
-        background: linear-gradient(var(--blue), var(--blue-dark));
-        -webkit-animation: slide05 var(--duration) ease infinite;
-        animation: slide05 var(--duration) ease infinite;
-      }
-      .typewriter .slide:before, .typewriter .slide:after,
-      .typewriter .slide i:before {
-        content: "";
-        position: absolute;
-        background: var(--tool);
-      }
-      .typewriter .slide:before {
-        width: 2px;
-        height: 8px;
-        top: 6px;
-        left: 100%;
-      }
-      .typewriter .slide:after {
-        left: 94px;
-        top: 3px;
-        height: 14px;
-        width: 6px;
-        border-radius: 3px;
-      }
-      .typewriter .slide i {
-        display: block;
-        position: absolute;
-        right: 100%;
-        width: 6px;
-        height: 4px;
-        top: 4px;
-        background: var(--tool);
-      }
-      .typewriter .slide i:before {
-        right: 100%;
-        top: -2px;
-        width: 4px;
-        border-radius: 2px;
-        height: 14px;
-      }
-      .typewriter .paper {
-        position: absolute;
-        left: 24px;
-        top: -26px;
-        width: 40px;
-        height: 46px;
-        border-radius: 5px;
-        background: var(--paper);
-        transform: translateY(46px);
-        -webkit-animation: paper05 var(--duration) linear infinite;
-        animation: paper05 var(--duration) linear infinite;
-      }
-      .typewriter .paper:before {
-        content: "";
-        position: absolute;
-        left: 6px;
-        right: 6px;
-        top: 7px;
-        border-radius: 2px;
-        height: 4px;
-        transform: scaleY(0.8);
-        background: var(--text);
-        box-shadow: 0 12px 0 var(--text), 0 24px 0 var(--text), 0 36px 0 var(--text);
-      }
-      .typewriter .keyboard {
-        width: 120px;
-        height: 56px;
-        margin-top: -10px;
-        z-index: 1;
-        position: relative;
-      }
-      .typewriter .keyboard:before, .typewriter .keyboard:after {
-        content: "";
-        position: absolute;
-      }
-      .typewriter .keyboard:before {
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        border-radius: 7px;
-        background: linear-gradient(135deg, var(--blue), var(--blue-dark));
-        transform: perspective(10px) rotateX(2deg);
-        transform-origin: 50% 100%;
-      }
-      .typewriter .keyboard:after {
-        left: 2px;
-        top: 25px;
-        width: 11px;
-        height: 4px;
-        border-radius: 2px;
-        box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        -webkit-animation: keyboard05 var(--duration) linear infinite;
-        animation: keyboard05 var(--duration) linear infinite;
-      }
-
-      @keyframes bounce05 {
-        85%, 92%, 100% {
-          transform: translateY(0);
-        }
-        89% {
-          transform: translateY(-4px);
-        }
-        95% {
-          transform: translateY(2px);
-        }
-      }
-
-      @keyframes slide05 {
-        5% {
-          transform: translateX(14px);
-        }
-        15%, 30% {
-          transform: translateX(6px);
-        }
-        40%, 55% {
-          transform: translateX(0);
-        }
-        65%, 70% {
-          transform: translateX(-4px);
-        }
-        80%, 89% {
-          transform: translateX(-12px);
-        }
-        100% {
-          transform: translateX(14px);
-        }
-      }
-
-      @keyframes paper05 {
-        5% {
-          transform: translateY(46px);
-        }
-        20%, 30% {
-          transform: translateY(34px);
-        }
-        40%, 55% {
-          transform: translateY(22px);
-        }
-        65%, 70% {
-          transform: translateY(10px);
-        }
-        80%, 85% {
-          transform: translateY(0);
-        }
-        92%, 100% {
-          transform: translateY(46px);
-        }
-      }
-
-      @keyframes keyboard05 {
-        5%, 12%, 21%, 30%, 39%, 48%, 57%, 66%, 75%, 84% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        9% {
-          box-shadow: 15px 2px 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        18% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 2px 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        27% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 12px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        36% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 12px 0 var(--key), 60px 12px 0 var(--key), 68px 12px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        45% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 2px 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        54% {
-          box-shadow: 15px 0 0 var(--key), 30px 2px 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        63% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 12px 0 var(--key);
-        }
-        72% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 2px 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-        81% {
-          box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 12px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
-        }
-      }
-
-      .initial-loader__title {
-        margin: 0 0 6px;
-        font-size: 20px;
-        font-weight: 700;
-        line-height: 1.25;
-        letter-spacing: -0.3px;
-        color: #0f172a;
-      }
-      .initial-loader__subtitle {
-        max-width: 26ch;
-        margin: 0 0 24px;
-        font-size: 13.5px;
-        line-height: 1.5;
-        color: #64748b;
-        text-wrap: balance;
-      }
-      .initial-loader__track {
-        width: 100%;
-        height: 5px;
-        border-radius: 999px;
-        background: #e2e8f0;
-        overflow: hidden;
-        position: relative;
-        margin: 0 0 16px;
-      }
-      .initial-loader__bar {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        width: 25%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #2563eb, #6366f1, #06b6d4);
-        box-shadow: 0 0 10px rgba(37, 99, 235, 0.35);
-        transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .initial-loader__status {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
+      #initial-loader .initial-loader__title {
+        font-size: 17px;
         font-weight: 600;
-        line-height: 1;
-        color: #64748b;
+        letter-spacing: -0.2px;
       }
-      .initial-loader__spinner {
-        width: 14px;
-        height: 14px;
-        border: 2px solid rgba(37, 99, 235, 0.2);
-        border-top-color: #2563eb;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
+      #initial-loader .initial-loader__subtitle {
+        margin-top: 4px;
+        color: #6f7c75;
+        font-size: 12.5px;
       }
-      .initial-loader--fade-out {
+      #initial-loader .initial-loader__track {
+        width: 100%;
+        height: 2px;
+        margin-top: 22px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: #e4e1d9;
+      }
+      #initial-loader .initial-loader__bar {
+        width: 8%;
+        height: 100%;
+        border-radius: 2px;
+        background: #1b6b47;
+        transition: width 0.4s ease;
+      }
+      #initial-loader .initial-loader__status {
+        margin-top: 10px;
+        color: #6f7c75;
+        font-size: 12px;
+      }
+      .initial-loader__spinner { display: none; }
+      #initial-loader.initial-loader--fade-out {
         opacity: 0;
-        transform: scale(1.02);
         pointer-events: none;
       }
-      @keyframes initialPop {
-        from { opacity: 0; transform: translateY(12px) scale(0.96); }
-        to { opacity: 1; transform: translateY(0) scale(1); }
+      @keyframes loaderBreathe {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.55; }
       }
+      @media (prefers-reduced-motion: reduce) {
+        .initial-loader__mark { animation: none; }
+      }
+      #initial-loader .initial-loader__card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; max-width: none; animation: none; }
+      #initial-loader .initial-loader__track { position: static; }
+      #initial-loader .initial-loader__bar { position: static; box-shadow: none; }
+      #initial-loader .initial-loader__title { margin: 0; color: #12241b; }
+      #initial-loader .initial-loader__subtitle { max-width: none; margin: 4px 0 0; }
+      #initial-loader .initial-loader__status { display: block; font-weight: 400; line-height: 1.4; }
     </style>
   </head>
   <body data-page="dashboard">
@@ -341,13 +118,7 @@
     <script src="js/preload.js?v=2"></script>
     <div id="initial-loader" class="initial-loader" aria-label="Loading Ayusha Health">
       <div class="initial-loader__card">
-        <div class="initial-loader__typewriter-box">
-          <div class="typewriter">
-            <div class="slide"><i></i></div>
-            <div class="paper"></div>
-            <div class="keyboard"></div>
-          </div>
-        </div>
+        <svg class="initial-loader__mark" viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg>
         <div class="initial-loader__title">Ayusha Health</div>
         <div class="initial-loader__subtitle">Health records for families &amp; children's homes</div>
         <div class="initial-loader__track">
@@ -355,7 +126,7 @@
         </div>
         <div class="initial-loader__status">
           <span class="initial-loader__spinner"></span>
-          <span id="initial-loader-text" class="initial-loader__text">Syncing...</span>
+          <span id="initial-loader-text" class="initial-loader__text">Loading your records…</span>
         </div>
       </div>
     </div>

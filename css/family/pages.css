@@ -2604,3 +2604,33 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .member-card__tools .icon-button { color: var(--color-text-muted); border: 0; background: none; }
 .member-card__tools .icon-button:hover { background: var(--color-hover); color: var(--color-text); }
 .member-card__tools [data-delete]:hover { color: var(--color-danger); }
+
+/* ---- Sign in: matches the landing page (warm paper, serif headline, the family photo) ---- */
+@font-face { font-family: "Instrument Serif"; src: url("/assets/home/fonts/instrument-serif-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("/assets/home/fonts/instrument-serif-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+.signin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: 100vh; min-height: 100dvh; background: #f6f4ef; color: #12241b; }
+.signin__panel { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: clamp(24px, 5vw, 56px); }
+.signin__brand { display: inline-flex; align-items: center; gap: 10px; color: #12241b; font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.signin__brand svg { width: 38px; height: auto; }
+.signin__body { width: 100%; max-width: 400px; }
+.signin__body h1 { margin: 0 0 12px; font-family: "Instrument Serif", Georgia, serif; font-size: clamp(38px, 4.4vw, 52px); font-weight: 400; line-height: 1.04; letter-spacing: -0.5px; }
+.signin__body h1 em { color: #1b6b47; font-style: italic; }
+.signin__lede { margin: 0 0 28px; color: #4b5a52; font-size: 15px; line-height: 1.55; }
+.signin__google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 20px; color: #12241b; background: #ffffff; border: 1px solid rgb(18 36 27 / 16%); box-shadow: 0 1px 2px rgb(18 36 27 / 6%); border-radius: 999px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.signin__google:hover { background: #fbfaf7; border-color: rgb(18 36 27 / 28%); }
+.signin__google:focus-visible { outline: 2px solid #1b6b47; outline-offset: 3px; }
+.signin__google img { width: 20px; height: 20px; }
+.signin__note { margin: 16px 0 0; color: #6f7c75; font-size: 13px; line-height: 1.5; }
+.signin__links { display: flex; gap: 20px; font-size: 13px; }
+.signin__links a { color: #4b5a52; }
+.signin__links a:hover { color: #12241b; text-decoration: underline; }
+.signin__photo { position: relative; margin: 12px; overflow: hidden; border-radius: 20px; }
+.signin__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.signin__photo figcaption { position: absolute; right: 20px; bottom: 20px; left: 20px; padding: 12px 16px; color: #12241b; background: rgb(246 244 239 / 92%); border-radius: 12px; font-size: 14px; font-weight: 500; }
+@media (max-width: 860px) {
+  .signin { grid-template-columns: 1fr; }
+  .signin__photo { order: -1; height: 34vh; margin: 12px 12px 0; }
+  .signin__photo figcaption { display: none; }
+  .signin__panel { gap: 28px; }
+}
+.signin__photo img { object-position: 68% 60%; }
