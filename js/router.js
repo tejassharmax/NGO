@@ -236,38 +236,32 @@ export function dashboardPage() {
    ═══════════════════════════════════════════════════════ */
 
 export function loginPage() {
-  return `<main class="login-page">
-    <div class="login-bg-orbs" aria-hidden="true">
-      <span class="login-orb login-orb--1"></span>
-      <span class="login-orb login-orb--2"></span>
-      <span class="login-orb login-orb--3"></span>
-    </div>
-    <section class="login-panel">
-      <div class="card login-card">
-        <div class="login-card__hero" aria-hidden="true">
-          <svg class="login-card__logo" viewBox="0 0 266.8 169.1"><use href="/assets/brand/mark.svg?v=1#mark"/></svg>
-        </div>
-        <h1>Welcome back</h1>
-        <p>Sign in to your family's or home's health records</p>
-
-        <button class="button button--primary tooltip" data-tooltip="Sign in with authorized Google Account" data-google-login type="button" style="width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:12px; font-weight:600; font-size:14px; background: #ffffff; color: #3c4043; border: 1px solid #dadce0; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
-          <img src="/google-logo.png" alt="Google Logo" style="width:22px; height:22px; object-fit:contain;" />
+  return `<main class="signin">
+    <section class="signin__panel">
+      <a class="signin__brand" href="/" aria-label="Ayusha Health home">
+        <svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg>
+        <span>Ayusha Health</span>
+      </a>
+      <div class="signin__body">
+        <h1>Sign in to your <em>health records</em></h1>
+        <p class="signin__lede">For families and children's homes. Use the Google account your records are kept in.</p>
+        <button class="signin__google" data-google-login type="button">
+          <img src="/google-logo.png" alt="" width="20" height="20" />
           Continue with Google
         </button>
-
-        <div class="login-features" aria-hidden="true">
-          <div class="login-feature">${icon('shield')}<span>Secure Access</span></div>
-          <div class="login-feature">${icon('activity')}<span>Health Tracking</span></div>
-          <div class="login-feature">${icon('heart')}<span>Child Care</span></div>
-        </div>
-
-        <nav class="login-links" aria-label="About Ayusha Health">
-          <a href="/about">About App</a>
-          <span aria-hidden="true">·</span>
-          <a href="/privacy">Privacy</a>
-        </nav>
+        <p class="signin__note">Ayusha is invite only. Have an invite code? Sign in first, then enter it.</p>
       </div>
+      <nav class="signin__links" aria-label="About Ayusha Health">
+        <a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      </nav>
     </section>
+    <figure class="signin__photo" aria-hidden="true">
+      <picture>
+        <source srcset="/assets/home/img/family.webp" type="image/webp" />
+        <img src="/assets/home/img/family.jpg" alt="" />
+      </picture>
+      <figcaption>Every report and checkup, one record per person.</figcaption>
+    </figure>
   </main>`;
 }
 
