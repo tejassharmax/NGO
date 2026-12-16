@@ -17,6 +17,8 @@ import { isAdmin } from './reveal.js';
  * @param {{label: string, url: string}[]} sheets the space's workbooks (links that exist)
  */
 export function yourDataCardHTML(sheets = []) {
+  // A server without the backup API (window.__AYUSHA_LEGACY_SERVER) gets no card.
+  if (typeof window !== 'undefined' && window.__AYUSHA_LEGACY_SERVER) return '';
   const links = sheets.filter(s => s && s.url)
     .map(s => `<li><a href="${escapeHTML(s.url)}" target="_blank" rel="noopener">${escapeHTML(s.label)} ↗</a></li>`).join('');
   return `<div class="card gemini-card your-data-card" id="your-data" data-your-data-card>

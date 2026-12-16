@@ -34729,8 +34729,19 @@
 
     /** @param {string|undefined} type the type sent by the server */
     function rememberSpaceType(type) {
+      const t = type === 'family' ? 'family' : 'home';
       try {
-        sessionStorage.setItem(SPACE_TYPE_KEY, type === 'family' ? 'family' : 'home');
+        sessionStorage.setItem(SPACE_TYPE_KEY, t);
+        localStorage.setItem('ayusha-space-type', t);
+      } catch (e) { }
+      // js/ui-loader.js picks the family or home interface before the app starts, from the
+      // type remembered last time. If this tab loaded the other one, reload once.
+      try {
+        const ui = window.__AYUSHA_UI;
+        if (ui && ui !== t && !sessionStorage.getItem('ayusha-ui-switched')) {
+          sessionStorage.setItem('ayusha-ui-switched', '1');
+          location.reload();
+        }
       } catch (e) { }
     }
 
@@ -35305,6 +35316,8 @@
      * @param {{label: string, url: string}[]} sheets the space's workbooks (links that exist)
      */
     function yourDataCardHTML(sheets = []) {
+      // A server without the backup API (window.__AYUSHA_LEGACY_SERVER) gets no card.
+      if (typeof window !== 'undefined' && window.__AYUSHA_LEGACY_SERVER) return '';
       const links = sheets.filter(s => s && s.url)
         .map(s => `<li><a href="${escapeHTML$1(s.url)}" target="_blank" rel="noopener">${escapeHTML$1(s.label)} ↗</a></li>`).join('');
       return `<div class="card gemini-card your-data-card" id="your-data" data-your-data-card>
