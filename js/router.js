@@ -257,8 +257,8 @@ export function loginPage() {
     </section>
     <figure class="signin__photo" aria-hidden="true">
       <picture>
-        <source srcset="/assets/home/img/family.webp" type="image/webp" />
-        <img src="/assets/home/img/family.jpg" alt="" />
+        <source srcset="/assets/home/img/swing.webp" type="image/webp" />
+        <img src="/assets/home/img/swing.jpg" alt="" />
       </picture>
       <figcaption>Every report and checkup, one record per person.</figcaption>
     </figure>

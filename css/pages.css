@@ -2633,3 +2633,4 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
   .signin__photo figcaption { display: none; }
   .signin__panel { gap: 28px; }
 }
+.signin__photo img { object-position: 68% 60%; }
