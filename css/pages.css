@@ -2579,3 +2579,9 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .vital__value .vital__tag { align-self: center; margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: var(--color-success-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; }
 .vital__value .vital__tag--warning { background: var(--color-warning-soft); }
 .vital__value .vital__tag--danger { background: var(--color-danger-soft); }
+/* Cards side by side share one top edge */
+.card-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.card-row--spaced { margin-top: 16px; }
+.card-row > .card, .card-row > .card + .card, .card-row > section.card[style] { margin-top: 0 !important; }
+.card__header .icon-button { background: transparent; border: 1px solid var(--color-border); }
+.card__header .icon-button:hover { background: var(--color-hover); }

@@ -152,7 +152,7 @@ export function familyOverviewContent() {
     <header class="card__header"><div><h2 class="card__title">Family members</h2><p class="card__caption">Open a profile to see reports, checkups and blood tests</p></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
     <div class="card__body">${membersHTML}</div>
   </section>
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; margin-top:20px;">
+  <div class="card-row card-row--spaced">
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2><p class="card__caption">The latest reports and documents added</p></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
@@ -257,16 +257,11 @@ export function familyMemberContent() {
     </section>`;
 
   const overviewPanel = `
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:20px;">
+    <div class="card-row">
       <section class="card">
         <header class="card__header"><div><h2 class="card__title">Details</h2><p class="card__caption">Personal and health information</p></div><button class="icon-button icon-button--small" type="button" data-edit="${escapeHTML(member.id)}" aria-label="Edit details">${icon('pencil')}</button></header>
         <div class="card__body"><div class="detail-list">
-          ${row('Full name', member.name)}
-          ${row('Relation', member.relation)}
           ${row('Date of birth', member.dob ? formatDate(member.dob) : '')}
-          ${row('Age', age)}
-          ${row('Gender', member.gender)}
-          ${row('Blood group', member.blood)}
           ${row('Phone', member.phone)}
           ${row('Email', member.email)}
           ${row('Medical conditions', member.medicalConditions)}

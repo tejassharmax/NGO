@@ -70,7 +70,7 @@ export function insuranceCardHTML(person, { stacked = true } = {}) {
   return `
       <section class="card"${stacked ? ' style="margin-top: 20px;"' : ''}>
         <header class="card__header">
-          <div><h2 class="card__title">Health insurance</h2><p class="card__caption">Ayushman Bharat card and other policies, with the period each one covers</p></div>
+          <div><h2 class="card__title">Health insurance</h2><p class="card__caption">Ayushman Bharat and other policies</p></div>
           <button class="icon-button icon-button--small" type="button" data-edit="${escapeHTML(person.id)}" aria-label="Edit insurance">${icon('pencil')}</button>
         </header>
         <div class="card__body">${body}</div>
