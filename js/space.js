@@ -17,8 +17,19 @@ const SPACE_TYPE_KEY = 'space-type';
 
 /** @param {string|undefined} type the type sent by the server */
 export function rememberSpaceType(type) {
+  const t = type === 'family' ? 'family' : 'home';
   try {
-    sessionStorage.setItem(SPACE_TYPE_KEY, type === 'family' ? 'family' : 'home');
+    sessionStorage.setItem(SPACE_TYPE_KEY, t);
+    localStorage.setItem('ayusha-space-type', t);
+  } catch (e) { }
+  // js/ui-loader.js picks the family or home interface before the app starts, from the
+  // type remembered last time. If this tab loaded the other one, reload once.
+  try {
+    const ui = window.__AYUSHA_UI;
+    if (ui && ui !== t && !sessionStorage.getItem('ayusha-ui-switched')) {
+      sessionStorage.setItem('ayusha-ui-switched', '1');
+      location.reload();
+    }
   } catch (e) { }
 }
 

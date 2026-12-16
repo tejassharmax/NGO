@@ -1,0 +1,428 @@
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: .45; } }
+.page-enter { animation: enter 280ms ease both; }
+.modal { animation: pop 180ms ease both; }
+.spinner { width: 18px; height: 18px; border: 2px solid #dfeae2; border-top-color: var(--color-primary); border-radius: 50%; animation: spin 650ms linear infinite; }
+.skeleton { background: linear-gradient(90deg, #f3f4f6 25%, #f9fafb 38%, #f3f4f6 63%); background-size: 400% 100%; border-radius: 5px; animation: pulse 1.3s ease infinite; }
+
+/* ───────────────────────────────────────────────────────
+   GLOBAL ROUTE PROGRESS BAR
+   ─────────────────────────────────────────────────────── */
+.global-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0%;
+  height: 3px;
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #3f8f68);
+  box-shadow: 0 0 10px rgba(27, 107, 71, 0.7), 0 0 4px rgba(124, 58, 237, 0.5);
+  z-index: 9999999;
+  pointer-events: none;
+  opacity: 0;
+  transition: width 0.3s cubic-bezier(0.1, 0.9, 0.2, 1), opacity 0.2s ease;
+}
+.global-progress-bar.active {
+  opacity: 1;
+}
+
+/* ───────────────────────────────────────────────────────
+   INITIAL APP PRELOADER (Eliminates White Screen)
+   ─────────────────────────────────────────────────────── */
+.initial-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: "Manrope", system-ui, -apple-system, sans-serif;
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.initial-loader__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 36px 28px;
+  border-radius: 26px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
+  max-width: 360px;
+  width: 88%;
+  text-align: center;
+  animation: pop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Typewriter Animation (from Uiverse.io by Nawsome) */
+.initial-loader__typewriter-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96px;
+  margin: 0 0 20px;
+}
+.typewriter {
+  --blue: #5C86FF;
+  --blue-dark: #275EFE;
+  --key: #fff;
+  --paper: #EEF0FD;
+  --text: #D3D4EC;
+  --tool: #FBC56C;
+  --duration: 3s;
+  position: relative;
+  -webkit-animation: bounce05 var(--duration) linear infinite;
+  animation: bounce05 var(--duration) linear infinite;
+}
+.typewriter .slide {
+  width: 92px;
+  height: 20px;
+  border-radius: 3px;
+  margin-left: 14px;
+  transform: translateX(14px);
+  background: linear-gradient(var(--blue), var(--blue-dark));
+  -webkit-animation: slide05 var(--duration) ease infinite;
+  animation: slide05 var(--duration) ease infinite;
+}
+.typewriter .slide:before, .typewriter .slide:after,
+.typewriter .slide i:before {
+  content: "";
+  position: absolute;
+  background: var(--tool);
+}
+.typewriter .slide:before {
+  width: 2px;
+  height: 8px;
+  top: 6px;
+  left: 100%;
+}
+.typewriter .slide:after {
+  left: 94px;
+  top: 3px;
+  height: 14px;
+  width: 6px;
+  border-radius: 3px;
+}
+.typewriter .slide i {
+  display: block;
+  position: absolute;
+  right: 100%;
+  width: 6px;
+  height: 4px;
+  top: 4px;
+  background: var(--tool);
+}
+.typewriter .slide i:before {
+  right: 100%;
+  top: -2px;
+  width: 4px;
+  border-radius: 2px;
+  height: 14px;
+}
+.typewriter .paper {
+  position: absolute;
+  left: 24px;
+  top: -26px;
+  width: 40px;
+  height: 46px;
+  border-radius: 5px;
+  background: var(--paper);
+  transform: translateY(46px);
+  -webkit-animation: paper05 var(--duration) linear infinite;
+  animation: paper05 var(--duration) linear infinite;
+}
+.typewriter .paper:before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 7px;
+  border-radius: 2px;
+  height: 4px;
+  transform: scaleY(0.8);
+  background: var(--text);
+  box-shadow: 0 12px 0 var(--text), 0 24px 0 var(--text), 0 36px 0 var(--text);
+}
+.typewriter .keyboard {
+  width: 120px;
+  height: 56px;
+  margin-top: -10px;
+  z-index: 1;
+  position: relative;
+}
+.typewriter .keyboard:before, .typewriter .keyboard:after {
+  content: "";
+  position: absolute;
+}
+.typewriter .keyboard:before {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--blue), var(--blue-dark));
+  transform: perspective(10px) rotateX(2deg);
+  transform-origin: 50% 100%;
+}
+.typewriter .keyboard:after {
+  left: 2px;
+  top: 25px;
+  width: 11px;
+  height: 4px;
+  border-radius: 2px;
+  box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  -webkit-animation: keyboard05 var(--duration) linear infinite;
+  animation: keyboard05 var(--duration) linear infinite;
+}
+
+@keyframes bounce05 {
+  85%, 92%, 100% {
+    transform: translateY(0);
+  }
+  89% {
+    transform: translateY(-4px);
+  }
+  95% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes slide05 {
+  5% {
+    transform: translateX(14px);
+  }
+  15%, 30% {
+    transform: translateX(6px);
+  }
+  40%, 55% {
+    transform: translateX(0);
+  }
+  65%, 70% {
+    transform: translateX(-4px);
+  }
+  80%, 89% {
+    transform: translateX(-12px);
+  }
+  100% {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes paper05 {
+  5% {
+    transform: translateY(46px);
+  }
+  20%, 30% {
+    transform: translateY(34px);
+  }
+  40%, 55% {
+    transform: translateY(22px);
+  }
+  65%, 70% {
+    transform: translateY(10px);
+  }
+  80%, 85% {
+    transform: translateY(0);
+  }
+  92%, 100% {
+    transform: translateY(46px);
+  }
+}
+
+@keyframes keyboard05 {
+  5%, 12%, 21%, 30%, 39%, 48%, 57%, 66%, 75%, 84% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  9% {
+    box-shadow: 15px 2px 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  18% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 2px 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  27% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 12px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  36% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 12px 0 var(--key), 60px 12px 0 var(--key), 68px 12px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  45% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 2px 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  54% {
+    box-shadow: 15px 0 0 var(--key), 30px 2px 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  63% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 12px 0 var(--key);
+  }
+  72% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 2px 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 10px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+  81% {
+    box-shadow: 15px 0 0 var(--key), 30px 0 0 var(--key), 45px 0 0 var(--key), 60px 0 0 var(--key), 75px 0 0 var(--key), 90px 0 0 var(--key), 22px 10px 0 var(--key), 37px 12px 0 var(--key), 52px 10px 0 var(--key), 60px 10px 0 var(--key), 68px 10px 0 var(--key), 83px 10px 0 var(--key);
+  }
+}
+
+.initial-loader__title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+  color: #0f172a;
+}
+
+.initial-loader__subtitle {
+  max-width: 26ch;
+  margin: 0 0 24px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #64748b;
+  text-wrap: balance;
+}
+
+.initial-loader__track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  position: relative;
+  margin: 0 0 16px;
+}
+
+.initial-loader__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 25%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1b6b47, #1b6b47, #3f8f68);
+  box-shadow: 0 0 10px rgba(27, 107, 71, 0.35);
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.initial-loader__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: #64748b;
+}
+
+.initial-loader__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(27, 107, 71, 0.2);
+  border-top-color: #1b6b47;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.initial-loader--fade-out {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+
+/* ─── Motion system (6 Dec 2026) ───
+   One easing and three durations, like the large apps: quick for presses,
+   medium for dialogs, a little longer for page changes. */
+:root {
+  /* Curves and timings from Meta's Astryx motion foundations
+     (astryx.atmeta.com/docs/motion): one decelerating curve for things
+     arriving, a quicker accelerating one for things leaving. */
+  --ease-out: cubic-bezier(0.24, 1, 0.4, 1);
+  --ease-in: cubic-bezier(0.3, 0, 0.6, 0.6);
+  --dur-quick: 130ms;   /* presses, hovers */
+  --dur-medium: 230ms;  /* dialogs in */
+  --dur-page: 310ms;    /* page content in */
+  --dur-exit: 175ms;    /* anything leaving */
+}
+
+/* Page changes (js/app.js swapPage): the old content dissolves into the new,
+   200ms, no slide. Only during html.page-swap, so Ask Ayusha's own transition
+   is untouched. The top bar and sidebar hold still above the content. */
+.no-enter .page-enter { animation: none; }
+html.page-swap .content { view-transition-name: app-content; }
+html.page-swap .topbar { view-transition-name: app-topbar; }
+html.page-swap .sidebar { view-transition-name: app-sidebar; }
+html.page-swap::view-transition-old(root),
+html.page-swap::view-transition-new(root) { animation: none; }
+html.page-swap::view-transition-group(app-content) { animation-name: none; }
+html.page-swap::view-transition-old(app-content),
+html.page-swap::view-transition-new(app-content) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+html.page-swap::view-transition-group(app-topbar),
+html.page-swap::view-transition-group(app-sidebar) { animation: none; z-index: 1; }
+.page-enter { animation: enter var(--dur-page) var(--ease-out) both; }
+
+/* Dialogs: fade and rise in, fade and settle out. */
+.modal-backdrop { animation: fade-in var(--dur-medium) var(--ease-out) both; }
+.modal { animation: dialog-in var(--dur-medium) var(--ease-out) both; }
+.modal-backdrop.is-closing { animation: fade-out var(--dur-exit) var(--ease-in) both; pointer-events: none; }
+.modal-backdrop.is-closing .modal { animation: dialog-out var(--dur-exit) var(--ease-in) both; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes dialog-out { to { opacity: 0; transform: translateY(4px) scale(.98); } }
+
+/* Presses: a small, quick give, so taps feel registered. */
+.button, .icon-button, .nav-item, .wizard-choice, .card--interactive {
+  transition-timing-function: var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.button:active, .icon-button:active, .nav-item:active, .wizard-choice:active { transform: scale(.98); transition-duration: var(--dur-quick); }
+.card--interactive { transition: transform var(--dur-medium) var(--ease-out), box-shadow var(--dur-medium) var(--ease-out), border-color var(--dur-medium) var(--ease-out); }
+.card--interactive:active { transform: scale(.99); }
+
+/* The thin bar at the top: glides instead of jumping. */
+#global-progress-bar { transition: width var(--dur-page) var(--ease-out), opacity var(--dur-medium) var(--ease-out); }
+
+/* Reduced motion keeps a short fade but removes all travel (Astryx). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ─── UI fundamentals (6 Dec 2026), from Meta's Astryx design conventions ───
+   Plain-CSS versions of the rules; the app stays vanilla JS. */
+
+/* Focus: a solid 2px ring, 3px out, only for keyboard users. Fields keep
+   their own border-and-glow focus (components.css). */
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.input:focus-visible, .select:focus-visible, select.input:focus-visible, .textarea:focus-visible { outline: none; }
+
+/* Disabled: looks unavailable and cannot be pressed or lifted. */
+.button:disabled, .button[aria-disabled="true"], .icon-button:disabled {
+  opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; pointer-events: none;
+}
+
+/* Busy buttons (aria-busy): keep their size, show they are working. */
+.button[aria-busy="true"] { cursor: progress; opacity: .8; }
+
+/* Touch screens: 44px targets and 16px field text, so iPhones do not zoom
+   into a field when it is tapped. */
+@media (pointer: coarse) {
+  .icon-button, .icon-button--small { min-width: 44px; min-height: 44px; }
+  .button { min-height: 44px; }
+  .input, .select, select.input, .textarea { font-size: 16px; }
+  .file-pick__remove { min-width: 44px; min-height: 44px; }
+}
+
+/* Field errors: a red border and soft red ring, set with aria-invalid="true"
+   so screen readers hear it too (Astryx field states). */
+.input[aria-invalid="true"], .select[aria-invalid="true"], select.input[aria-invalid="true"], .textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+.input[aria-invalid="true"]:focus, .select[aria-invalid="true"]:focus, select.input[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3.5px var(--color-danger-soft);
+}
