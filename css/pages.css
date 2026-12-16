@@ -2600,10 +2600,6 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .member-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .member-card__actions .icon-button:first-of-type { margin-left: auto; }
 .member-card__actions .icon-button { color: var(--color-text-muted); }
-/* Navigation icons stay quiet so the labels lead */
-aside nav svg.fa-icon { color: var(--color-text-muted); }
-aside nav a[aria-current] svg.fa-icon, aside nav .active svg.fa-icon, aside nav [class*="--active"] svg.fa-icon { color: var(--color-primary); }
-.sidebar__nav svg.fa-icon { font-size: 15px; width: 18px; }
 .member-card__tools { display: flex; gap: 4px; margin-left: auto; align-self: flex-start; }
 .member-card__tools .icon-button { color: var(--color-text-muted); border: 0; background: none; }
 .member-card__tools .icon-button:hover { background: var(--color-hover); color: var(--color-text); }
