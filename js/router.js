@@ -645,7 +645,7 @@ export function childProfilePage() {
           </div>
           <div style="display:flex; gap:8px;">
             <button class="button button--sm" type="button" data-switch-profile-tab="clinical" style="display:inline-flex; align-items:center; gap:6px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              ${icon('pencil')}
               Edit &amp; Auto-Sync
             </button>
             <button class="button button--primary button--sm" type="button" data-open-clinical-modal="" data-child-id="${child.id}" data-child-name="${escapeHTML(child.name)}" style="display:inline-flex; align-items:center; gap:6px;">
@@ -779,21 +779,21 @@ export function registerChildPage() {
     <span class="field__label">Current medications</span>
     <div class="combobox" data-combobox>
       <input type="hidden" name="medications" value="${escapeHTML(curMed)}">
-      <span class="combobox__icon-left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10v7h7Z"/><path d="m8.5 15.5 7-7"/></svg></span>
+      <span class="combobox__icon-left">${icon('pill')}</span>
       <input class="combobox__input" type="text" placeholder="Search or type a medication..." value="${escapeHTML(curMed)}" autocomplete="off" data-combobox-input>
-      <span class="combobox__chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></span>
+      <span class="combobox__chevron">${icon('chevronDown')}</span>
       <div class="combobox__panel" data-combobox-panel>
         <div class="combobox__hint">Common medications</div>
-        <div data-combobox-option="None" class="combobox__option">None<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Paracetamol / Crocin" class="combobox__option">Paracetamol / Crocin<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Amoxicillin Syrup" class="combobox__option">Amoxicillin Syrup<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Inhaler / Asthma Medication" class="combobox__option">Inhaler / Asthma Medication<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Vitamin D3 Drops / Syrup" class="combobox__option">Vitamin D3 Drops / Syrup<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Multivitamin Syrup" class="combobox__option">Multivitamin Syrup<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Iron Syrup / Supplement" class="combobox__option">Iron Syrup / Supplement<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Albendazole / Deworming" class="combobox__option">Albendazole / Deworming<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="Cetirizine Syrup" class="combobox__option">Cetirizine Syrup<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="ORAL Rehydration Salts (ORS)" class="combobox__option">ORAL Rehydration Salts (ORS)<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div data-combobox-option="None" class="combobox__option">None<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Paracetamol / Crocin" class="combobox__option">Paracetamol / Crocin<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Amoxicillin Syrup" class="combobox__option">Amoxicillin Syrup<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Inhaler / Asthma Medication" class="combobox__option">Inhaler / Asthma Medication<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Vitamin D3 Drops / Syrup" class="combobox__option">Vitamin D3 Drops / Syrup<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Multivitamin Syrup" class="combobox__option">Multivitamin Syrup<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Iron Syrup / Supplement" class="combobox__option">Iron Syrup / Supplement<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Albendazole / Deworming" class="combobox__option">Albendazole / Deworming<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="Cetirizine Syrup" class="combobox__option">Cetirizine Syrup<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="ORAL Rehydration Salts (ORS)" class="combobox__option">ORAL Rehydration Salts (ORS)<span class="combobox__option-check">${icon('check')}</span></div>
         <div class="combobox__divider"></div>
         <div class="combobox__empty" data-combobox-empty style="display:none;"><b>No matches found</b>Press Enter to use your custom medication</div>
       </div>
@@ -805,13 +805,13 @@ export function registerChildPage() {
     <span class="field__label">Oral Hygiene Index</span>
     <div class="combobox" data-combobox>
       <input type="hidden" name="hygieneIndex" value="${child ? escapeHTML(child.hygieneIndex || '') : ''}">
-      <span class="combobox__icon-left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+      <span class="combobox__icon-left">${icon('alertCircle')}</span>
       <input class="combobox__input" type="text" placeholder="Select hygiene index..." value="${child ? escapeHTML(child.hygieneIndex || '') : ''}" autocomplete="off" data-combobox-input readonly style="cursor:pointer;">
-      <span class="combobox__chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></span>
+      <span class="combobox__chevron">${icon('chevronDown')}</span>
       <div class="combobox__panel" data-combobox-panel>
-        <div data-combobox-option="SATISFACTORY" class="combobox__option">SATISFACTORY<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="AVERAGE" class="combobox__option">AVERAGE<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
-        <div data-combobox-option="POOR" class="combobox__option">POOR<span class="combobox__option-check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+        <div data-combobox-option="SATISFACTORY" class="combobox__option">SATISFACTORY<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="AVERAGE" class="combobox__option">AVERAGE<span class="combobox__option-check">${icon('check')}</span></div>
+        <div data-combobox-option="POOR" class="combobox__option">POOR<span class="combobox__option-check">${icon('check')}</span></div>
       </div>
     </div>
   </div>
@@ -1092,7 +1092,7 @@ export function settingsPage() {
 
             ${(!isConnected || isTokenExpired) ? `
               <a href="/api/google/connect?ngo=${encodeURIComponent(ngoSlug)}" class="button button--primary" style="font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: ${isTokenExpired ? '#ea4335' : '#1b6b47'}; border-color: ${isTokenExpired ? '#ea4335' : '#1b6b47'};">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1-2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+                ${icon('arrowRight')}
                 ${isTokenExpired ? `Reconnect${driveOwnerEmail ? ` as ${escapeHTML(driveOwnerEmail)}` : ''}` : 'Connect Google account'}
               </a>
             ` : ''}
@@ -1229,7 +1229,7 @@ export function appointmentsPage() {
                   </td>
                   <td>
                     <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text);">
-                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#70757a" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                      ${icon('activity')}
                       <span>${escapeHTML(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML(a.specialty)}</span>` : ''}</span>
                     </div>
                   </td>
@@ -1245,14 +1245,14 @@ export function appointmentsPage() {
                   <td style="text-align:right;">
                     <div style="display:inline-flex; align-items:center; gap:6px;">
                       <button class="button button--secondary button--sm" type="button" data-event-id="${a.id}" title="View Details" style="padding:6px 10px; font-size:12px; font-weight:600; gap:4px;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        ${icon('eye')}
                         View
                       </button>
                       <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+                        ${icon('calendar')}
                       </button>
                       <button class="button button--danger-outline button--sm" type="button" data-delete-event-id="${a.id}" title="Delete Appointment" style="padding:6px 8px; color:#d93025;">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        ${icon('trash')}
                       </button>
                     </div>
                   </td>

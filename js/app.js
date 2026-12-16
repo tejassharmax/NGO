@@ -2355,7 +2355,7 @@ function initFormListeners() {
       toast('Save Error', 'Failed to save clinical details. Please try again.');
       saveBtns.forEach(btn => {
         btn.disabled = false;
-        btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Save`;
+        btn.innerHTML = `${icon('check')} Save`;
       });
     }
   });

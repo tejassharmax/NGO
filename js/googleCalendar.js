@@ -11,6 +11,7 @@ import { isFamilySpace, term } from './space.js';
 import { toast } from './toast.js';
 import { labResultsSectionHTML } from './labResultsForm.js';
 import { bloodCountLoincHTML } from './bloodCountLoinc.js';
+import { icon } from './utils.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -418,7 +419,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Date & Time -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            ${icon('clock')}
           </div>
           <div class="gcal-popup-row-content">
             <div class="gcal-popup-datetime">
@@ -432,7 +433,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Child selector with All Children toggle pill -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            ${icon('users')}
           </div>
           <div class="gcal-popup-row-content" style="display: flex; align-items: center; gap: 8px; width: 100%;">
             <select class="gcal-popup-select" name="childId" id="cal-child-select" required style="flex: 1; min-width: 0;">
@@ -452,7 +453,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Appointment type -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            ${icon('activity')}
           </div>
           <div class="gcal-popup-row-content">
             <select class="gcal-popup-select" name="type" required>
@@ -471,7 +472,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
         <div class="gcal-popup-row" id="cal-vaccine-row" hidden>
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 2l4 4M17 7l3-3M19 9l-8.7 8.7a2 2 0 0 1-2.8 0l-1.2-1.2a2 2 0 0 1 0-2.8L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></svg>
+            ${icon('stethoscope')}
           </div>
           <div class="gcal-popup-row-content">
             <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" autocomplete="off" />
@@ -481,7 +482,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
+            ${icon('building')}
           </div>
           <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
             <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(lastUsed.clinicName)}" autocomplete="off" style="flex:1; min-width:130px;" />
@@ -492,7 +493,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Speciality of doctor (Optional, can be empty) -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+            ${icon('stethoscope')}
           </div>
           <div class="gcal-popup-row-content">
             <select class="gcal-popup-select" name="specialty" id="cal-specialty-select">
@@ -505,7 +506,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Notes -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+            ${icon('file')}
           </div>
           <div class="gcal-popup-row-content">
             <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or notes"></textarea>
@@ -515,7 +516,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
         <!-- Google Calendar badge -->
         <div class="gcal-popup-row">
           <div class="gcal-popup-icon">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            ${icon('calendar')}
           </div>
           <div class="gcal-popup-row-content">
             <span class="gcal-popup-cal-label">
@@ -541,7 +542,7 @@ export function renderBookingModalMarkup(dateStr, timeStr) {
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-popup-card" role="dialog" aria-modal="true">
         <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          ${icon('x')}
         </button>
         ${formHTML}
       </div>
@@ -574,16 +575,16 @@ export function renderEventDetailsModalMarkup(eventId) {
           <div class="gcal-popover-banner-overlay"></div>
           <div class="gcal-popover-actions">
             <button class="gcal-popover-btn gcal-popover-btn--edit" type="button" data-edit-event-id="${escapeHTML(appt.id)}" title="Edit appointment">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              ${icon('pencil')}
             </button>
             <button class="gcal-popover-btn gcal-popover-btn--delete" type="button" data-delete-event-id="${escapeHTML(appt.id)}" title="Delete appointment">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              ${icon('trash')}
             </button>
             <button class="gcal-popover-btn gcal-popover-btn--sync" type="button" data-sync-event-id="${escapeHTML(appt.id)}" title="Open in Google Calendar">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             </button>
             <button class="gcal-popover-btn gcal-popover-btn--close" type="button" data-close-cal-modal title="Close">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              ${icon('x')}
             </button>
           </div>
         </div>
@@ -608,7 +609,7 @@ export function renderEventDetailsModalMarkup(eventId) {
               </span>
             </div>
             <div class="gcal-popover-time" style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text-muted); font-weight:500;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              ${icon('clock')}
               <span>${escapeHTML(dayStr)} · ${escapeHTML(timeRangeFormatted)}</span>
             </div>
           </div>
@@ -617,7 +618,7 @@ export function renderEventDetailsModalMarkup(eventId) {
           <div class="gcal-popover-info-grid">
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                ${icon('activity')}
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Doctor / Title</span>
@@ -628,7 +629,7 @@ export function renderEventDetailsModalMarkup(eventId) {
             ${appt.clinicName || appt.doctorName ? `
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#1b6b47" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
+                ${icon('building')}
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Clinic / Doctor</span>
@@ -639,7 +640,7 @@ export function renderEventDetailsModalMarkup(eventId) {
             ${appt.vaccineName ? `
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#16a34a" stroke-width="2"><path d="M18 2l4 4M17 7l3-3M19 9l-8.7 8.7a2 2 0 0 1-2.8 0l-1.2-1.2a2 2 0 0 1 0-2.8L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></svg>
+                ${icon('stethoscope')}
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Vaccination</span>
@@ -649,7 +650,7 @@ export function renderEventDetailsModalMarkup(eventId) {
 
             <div class="gcal-popover-info-item">
               <div class="gcal-popover-info-icon">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#16a34a" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                ${icon('activity')}
               </div>
               <div class="gcal-popover-info-text">
                 <span class="gcal-popover-info-label">Checkup record</span>
@@ -662,11 +663,11 @@ export function renderEventDetailsModalMarkup(eventId) {
           <div class="gcal-popover-notes-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
               <div style="display:flex; align-items:center; gap:6px; font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                ${icon('file')}
                 Clinical Notes
               </div>
               <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1b6b47; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                ${icon('pencil')}
                 <span>Edit</span>
               </button>
             </div>
@@ -676,7 +677,7 @@ export function renderEventDetailsModalMarkup(eventId) {
               <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
                 <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
                 <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  ${icon('check')}
                   Save Notes
                 </button>
               </div>
@@ -686,11 +687,11 @@ export function renderEventDetailsModalMarkup(eventId) {
           <!-- Dual Action Footer -->
           <div class="gcal-popover-footer-dual">
             <button class="gcal-btn gcal-btn--secondary" type="button" data-open-clinical-modal="${escapeHTML(appt.id)}" style="flex:1; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              ${icon('pencil')}
               Edit details
             </button>
             <button class="gcal-btn gcal-btn--create" type="button" data-sync-event-id="${escapeHTML(appt.id)}" style="flex:1.4; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+              ${icon('calendar')}
               Open in Google Calendar
             </button>
           </div>
@@ -798,7 +799,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
           <span>Blood test</span>
         </div>
         <span class="clinical-sync-badge" style="background:#fee2e2; color:#b91c1c;">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M4 10h16"/><path d="M10 4v16"/></svg>
+          ${icon('clipboard')}
           Syncs to Sheet Row 19
         </span>
       </div>
@@ -959,11 +960,11 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
         <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 105px; min-height: 105px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5; color:#fff; background:rgba(0,0,0,0.3); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer;">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            ${icon('x')}
           </button>
           <div style="position:absolute; bottom:12px; left:20px; color:#fff; z-index:3;">
             <div style="font-size: 12px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              ${icon('activity')}
               Clinical Details &amp; Google Sheet Sync
             </div>
             <div style="font-size:18px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px;">
@@ -991,7 +992,7 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
               Cancel
             </button>
             <button class="gcal-btn gcal-btn--create" id="btn-save-clinical-data" type="submit" style="padding:8px 20px; font-size:13px; gap:6px;">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              ${icon('check')}
               Save
             </button>
           </div>
@@ -1037,10 +1038,10 @@ export function renderEditAppointmentModalMarkup(eventId) {
         <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 110px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5;">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            ${icon('x')}
           </button>
           <div style="position:absolute; bottom:12px; left:16px; color:#fff; font-weight:700; font-size:16px; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px; z-index:3;">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            ${icon('pencil')}
             Edit Appointment
           </div>
         </div>
@@ -1057,7 +1058,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Date & Time -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                ${icon('clock')}
               </div>
               <div class="gcal-popup-row-content">
                 <div class="gcal-popup-datetime">
@@ -1070,7 +1071,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Child select -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                ${icon('users')}
               </div>
               <div class="gcal-popup-row-content">
                 <select class="gcal-popup-select" name="childId" required>
@@ -1083,7 +1084,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Type -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                ${icon('activity')}
               </div>
               <div class="gcal-popup-row-content">
                 <select class="gcal-popup-select" name="type" required>
@@ -1095,7 +1096,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
             <div class="gcal-popup-row" id="cal-vaccine-row" ${(appt.type || '').toLowerCase() === 'vaccination' ? '' : 'hidden'}>
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 2l4 4M17 7l3-3M19 9l-8.7 8.7a2 2 0 0 1-2.8 0l-1.2-1.2a2 2 0 0 1 0-2.8L15 5M9 11l4 4M5 19l-3 3M14 4l6 6"/></svg>
+                ${icon('stethoscope')}
               </div>
               <div class="gcal-popup-row-content">
                 <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" value="${escapeHTML(appt.vaccineName || '')}" autocomplete="off" />
@@ -1105,7 +1106,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M12 8v4M10 10h4"/></svg>
+                ${icon('building')}
               </div>
               <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
                 <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(appt.clinicName || '')}" autocomplete="off" style="flex:1; min-width:130px;" />
@@ -1116,7 +1117,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Speciality of doctor (Optional, can be empty) -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+                ${icon('stethoscope')}
               </div>
               <div class="gcal-popup-row-content">
                 <select class="gcal-popup-select" name="specialty">
@@ -1129,7 +1130,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Status -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+                ${icon('check')}
               </div>
               <div class="gcal-popup-row-content">
                 <select class="gcal-popup-select" name="status">
@@ -1141,7 +1142,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
             <!-- Notes -->
             <div class="gcal-popup-row">
               <div class="gcal-popup-icon">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                ${icon('file')}
               </div>
               <div class="gcal-popup-row-content">
                 <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or clinical notes">${escapeHTML(appt.notes || '')}</textarea>
@@ -1182,14 +1183,14 @@ export function calendarCard(viewMode = 'month', initialYear, initialMonth, init
       <header class="card__header gcal-header">
         <div class="gcal-header-left">
           <div class="gcal-brand-icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            ${icon('calendar')}
           </div>
           <h2 class="gcal-title" data-calendar-title>${titleText}</h2>
         </div>
 
         <div class="gcal-header-right">
           <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}" data-slot-time="10:00">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            ${icon('plus')}
             Book appointment
           </button>
 

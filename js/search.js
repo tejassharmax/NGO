@@ -43,7 +43,7 @@ export function getQuickCommands(query = '') {
       id: 'cmd-register',
       title: spaceTerm('searchCmdRegister'),
       subtitle: spaceTerm('searchCmdRegisterHint'),
-      iconSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>',
+      iconSvg: icon('plus'),
       badge: 'Create',
       url: `${pagePath('register-child')}`,
       actionType: 'navigate'
@@ -79,7 +79,7 @@ export function getQuickCommands(query = '') {
       id: 'cmd-medicines',
       title: 'Medicine Inventory & Logs',
       subtitle: 'Stock tracking, dosage schedules & alerts',
-      iconSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>',
+      iconSvg: icon('pill'),
       badge: 'Inventory',
       url: `${pagePath('medicines')}`,
       actionType: 'navigate'
@@ -88,7 +88,7 @@ export function getQuickCommands(query = '') {
       id: 'cmd-sheets',
       title: 'Sync with Google Sheets',
       subtitle: 'Two-way live spreadsheet synchronization',
-      iconSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>',
+      iconSvg: icon('refresh'),
       badge: 'Google Sheets',
       url: '#sync-sheets',
       actionType: 'sheets-modal'
@@ -152,7 +152,7 @@ export function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'a
     return `
       <div class="spotlight-empty-state">
         <div class="spotlight-empty-icon">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          ${icon('search')}
         </div>
         <h4 style="margin:8px 0 4px 0; font-size:15px; font-weight:700; color:var(--color-text);">No matching records found</h4>
         <p style="font-size:12.5px; color:var(--color-text-muted); margin:0;">${spaceTerm('searchEmptyHint')}</p>
@@ -256,7 +256,7 @@ export function renderSpotlightPreviewHTML(item) {
         <!-- Quick Actions Footer -->
         <div class="spotlight-preview-actions">
           <a class="button button--primary button--sm" href="${pagePath('child-profile')}?id=${item.id}" style="flex:1; justify-content:center; gap:6px; font-size:12px; padding:7px 12px; text-decoration:none;">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            ${icon('users')}
             Full Profile
           </a>
           <a class="button button--secondary button--sm" href="${pagePath('appointments')}" style="flex:1; justify-content:center; gap:6px; font-size:12px; padding:7px 12px; text-decoration:none;">
@@ -340,7 +340,7 @@ export function globalSearchMarkup(query = '') {
         <!-- Search Input Bar -->
         <div class="spotlight-search-header">
           <span class="spotlight-search-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            ${icon('search')}
           </span>
           <input 
             id="spotlight-search-input" 

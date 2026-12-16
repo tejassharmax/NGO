@@ -59,3 +59,10 @@ b, strong { font-weight: 600; }
 h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
 h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
 h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.1px; }
+/* Font Awesome icons: filled shapes, sized to the text they sit beside */
+svg.fa-icon { width: 1em; height: 1em; font-size: 15px; fill: currentColor; stroke: none !important; stroke-width: 0 !important; flex: none; overflow: visible; }
+svg.fa-icon path { stroke: none !important; }
+.button svg.fa-icon, .button--sm svg.fa-icon { font-size: 13px; }
+.icon-button svg.fa-icon { font-size: 15px; }
+.icon-button--small svg.fa-icon { font-size: 13px; }
+.nav-link svg.fa-icon, .sidebar svg.fa-icon, nav svg.fa-icon { font-size: 16px; width: 18px; }

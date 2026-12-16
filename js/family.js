@@ -126,41 +126,37 @@ export function familyOverviewContent() {
 
   const membersHTML = members.length === 0
     ? emptyState('users', 'Add the people in your family', 'Upload reports and the app adds the people named on them, or add each person yourself.', `<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;"><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>${addMemberButton().replace('button--primary', '')}</div>`)
-    : `<div class="document-grid">${members.map(m => `
-        <a class="card document-card card--interactive" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}" style="text-decoration:none; color:inherit;">
-          <div class="document-card__body" style="padding:16px; display:flex; gap:12px; align-items:center;">
-            ${avatar(m.name)}
-            <div style="min-width:0;">
-              <h3 style="font-size:15px; font-weight: 600; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(m.name)}</h3>
-              <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 6px;">${escapeHTML(memberSubtitle(m))}</p>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${m.blood ? `<span class="badge badge--blue">${escapeHTML(m.blood)}</span>` : ''}
-                <span class="badge badge--neutral">${documentsFor(m).length} report${documentsFor(m).length === 1 ? '' : 's'}</span>
-              </div>
-            </div>
-          </div>
-        </a>`).join('')}</div>`;
+    : `<ul class="member-list">${members.map(m => {
+        const reports = documentsFor(m);
+        const last = reports.map(d => d.timestamp || Date.parse(d.date || '') || 0).sort((x, y) => y - x)[0];
+        return `<li><a class="member-row" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">
+          ${avatar(m.name)}
+          <span class="member-row__main"><span class="member-row__name">${escapeHTML(m.name)}</span><span class="member-row__meta">${[memberSubtitle(m), m.blood ? 'Blood group ' + m.blood : ''].filter(Boolean).map(escapeHTML).join(' · ')}</span></span>
+          <span class="member-row__stat">${reports.length ? `${reports.length} report${reports.length === 1 ? '' : 's'}${last ? ` · last ${formatDate(new Date(last).toISOString().slice(0, 10))}` : ''}` : 'No reports yet'}</span>
+          ${icon('chevronRight')}
+        </a></li>`;
+      }).join('')}</ul>`;
 
-  return `${heading(getDynamicGreeting(), 'Your family’s health records, reports and appointments, in one place.', `<a class="button" href="${pagePath('register-child')}">${icon('plus')}Add family member</a><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)}
+  return `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button><a class="button" href="${pagePath('register-child')}">${icon('plus')}Add member</a>`)}
   <div class="stat-grid">
-    ${statCard('Family members', members.length.toLocaleString(), 'users', 'blue')}
-    ${statCard('Reports & documents', docs.length.toLocaleString(), 'file', 'cyan')}
-    ${statCard('Upcoming appointments', upcoming.length.toLocaleString(), 'calendar', 'amber')}
+    ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
+    ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
+    ${statCard('Upcoming visits', upcoming.length.toLocaleString(), 'calendar', 'amber')}
     ${statCard('Checkups & tests', checkups.toLocaleString(), 'heartPulse', 'violet')}
   </div>
-  <section class="card" style="margin-top:20px;">
-    <header class="card__header"><div><h2 class="card__title">Family members</h2><p class="card__caption">Open a profile to see reports, checkups and blood tests</p></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
+  <section class="card">
+    <header class="card__header"><div><h2 class="card__title">Family members</h2></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
     <div class="card__body">${membersHTML}</div>
   </section>
   <div class="card-row card-row--spaced">
     <section class="card">
-      <header class="card__header"><div><h2 class="card__title">Recent reports</h2><p class="card__caption">The latest reports and documents added</p></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
+      <header class="card__header"><div><h2 class="card__title">Recent reports</h2></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
         ? emptyState('file', 'No reports yet', 'Upload lab reports, prescriptions or scans, several at once. They are saved to your Google Drive.', `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)
         : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">
-      <header class="card__header"><div><h2 class="card__title">Upcoming appointments</h2><p class="card__caption">Doctor visits and tests that are coming up</p></div><a class="button button--sm" href="${pagePath('appointments')}">Calendar</a></header>
+      <header class="card__header"><div><h2 class="card__title">Upcoming appointments</h2></div><a class="button button--sm" href="${pagePath('appointments')}">Calendar</a></header>
       <div class="card__body">${appointmentList(upcoming.slice(0, 6))}</div>
     </section>
   </div>
@@ -200,14 +196,10 @@ export function familyMembersContent() {
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-            ${m.gender ? `<span class="badge badge--neutral">${escapeHTML(m.gender)}</span>` : ''}
-            ${m.blood ? `<span class="badge badge--blue">Blood ${escapeHTML(m.blood)}</span>` : ''}
-            <span class="badge badge--neutral">${docsCount} report${docsCount === 1 ? '' : 's'}</span>
-          </div>
+          <p class="member-card__facts">${[m.gender, m.blood ? 'Blood group ' + m.blood : '', `${docsCount} report${docsCount === 1 ? '' : 's'}`].filter(Boolean).map(escapeHTML).join(' · ')}</p>
           <p style="font-size:12.5px; color:var(--color-text-muted); margin:0 0 14px; min-height:18px;">${escapeHTML(health) || 'No conditions or allergies noted'}</p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a class="button button--sm button--primary" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${icon('eye')}Open profile</a>
+          <div class="member-card__actions">
+            <a class="button button--sm" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">Open profile</a>
             <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}Upload</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Edit" type="button" aria-label="Edit ${escapeHTML(m.name)}" data-edit="${escapeHTML(m.id)}">${icon('pencil')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Remove" type="button" aria-label="Remove ${escapeHTML(m.name)}" data-delete="${escapeHTML(m.id)}">${icon('trash')}</button>
@@ -243,7 +235,7 @@ export function familyMemberContent() {
   const saved = sessionStorage.getItem('chm_active_profile_tab');
   const activeTab = PROFILE_TABS.includes(saved) ? saved : 'documents';
   const show = tab => (activeTab === tab ? 'display: block;' : 'display: none;');
-  const row = (label, value) => `<div class="detail-row"><span>${label}</span><b>${escapeHTML(value || '') || '—'}</b></div>`;
+  const row = (label, value) => (value && String(value).trim() ? `<div class="detail-row"><span>${label}</span><b>${escapeHTML(value)}</b></div>` : '');
 
   const documentsPanel = `
     <section class="card">
@@ -265,7 +257,6 @@ export function familyMemberContent() {
           ${row('Phone', member.phone)}
           ${row('Email', member.email)}
           ${row('Medical conditions', member.medicalConditions)}
-          ${row('Allergies', member.allergies)}
           ${row('Current medicines', member.medications)}
           ${row('Notes', member.notes)}
         </div></div>
@@ -278,7 +269,7 @@ export function familyMemberContent() {
           ${row('Blood pressure', latestCheckup.bp)}
           ${row('Weight', latestCheckup.weight ? `${latestCheckup.weight} kg` : '')}
           ${row('Pulse', latestCheckup.pulse ? `${latestCheckup.pulse} bpm` : '')}
-          ${row('SpO2', latestCheckup.spo2 ? `${latestCheckup.spo2} %` : '')}
+          ${row('SpO₂', latestCheckup.spo2 ? `${latestCheckup.spo2} %` : '')}
           ${row('Temperature', latestCheckup.temperature ? `${latestCheckup.temperature} °F` : '')}
           ${row('Blood test date', latestBlood.date ? formatDate(latestBlood.date) : '')}
           ${row('Haemoglobin', latestBlood.hemoglobin ? `${latestBlood.hemoglobin} g/dL` : '')}

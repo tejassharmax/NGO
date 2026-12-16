@@ -32,7 +32,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
   ` : allClinicalHistory.map(item => {
     const isCheckup = item.entryType === 'checkup';
     const typeBadge = isCheckup
-      ? `<span class="badge badge--blue" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
+      ? `<span class="badge badge--blue" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;">${icon('activity')} ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
       : `<span class="badge badge--danger" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> ${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
 
     const summaryHTML = isCheckup
@@ -91,14 +91,14 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
             <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            ${icon('check')}
             Save
           </button>
         </div>
 
         <div id="prof-edit-banner" style="display: none; margin-bottom: 18px; padding: 10px 16px; background: #eef4ef; border: 1px solid #b9d3c1; border-radius: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #12382a; font-weight: 600;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            ${icon('pencil')}
             <span id="prof-edit-banner-text">Editing historical clinical entry</span>
           </div>
           <button type="button" class="button button--ghost button--sm" id="prof-cancel-edit-btn" style="color: #12382a; font-size: 12px; padding: 4px 12px; border-color: #b9d3c1;">
@@ -116,7 +116,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">
           <button class="button button--primary" id="btn-save-profile-clinical-bottom" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            ${icon('check')}
             Save
           </button>
         </div>
