@@ -5,6 +5,7 @@
  * view toggling, and interactive modal popup with Google Calendar sync.
  */
 
+import { todayLocal } from './utils.js';
 import { getAppointments, addAppointment } from './storage.js';
 import { getChildren, getGrowthRecords, getHealthRecords, getLastClinicDoctor } from './storage.js';
 import { isFamilySpace, term } from './space.js';
@@ -88,7 +89,7 @@ export function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChil
   const title = encodeURIComponent(titleStr);
   const details = encodeURIComponent(detailsStr);
 
-  const dateStr = (appointment.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+  const dateStr = (appointment.date || todayLocal()).replace(/-/g, '');
   let startTime = '100000';
   let endTime = '110000';
 
@@ -316,7 +317,7 @@ export function computeAppointmentStatus(appt) {
   if (appt.status && appt.status !== 'Upcoming' && appt.status !== 'Pending') {
     return appt.status;
   }
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayLocal();
   if (appt.date < todayStr) {
     return 'Completed';
   }
@@ -391,7 +392,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
   const children = getChildren();
   const childOptions = children.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${escapeHTML(c.id)})`}</option>`).join('');
   const specialtyOptions = DOCTOR_SPECIALTIES.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
-  const dateVal = preselectedDate || new Date().toISOString().slice(0, 10);
+  const dateVal = preselectedDate || todayLocal();
   const lastUsed = getLastClinicDoctor();
 
   // Format display date
@@ -701,7 +702,7 @@ export function renderEventDetailsModalMarkup(eventId) {
  * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
  */
 export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
-  const dateVal = targetDate || new Date().toISOString().slice(0, 10);
+  const dateVal = targetDate || todayLocal();
   // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
   const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
   const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
@@ -933,7 +934,7 @@ export function renderClinicalDataModalMarkup(eventId, childIdParam = null, chil
 
   const childId = appt ? appt.childId : childIdParam;
   let childName = appt ? (appt.childName || 'Child') : (childNameParam || 'Child');
-  const targetDate = appt?.date || new Date().toISOString().slice(0, 10);
+  const targetDate = appt?.date || todayLocal();
 
   if (!childId && !appt) return '';
 

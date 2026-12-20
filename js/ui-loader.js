@@ -12,7 +12,7 @@
     t = (!signedIn || localStorage.getItem('ayusha-space-type') === 'family') ? 'family' : 'home';
   } catch (e) { }
   window.__AYUSHA_UI = t;
-  var V = 'f2';
+  var V = 'f3'; // one version for both interfaces; /api/version reads it from here
   if (t === 'family') {
     window.__AYUSHA_LEGACY_SERVER = true;
     var links = document.querySelectorAll('link[rel="stylesheet"][href^="css/"]');
@@ -26,7 +26,7 @@
   }
   document.addEventListener('DOMContentLoaded', function () {
     var s = document.createElement('script');
-    s.src = t === 'family' ? 'js/family-bundle.js?v=' + V : 'js/bundle.js?v=3.27.1';
+    s.src = t === 'family' ? 'js/family-bundle.js?v=' + V : 'js/bundle.js?v=' + V;
     document.body.appendChild(s);
   });
 })();

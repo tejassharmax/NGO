@@ -248,10 +248,4 @@ function lookup(code) {
   return t ? asCandidate(t) : null;
 }
 
-/** Reset the cached index (tests point LOINC_INDEX_PATH at a fixture). */
-function _reload() {
-  index = null;
-  indexState = 'unloaded';
-}
-
-module.exports = { match, search, lookup, hasFullIndex, norm, nameForms, propertyForUnit, _reload, INDEX_PATH };
+module.exports = { match, search, lookup, hasFullIndex, norm, nameForms, propertyForUnit, INDEX_PATH };

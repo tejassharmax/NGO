@@ -13,6 +13,8 @@
  * (js/server/bloodTestRegister.js), in the form's units.
  */
 
+import { todayLocal } from './utils.js';
+
 import { RANGE, valueText, firstNumber, toLines } from './reportText.js';
 
 const SUPERSCRIPT = { '³': '3', '⁶': '6', '⁹': '9' };
@@ -386,7 +388,7 @@ function datesIn(text) {
  * order of preference; birth dates and printing dates are ignored.
  */
 function findReportDate(lines) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const labels = [
     /(?:sample|specimen)\s*(?:collect(?:ed|ion)|drawn|date|received)|collect(?:ed|ion)\s*(?:on|date|at)?|drawn\s*on/i,
     /report(?:ed)?\s*(?:on|date|time)?|result\s*date|authori[sz]ed\s*on|approved\s*on|validated\s*on|regist(?:ered|ration)\s*(?:on|date)?|received\s*(?:on|date)?/i,

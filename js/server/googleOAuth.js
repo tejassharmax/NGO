@@ -494,7 +494,7 @@ function masterDirectoryTable(children, family) {
       cleanCell(c.allergies || ''),
       cleanCell(c.medications || ''),
       cleanCell(c.status || 'Active'),
-      cleanCell(c.registeredDate || new Date().toISOString().slice(0, 10))
+      cleanCell(c.registeredDate || todayInIndia())
     ]);
     const firstInsuranceCol = headers.length;
     return [
@@ -525,7 +525,7 @@ function masterDirectoryTable(children, family) {
     cleanCell(c.medicalConditions || ''),
     cleanCell(c.allergies || ''),
     cleanCell(c.status || 'Active'),
-    cleanCell(c.registeredDate || new Date().toISOString().slice(0, 10)),
+    cleanCell(c.registeredDate || todayInIndia()),
     cleanCell(c.medications || ''),
     cleanCell(c.dentalRemarks || ''),
     cleanCell(c.hygieneIndex || '')
@@ -536,6 +536,16 @@ function masterDirectoryTable(children, family) {
     [...overviewHeaders, ...INSURANCE_HEADERS],
     ...overviewRows.map((row, i) => [...row, ...insuranceCells(children[i], i + 2, firstInsuranceCol)])
   ];
+}
+
+/** Write the master directory, then clear what is left of a longer or wider old one, so a failure never leaves it empty. */
+async function writeMasterDirectory(sheets, spreadsheetId, table) {
+  await sheets.spreadsheets.values.update({
+    spreadsheetId, range: 'Sheet1!A1', valueInputOption: 'USER_ENTERED', requestBody: { values: table }
+  });
+  await sheets.spreadsheets.values.batchClear({
+    spreadsheetId, requestBody: { ranges: [`Sheet1!A${table.length + 1}:Z5000`, `Sheet1!${columnLetter(table[0].length)}1:Z5000`] }
+  });
 }
 
 /** Active staff of one NGO, from authorized_users (cached for 5 minutes). */
@@ -1257,16 +1267,7 @@ async function syncChildrenToGoogleSheetsInternal(children, ngoSlug, ngoName) {
   // A. Sync File 1: Master Directory Spreadsheet
   let masterWritten = false;
   try {
-    await sheets.spreadsheets.values.clear({
-      spreadsheetId: sheetId,
-      range: 'Sheet1!A1:Z5000'
-    });
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: sheetId,
-      range: 'Sheet1!A1',
-      valueInputOption: 'USER_ENTERED',
-      requestBody: { values: masterTableData }
-    });
+    await writeMasterDirectory(sheets, sheetId, masterTableData);
     masterWritten = true;
   } catch (err1) {
     if (err1.message?.includes('invalid_grant') || err1.response?.data?.error === 'invalid_grant') {
@@ -1573,7 +1574,8 @@ async function syncChildrenToGoogleSheetsInternal(children, ngoSlug, ngoName) {
   await saveNgoIntegration(safeSlug, integration);
 
   return {
-    success: true,
+    success: masterWritten,
+    ...(masterWritten ? {} : { message: 'Google Sheets could not be updated. It will be tried again at the next save.' }),
     sheetId,
     spreadsheetUrl: integration.spreadsheetUrl,
     clinicalSheetId: integration.clinicalSheetId,
@@ -1696,7 +1698,7 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
   const IGNORED_NAMES = ['unnamed child', 'child', 'name', 'child name', 'student name', 'sample', 'template'];
 
   // Load this NGO's existing children from whichever backend is live
-  const pulled = await readTenantArrays(safeSlug, ['chm-children']);
+  const pulled = await readTenantArrays(safeSlug, ['chm-children', 'chm-deleted']);
   let existingChildren = pulled['chm-children'];
 
   // Filter out any legacy placeholder entries
@@ -1707,6 +1709,9 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
     if (c.id) existingMap.set(c.id.toLowerCase().trim(), c);
     if (c.name) existingMap.set(c.name.toLowerCase().trim(), c);
   });
+
+  // IDs a new row must not get: in use, or of a deleted person (whose deletion would remove the new one too).
+  const usedIds = new Set([...pulled['chm-children'].map(c => c && c.id), ...pulled['chm-deleted'].map(t => t && t.recordId)]);
 
   let addedCount = 0;
   let updatedCount = 0;
@@ -1741,7 +1746,8 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
         let id = (idCol >= 0 && row[idCol]) ? stripMarkup(row[idCol]) : '';
         if (id.startsWith("'")) id = id.slice(1).trim();
         if (!id || id === '—' || id === 'CH-0000') {
-          id = `${isFamily ? 'FM' : 'CH'}-${Math.floor(1000 + Math.random() * 9000)}`;
+          do { id = `${isFamily ? 'FM' : 'CH'}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedIds.has(id));
+          usedIds.add(id);
         }
 
         const cleanVal = (col) => {
@@ -1763,7 +1769,7 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
         const rawMedCond = cleanVal(medCondCol);
         const rawAllergies = cleanVal(allergiesCol);
         const rawStatus = cleanVal(statusCol) || 'Active';
-        const rawRegDate = cleanVal(regDateCol) || new Date().toISOString().slice(0, 10);
+        const rawRegDate = cleanVal(regDateCol) || todayInIndia();
         const rawMeds = cleanVal(medsCol);
         const rawDental = cleanVal(dentalCol);
         const rawHygiene = cleanVal(hygieneCol);
@@ -1934,17 +1940,7 @@ async function deleteChildFromGoogleSheets(childId, ngoSlug, ngoName) {
       const family = (await spaceTypeFor(safeSlug)) === 'family';
       const masterTableData = masterDirectoryTable(remainingChildren, family);
 
-      await sheets.spreadsheets.values.clear({
-        spreadsheetId: integration.sheetId,
-        range: 'Sheet1!A1:Z5000'
-      });
-
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: integration.sheetId,
-        range: 'Sheet1!A1',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values: masterTableData }
-      });
+      await writeMasterDirectory(sheets, integration.sheetId, masterTableData);
       console.log(`[Google OAuth] Child ${childId} (${targetChild?.name || 'child'}) removed from Google Sheet (${remainingChildren.length} remaining).`);
     } catch (sheetErr) {
       console.warn('[Google OAuth] Error clearing child row in Google Sheet:', sheetErr.message);

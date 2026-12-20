@@ -5,7 +5,7 @@
  * children's home profile (router.js) and the family profile (family.js).
  */
 
-import { icon, escapeHTML, formatDate } from './utils.js';
+import { icon, escapeHTML, formatDate, todayLocal } from './utils.js';
 import { getBloodTestSheetUrl } from './googleSheetsSync.js';
 import { renderClinicalSectionsMarkup } from './googleCalendar.js';
 import { isFamilySpace } from './space.js';
@@ -111,7 +111,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
         ${renderClinicalSectionsMarkup({
           existingGrowth: {},
           existingBlood: {},
-          targetDate: new Date().toISOString().slice(0, 10),
+          targetDate: todayLocal(),
           prefix: 'prof-',
           person: { sex: child.gender || '', dob: child.dob || '' }
         })}

@@ -28,7 +28,7 @@ export function formatDateForInput(dateStr) {
     const [_, d, m, y] = matchDMY;
     return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
-  try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10); } catch (e) { }
+  try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA'); } catch (e) { }
   return '';
 }
 

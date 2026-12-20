@@ -34664,6 +34664,9 @@
       gripVertical: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1.5" fill="currentColor"/><circle cx="15" cy="5" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="19" r="1.5" fill="currentColor"/><circle cx="15" cy="19" r="1.5" fill="currentColor"/></svg>'
     };
 
+    /** Today as YYYY-MM-DD on this device's clock. toISOString() is UTC: yesterday in India until 5:30 am. */
+    const todayLocal = () => new Date().toLocaleDateString('en-CA');
+
     const icon = (name) => icons[name] || '';
     const initials = (name) => name.split(' ').map((item) => item[0]).join('').slice(0, 2).toUpperCase();
     const escapeHTML$1 = (value = '') => String(value).replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -35479,12 +35482,13 @@
     /* ─── Children (was Students) ─── */
 
     function getChildren() {
-      let data = records.getItem(CHILDREN_KEY);
-      if (!data) {
-        seedDatabase();
-        data = records.getItem(CHILDREN_KEY);
-      }
-      return JSON.parse(data || '[]');
+      return JSON.parse(records.getItem(CHILDREN_KEY) || '[]');
+    }
+
+    /** IDs a new person must not get: in use, or of a deleted person. */
+    function usedPersonIds() {
+      const deleted = JSON.parse(records.getItem(DELETED_KEY) || '[]').filter(t => t && t.key === CHILDREN_KEY).map(t => t.recordId);
+      return [...getChildren().map(c => c && c.id).filter(Boolean), ...deleted];
     }
 
     function updateChild(child) {
@@ -35506,6 +35510,7 @@
       const child = getChildren().find(c => c.id === id);
       records.setItem(CHILDREN_KEY, JSON.stringify(getChildren().filter(c => c.id !== id)));
       if (child) {
+        recordDeletions(CHILDREN_KEY, [child]);
         logActivity('child_removed', child.name, 'Child record removed');
       }
 
@@ -35521,8 +35526,7 @@
                 (String(item.id || '').includes(id) || (child && item.childName === child.name))));
               const filtered = arr.filter(item => item && !belongs(item));
               if (filtered.length !== arr.length) {
-                // Documents are client-authoritative on the server; the rest need tombstones.
-                if (key !== DOCS_KEY) recordDeletions(key, arr.filter(belongs));
+                recordDeletions(key, arr.filter(belongs));
                 records.setItem(key, JSON.stringify(filtered));
               }
             }
@@ -35610,7 +35614,11 @@
       return JSON.parse(records.getItem(DOCS_KEY) || '[]');
     }
 
+    /** The server cannot store a longer file inside a record (Firestore's 1 MB limit); it has to go to Drive. */
+    const MAX_INLINE_FILE = 900000;
+
     function addUploadedDoc(docName, childName, fileData, status = 'Verified', docType = 'Medical report', childId = null, driveFileId = null, driveUrl = null) {
+      if (fileData && fileData.length > MAX_INLINE_FILE) throw new Error('File too large to keep in the record');
       const docs = getUploadedDocs();
       const newDoc = {
         id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -35638,7 +35646,7 @@
       const docs = getUploadedDocs();
       const doc = docs.find(d => d.id === docId);
       if (doc) {
-        Object.assign(doc, updates);
+        Object.assign(doc, updates, { updatedAt: Date.now() });
         // Once a family's report is in Google Drive, the record keeps only the
         // Drive link; carrying every file would soon fill the tab's working copy.
         if (updates.driveUrl && isFamilySpace()) {
@@ -35667,6 +35675,7 @@
         updatedDocs = docs.filter(d => d.id !== idOrIndex);
       }
 
+      recordDeletions(DOCS_KEY, getUploadedDocs().filter(d => !updatedDocs.some(u => u.id === d.id)));
       records.setItem(DOCS_KEY, JSON.stringify(updatedDocs));
       if (deletedDoc) {
         logActivity('doc_deleted', deletedDoc.child || deletedDoc.childName || 'Child', `Deleted document: ${deletedDoc.name || 'Medical Document'}`);
@@ -35689,7 +35698,7 @@
       record.id = record.id || `GW-${Date.now()}`;
       record.timestamp = record.timestamp || Date.now();
       record.updatedAt = Date.now();
-      record.date = record.date || new Date().toISOString().slice(0, 10);
+      record.date = record.date || todayLocal();
       record.height = record.height ? String(record.height).replace(/[^0-9.]/g, '').trim() : '';
       record.weight = record.weight ? String(record.weight).replace(/[^0-9.]/g, '').trim() : '';
       record.bmi = record.weight && record.height
@@ -35869,7 +35878,7 @@
       record.id = record.id || `HR-${Date.now()}`;
       record.timestamp = record.timestamp || Date.now();
       record.updatedAt = Date.now();
-      record.date = record.date || new Date().toISOString().slice(0, 10);
+      record.date = record.date || todayLocal();
 
       // Check if an existing record with same ID or (same childId AND same date) exists
       const existingIdx = all.findIndex(r => (record.id && r.id === record.id) || (r.childId === record.childId && r.date && r.date === record.date));
@@ -36012,11 +36021,8 @@
       const flags = [];
       // Check for anemia (low hemoglobin)
       const records = getHealthRecords(child.id);
-      const latestCBC = records.find(r => r.type === 'cbc');
-      if (latestCBC && latestCBC.hemoglobin) {
-        const hb = parseFloat(latestCBC.hemoglobin);
-        if (hb < 11) flags.push('Anemia risk');
-      }
+      const latest = records.filter(r => r.hemoglobin).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+      if (latest && parseFloat(latest.hemoglobin) < 11) flags.push('Anemia risk');
       // Check BMI
       const growth = getGrowthRecords(child.id);
       if (growth.length > 0) {
@@ -36025,7 +36031,7 @@
       }
       // Check overdue checkups
       const appts = getAppointments(child.id);
-      const overdue = appts.filter(a => a.status !== 'Completed' && new Date(a.date) < new Date());
+      const overdue = appts.filter(a => a.status === 'Upcoming' && a.date < todayLocal());
       if (overdue.length > 0) flags.push('Overdue checkup');
 
       // Check allergies / medical conditions
@@ -36034,19 +36040,6 @@
       if (flags.length === 0) return { level: 'good', label: 'Healthy', flags };
       if (flags.some(f => f.includes('Anemia') || f.includes('Undernourished'))) return { level: 'critical', label: 'Needs attention', flags };
       return { level: 'warning', label: 'Review needed', flags };
-    }
-
-    function seedDatabase() {
-      records.setItem(CHILDREN_KEY, JSON.stringify([]));
-      records.setItem(GROWTH_KEY, JSON.stringify([]));
-      records.setItem(NUTRITION_KEY, JSON.stringify([]));
-      records.setItem(MEDICINES_KEY, JSON.stringify([]));
-      records.setItem(APPOINTMENTS_KEY, JSON.stringify([]));
-      records.setItem(EMERGENCY_KEY, JSON.stringify([]));
-      records.setItem(EXPENSES_KEY, JSON.stringify([]));
-      records.setItem(HEALTH_RECORDS_KEY, JSON.stringify([]));
-      records.setItem(ACTIVITY_KEY, JSON.stringify([]));
-      records.setItem(ALERTS_KEY, JSON.stringify([]));
     }
 
     /* ───────────────────────────────────────────────────────
@@ -36888,7 +36881,7 @@
         child.medicalConditions || 'None',
         child.allergies || 'None',
         child.status || 'Active',
-        child.registeredDate || new Date().toISOString().slice(0, 10),
+        child.registeredDate || todayLocal(),
         child.medications || 'None',
         child.dentalRemarks || 'None',
         child.hygieneIndex || 'Not Assessed'
@@ -38244,7 +38237,7 @@
       const title = encodeURIComponent(titleStr);
       const details = encodeURIComponent(detailsStr);
 
-      const dateStr = (appointment.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const dateStr = (appointment.date || todayLocal()).replace(/-/g, '');
       let startTime = '100000';
       let endTime = '110000';
 
@@ -38476,7 +38469,7 @@
       if (appt.status && appt.status !== 'Upcoming' && appt.status !== 'Pending') {
         return appt.status;
       }
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = todayLocal();
       if (appt.date < todayStr) {
         return 'Completed';
       }
@@ -38551,7 +38544,7 @@
       const children = getChildren();
       const childOptions = children.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${escapeHTML(c.id)})`}</option>`).join('');
       const specialtyOptions = DOCTOR_SPECIALTIES.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
-      const dateVal = preselectedDate || new Date().toISOString().slice(0, 10);
+      const dateVal = preselectedDate || todayLocal();
       const lastUsed = getLastClinicDoctor();
 
       // Format display date
@@ -38861,7 +38854,7 @@
      * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
      */
     function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
-      const dateVal = targetDate || new Date().toISOString().slice(0, 10);
+      const dateVal = targetDate || todayLocal();
       // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
       const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
       const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
@@ -39087,7 +39080,7 @@
 
       const childId = appt ? appt.childId : childIdParam;
       let childName = appt ? (appt.childName || 'Child') : (childNameParam || 'Child');
-      const targetDate = appt?.date || new Date().toISOString().slice(0, 10);
+      const targetDate = appt?.date || todayLocal();
 
       if (!childId && !appt) return '';
 
@@ -39431,7 +39424,7 @@
         const [_, d, m, y] = matchDMY;
         return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
       }
-      try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10); } catch (e) { }
+      try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA'); } catch (e) { }
       return '';
     }
 
@@ -39475,6 +39468,7 @@
        z = ((x/M)^L − 1) / (L·S); for weight and BMI beyond ±3 SD the WHO
        restricted formula is used (as in WHO Anthro / igrowup).
        ═══════════════════════════════════════════════════════ */
+
 
     const LMS = {
       male: {
@@ -39636,7 +39630,7 @@
     /** True for under-19s, and for anyone whose DOB is missing (so the card can ask for it). */
     const fmtDate$1 = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 
-    function growthChartApplies(person, today = new Date().toISOString().slice(0, 10)) {
+    function growthChartApplies(person, today = todayLocal()) {
       if (!person?.dob) return true;
       const m = ageInMonths(person.dob, today);
       return m != null && m < 228;
@@ -39646,7 +39640,7 @@
      * Card for a person's growth section. Needs DOB and sex and age under 19;
      * otherwise returns a quiet note.
      */
-    function growthStandardsCardHTML(person, records, today = new Date().toISOString().slice(0, 10)) {
+    function growthStandardsCardHTML(person, records, today = todayLocal()) {
       const wrap = body => `<section class="card who-growth"><header class="card__header"><div><h2 class="card__title">Growth compared with WHO standards</h2><p class="card__caption">Percentiles from the WHO Child Growth Standards (0–5 years) and WHO Growth Reference (5–19 years)</p></div></header><div class="card__body">${body}</div></section>`;
       const sex = normalizeSex(person?.gender || person?.sex);
       const nowMonths = ageInMonths(person?.dob, today);
@@ -39788,7 +39782,7 @@
         ${renderClinicalSectionsMarkup({
           existingGrowth: {},
           existingBlood: {},
-          targetDate: new Date().toISOString().slice(0, 10),
+          targetDate: todayLocal(),
           prefix: 'prof-',
           person: { sex: child.gender || '', dob: child.dob || '' }
         })}
@@ -39847,13 +39841,8 @@
 
     const FIELDS$2 = ['number', 'insurer', 'startDate', 'expiryDate'];
 
-    function todayISO$1() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-
     /** 'Active', 'Upcoming' (starts later) or 'Expired', judged on `today`. */
-    function insuranceStatus(entry, today = todayISO$1()) {
+    function insuranceStatus(entry, today = todayLocal()) {
       if (entry.startDate && entry.startDate > today) return 'Upcoming';
       if (entry.expiryDate && entry.expiryDate < today) return 'Expired';
       return 'Active';
@@ -39863,7 +39852,7 @@
 
     /** Current cover first, then upcoming, then expired; newest first within each. */
     function sortedInsurance(entries) {
-      const today = todayISO$1();
+      const today = todayLocal();
       return (Array.isArray(entries) ? entries : [])
         .map(entry => ({ entry, status: insuranceStatus(entry, today) }))
         .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
@@ -40503,7 +40492,7 @@
         return `<li><a class="member-row" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">
           ${avatar$1(m.name)}
           <span class="member-row__main"><span class="member-row__name">${escapeHTML$1(m.name)}</span><span class="member-row__meta">${[memberSubtitle(m), m.blood ? 'Blood group ' + m.blood : ''].filter(Boolean).map(escapeHTML$1).join(' · ')}</span></span>
-          <span class="member-row__stat">${reports.length ? `${reports.length} report${reports.length === 1 ? '' : 's'}${last ? ` · last ${formatDate(new Date(last).toISOString().slice(0, 10))}` : ''}` : 'No reports yet'}</span>
+          <span class="member-row__stat">${reports.length ? `${reports.length} report${reports.length === 1 ? '' : 's'}${last ? ` · last ${formatDate(last)}` : ''}` : 'No reports yet'}</span>
           ${icon('chevronRight')}
         </a></li>`;
       }).join('')}</ul>`;
@@ -41375,7 +41364,6 @@
       { key: 'notes', label: 'Notes', mode: 'text', width: 200 }
     ];
 
-    const todayISO = () => new Date().toISOString().slice(0, 10);
 
     function campEntryContent() {
       const children = getChildren();
@@ -41390,7 +41378,7 @@
       const body = children.length
         ? `<section class="card camp" id="camp-entry">
         <div class="camp__shared">
-          <label class="field"><span class="field__label">Camp date</span><input class="input" id="camp-date" type="date" value="${todayISO()}" max="${todayISO()}"></label>
+          <label class="field"><span class="field__label">Camp date</span><input class="input" id="camp-date" type="date" value="${todayLocal()}" max="${todayLocal()}"></label>
           <label class="field"><span class="field__label">Clinic</span><input class="input" id="camp-clinic" type="text" maxlength="120" value="${escapeHTML$1(last.clinicName)}" autocomplete="off"></label>
           <label class="field"><span class="field__label">Doctor</span><input class="input" id="camp-doctor" type="text" maxlength="120" value="${escapeHTML$1(last.doctorName)}" autocomplete="off"></label>
         </div>
@@ -41422,7 +41410,7 @@
 
     function readShared() {
       return {
-        date: document.querySelector('#camp-date')?.value || todayISO(),
+        date: document.querySelector('#camp-date')?.value || todayLocal(),
         clinicName: document.querySelector('#camp-clinic')?.value || '',
         doctorName: document.querySelector('#camp-doctor')?.value || ''
       };
@@ -41846,7 +41834,7 @@
       const curMeds = latestGrowth?.medications !== undefined ? latestGrowth.medications : (child.medications || (meds.length > 0 ? meds.map(m => m.medicineName).join(', ') : ''));
       const curDental = latestGrowth?.dentalRemarks !== undefined ? latestGrowth.dentalRemarks : (child.dentalRemarks || '');
       const curHygiene = latestGrowth?.hygieneIndex !== undefined ? latestGrowth.hygieneIndex : (child.hygieneIndex || 'Not Assessed');
-      const defaultDate = latestGrowth?.date || new Date().toISOString().slice(0, 10);
+      const defaultDate = latestGrowth?.date || todayLocal();
 
       // Growth History Rows HTML
       let historyRowsHTML = '';
@@ -42311,7 +42299,7 @@
             <div class="form-section__heading"><h2 class="card__title">New measurement</h2><p>BMI is worked out from height and weight.</p></div>
             <div class="form-grid--two">
               <label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>
-              ${field('Date *', 'date', '', 'date', '', new Date().toISOString().slice(0, 10))}
+              ${field('Date *', 'date', '', 'date', '', todayLocal())}
               ${field('Height (cm) *', 'height', 'e.g. 140', 'number', '', '', 'step="any" min="0" required')}
               ${field('Weight (kg) *', 'weight', 'e.g. 35', 'number', '', '', 'step="any" min="0" required')}
             </div>
@@ -42357,7 +42345,7 @@
   <div class="stat-grid" style="margin-bottom:24px">${statCard('Active prescriptions', activeMeds.length.toLocaleString(), activeMeds.length > 0 ? 'Ongoing' : 'None', 'pill')}${statCard('Completed', completedMeds.length.toLocaleString(), completedMeds.length > 0 ? 'Finished' : 'None', 'check')}</div>
   <div class="form-layout">
     <div style="display: flex; flex-direction: column; gap: 24px;">
-      <form class="card" id="medicine-form"><section class="form-section"><div class="form-section__heading"><h2 class="card__title">New prescription</h2></div><div class="form-grid--two"><label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>${field('Medicine name *', 'medicineName', 'e.g. Amoxicillin', 'text')}${field('Dosage *', 'dosage', 'e.g. 250mg twice daily', 'text')}${field('Frequency', 'frequency', 'e.g. Every 8 hours', 'text')}${field('Start date *', 'startDate', '', 'date', '', new Date().toISOString().slice(0, 10))}${field('End date *', 'endDate', '', 'date')}</div></section></form>
+      <form class="card" id="medicine-form"><section class="form-section"><div class="form-section__heading"><h2 class="card__title">New prescription</h2></div><div class="form-grid--two"><label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>${field('Medicine name *', 'medicineName', 'e.g. Amoxicillin', 'text')}${field('Dosage *', 'dosage', 'e.g. 250mg twice daily', 'text')}${field('Frequency', 'frequency', 'e.g. Every 8 hours', 'text')}${field('Start date *', 'startDate', '', 'date', '', todayLocal())}${field('End date *', 'endDate', '', 'date')}</div></section></form>
       <section class="card"><header class="card__header"><div><h2 class="card__title">All prescriptions</h2></div></header><div class="card__body">${medsHTML}</div></section>
     </div>
   </div>`);
@@ -42721,7 +42709,7 @@
         </table>
       </div>`;
 
-      return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${new Date().toISOString().slice(0, 10)}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
+      return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${todayLocal()}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
     ${statCard('Total', appointments.length.toLocaleString(), 'calendar', 'blue')}
     ${statCard('Upcoming', upcomingCount.toLocaleString(), 'clock', 'amber')}
@@ -43325,8 +43313,8 @@
      */
 
     /**
-     * Old demo IDs the app removes on every load (app.js, MOCK_IDS). A new person
-     * must never get one, or their record would be removed with the demo data.
+     * Old demo IDs. Tabs opened before 20 Dec 2026 still remove records with these
+     * IDs, so a new person never gets one.
      */
     const RESERVED_IDS = ['CH-1025', 'CH-1026', 'CH-1027', 'CH-1028', 'CH-1029', 'CH-1001', 'CH-1002', 'CH-1461', 'CH-3923', 'CH-3136', 'CH-8372', 'CH-3938', 'CH-1079'];
 
@@ -43355,7 +43343,7 @@
     function collectChild(form) {
       const values = Object.fromEntries(new FormData(form));
       let id = values.id;
-      let registeredDate = values.registeredDate || new Date().toISOString().slice(0, 10);
+      let registeredDate = values.registeredDate || todayLocal();
       let status = 'Active';
       let existing = null;
 
@@ -43368,7 +43356,7 @@
         }
       } else {
         // FM-1234 for a family member, CH-1234 for a child in a children's home.
-        id = newPersonId((getChildren() || []).map(c => c?.id).filter(Boolean), { family: isFamilySpace() });
+        id = newPersonId(usedPersonIds(), { family: isFamilySpace() });
       }
 
       const mother = values.mother || '';
@@ -44624,7 +44612,7 @@
      * order of preference; birth dates and printing dates are ignored.
      */
     function findReportDate(lines) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayLocal();
       const labels = [
         /(?:sample|specimen)\s*(?:collect(?:ed|ion)|drawn|date|received)|collect(?:ed|ion)\s*(?:on|date|at)?|drawn\s*on/i,
         /report(?:ed)?\s*(?:on|date|time)?|result\s*date|authori[sz]ed\s*on|approved\s*on|validated\s*on|regist(?:ered|ration)\s*(?:on|date)?|received\s*(?:on|date)?/i,
@@ -47227,10 +47215,10 @@
 
     /** Add a family member from a report, with the same fields the member form saves. */
     function createMember({ name, relation, gender, dob }) {
-      const id = newPersonId(getChildren().map(c => c && c.id).filter(Boolean), { family: true });
+      const id = newPersonId(usedPersonIds(), { family: true });
       const member = {
         id, name, email: '', gender, blood: '', father: '', mother: '', phone: '', address: '',
-        notes: 'Added from an uploaded report.', registeredDate: new Date().toISOString().slice(0, 10),
+        notes: 'Added from an uploaded report.', registeredDate: todayLocal(),
         status: 'Active', dob: dob || '', idNumber: '', height: '', weight: '', medicalConditions: '',
         allergies: '', medications: '', dentalRemarks: '', hygieneIndex: '', emergencyContact: '',
         emergencyPhone: '', hospitalName: '', relation
@@ -47445,34 +47433,6 @@
 
     (async () => {
       rememberInviteFromUrl();
-      records.setItem('chm-pending-docs', '[]');
-
-      // Purge legacy preset mock data and test registrations completely
-      const MOCK_NAMES = ['Naveen Roy', 'Aisha Khan', 'Aarav Sharma', 'Ananya Patil', 'Diya Nair', 'Unnamed Child', 'Tejas Sharma'];
-      const MOCK_IDS = RESERVED_IDS;
-
-      try {
-        const rawKids = records.getItem('chm-children');
-        if (rawKids) {
-          const kids = JSON.parse(rawKids);
-          const cleanKids = (kids || []).filter(k => k && !MOCK_NAMES.includes((k.name || '').trim()) && !MOCK_IDS.includes(k.id));
-          records.setItem('chm-children', JSON.stringify(cleanKids));
-        }
-      } catch (e) {}
-
-      ['chm-growth', 'chm-appointments', 'chm-medicines', 'chm-alerts', 'chm-health-records', 'chm-activity', 'chm-nutrition', 'chm-expenses'].forEach(key => {
-        try {
-          const raw = records.getItem(key);
-          if (raw) {
-            const arr = JSON.parse(raw);
-            if (Array.isArray(arr)) {
-              const clean = arr.filter(item => item && !MOCK_IDS.includes(item.childId) && !MOCK_NAMES.includes(item.childName || item.subject));
-              records.setItem(key, JSON.stringify(clean));
-            }
-          }
-        } catch (e) {}
-      });
-
       function getActivePage() {
         if (!isSessionActive()) {
           return 'login';
@@ -47987,7 +47947,7 @@
       // ─── Open Booking Popup Modal (from any button or time slot row) ───
       const slotBtn = target.closest('[data-open-booking-modal]');
       if (slotBtn) {
-        const slotDate = slotBtn.getAttribute('data-slot-date') || new Date().toISOString().slice(0, 10);
+        const slotDate = slotBtn.getAttribute('data-slot-date') || todayLocal();
         const slotTime = slotBtn.getAttribute('data-slot-time') || '10:00';
         const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
         modalContainer.innerHTML = renderBookingModalMarkup(slotDate, slotTime);
@@ -48416,7 +48376,7 @@
             </div>
             <div class="form-grid--two">
               <label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required>${childOptionsHTML}</select></label>
-              <label class="field"><span class="field__label">Date *</span><input class="input" name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required></label>
+              <label class="field"><span class="field__label">Date *</span><input class="input" name="date" type="date" value="${todayLocal()}" required></label>
               <label class="field"><span class="field__label">Height (cm) *</span><input class="input" name="height" type="number" placeholder="e.g. 140" required></label>
               <label class="field"><span class="field__label">Weight (kg) *</span><input class="input" name="weight" type="number" placeholder="e.g. 35" required></label>
             </div>
@@ -48551,7 +48511,7 @@
           if (idGrowth) idGrowth.value = '';
           const idBlood = form.querySelector('#prof-blood-id');
           if (idBlood) idBlood.value = '';
-          const todayDate = new Date().toISOString().slice(0, 10);
+          const todayDate = todayLocal();
           const dateCheckup = form.querySelector('#prof-checkup-date');
           if (dateCheckup) dateCheckup.value = todayDate;
           const dateBlood = form.querySelector('#prof-blood-date');
@@ -48646,7 +48606,7 @@
           const idInput = form.querySelector('#growth-input-id');
           if (idInput) idInput.value = '';
           const dateInput = form.querySelector('#growth-input-date');
-          if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+          if (dateInput) dateInput.value = todayLocal();
           const title = document.querySelector('#growth-form-title');
           if (title) title.textContent = 'New measurement';
           const caption = document.querySelector('#growth-form-caption');
@@ -48925,9 +48885,15 @@
       toast('Saving document...', 'Saving and syncing to Google Drive...');
       const reader = new FileReader();
       reader.onload = async function(e) {
+        // Too large for the record: only Drive can keep it, so without Drive it is not saved.
+        const tooLarge = e.target.result.length > MAX_INLINE_FILE;
+        const notKept = () => {
+          deleteUploadedDoc(newDoc.id);
+          toast('Could not save this document', 'It did not reach Google Drive, and it is too large to keep without it. Check the Google connection in Settings, then upload it again.');
+        };
         let newDoc;
         try {
-          newDoc = addUploadedDoc(title, childName, e.target.result, 'Verified', docType, childId);
+          newDoc = addUploadedDoc(title, childName, tooLarge ? null : e.target.result, 'Verified', docType, childId);
         } catch (storageErr) {
           console.warn('[Upload] Could not keep the file:', storageErr);
           toast('Not enough space for this file', 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
@@ -48945,12 +48911,15 @@
               childFolderUrl: driveRes.childFolderUrl
             });
             toast('Google Drive Synced', `${title} backed up in ${childName}'s Google Drive folder.`, 'success');
+          } else if (tooLarge) {
+            notKept();
           } else {
             toast('Document saved', `${title} saved.`);
           }
         } catch (uploadErr) {
           console.warn('[Drive Upload]', uploadErr);
-          toast('Document saved', `${title} saved.`);
+          if (tooLarge) notKept();
+          else toast('Document saved', `${title} saved.`);
         } finally {
           window.setTimeout(reloadAfterUpload, 300);
         }

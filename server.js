@@ -53,10 +53,10 @@ const adminOnly = requireRole('Admin', req => audit(req, 'denied', { reason: 'ad
 const { createRateLimiter } = require('./js/server/rateLimiter');
 
 // Rate Limiters. Every request counts toward siteLimiter, every /api call also
-// toward apiLimiter, and document uploads toward uploadLimiter as well. Staff at
-// one home can share an address, so the limits leave room for several people.
-const siteLimiter = createRateLimiter({ windowMs: 60000, max: 600, message: 'Too many requests. Please wait a minute.' });
-const apiLimiter = createRateLimiter({ windowMs: 60000, max: 120, message: 'Too many API calls. Please wait a minute.' });
+// toward apiLimiter; both count by address, so they leave room for a whole office
+// opening the app at once. The limiters below them count each signed-in person.
+const siteLimiter = createRateLimiter({ windowMs: 60000, max: 3000, message: 'Too many requests. Please wait a minute.' });
+const apiLimiter = createRateLimiter({ windowMs: 60000, max: 1500, message: 'Too many API calls. Please wait a minute.' });
 const uploadLimiter = createRateLimiter({ windowMs: 60000, max: 15, message: 'Too many document uploads. Please wait a minute.' });
 const assistantLimiter = createRateLimiter({ windowMs: 60000, max: 10, message: 'Too many questions at once. Please wait a minute.' });
 // Connecting a Gemini key checks it with Google; a handful of tries is plenty.
@@ -419,9 +419,8 @@ app.get('/auth/google/callback', async (req, res) => {
     await saveNgoIntegration(ngoSlug, updated);
 
     // Immediately create or update Google Spreadsheet in user's Drive and populate records
-    const children = await readChildrenFor(tenant);
-
     try {
+      const children = await readChildrenFor(tenant);
       console.log(`[OAuth Callback] Auto-syncing Google Spreadsheet in Drive for ${connectingEmail}...`);
       await oauthSyncSheets(children, ngoSlug, tenant.name);
     } catch (e) {
@@ -484,16 +483,9 @@ app.all('/api/google/disconnect', requireAuth, adminOnly, async (req, res) => {
  * @returns {Promise<object[]>}
  */
 async function readChildrenFor(tenant) {
-  try {
-    const { payload } = await readTenant(tenant.slug);
-    const raw = payload['chm-children'];
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    console.warn('[sheets] Could not load children for sheet population:', e.message);
-    return [];
-  }
+  // A failed read throws: an empty roster here would be written over the sheets.
+  const { payload } = await readTenant(tenant.slug);
+  return JSON.parse(payload['chm-children'] || '[]');
 }
 
 // GET /api/sheets/config -> connection state for the caller's own NGO
@@ -734,7 +726,7 @@ app.get('/api/assistant/status', requireAuth, async (req, res) => {
 // POST /api/assistant/connection -> connect this space's own Gemini key. Admin only.
 // Body: { key, consent: true }. The key is checked with Google, stored encrypted
 // (connectionStore.js), and never returned: the reply holds its last four characters.
-app.post('/api/assistant/connection', connectLimiter, requireAuth, adminOnly, async (req, res) => {
+app.post('/api/assistant/connection', requireAuth, connectLimiter, adminOnly, async (req, res) => {
   try {
     const key = typeof (req.body && req.body.key) === 'string' ? req.body.key.trim() : '';
     if (!(req.body && req.body.consent === true)) return res.status(400).json({ error: 'Tick the box to agree before connecting.' });
@@ -787,7 +779,7 @@ app.get('/api/assistant/sources', requireAuth, assistantGate, async (req, res) =
 // POST /api/assistant -> answer one question. Body: { question, chatId?, sources? }.
 // Earlier turns come from the stored conversation, never from the browser, and
 // the question and its answer are saved to it (see chatStore.js).
-app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (req, res) => {
+app.post('/api/assistant', requireAuth, assistantLimiter, assistantGate, async (req, res) => {
   try {
     const { question, chatId, sources } = req.body || {};
     const text = typeof question === 'string' ? question.trim().slice(0, 2000) : '';
@@ -838,7 +830,7 @@ app.post('/api/assistant', assistantLimiter, requireAuth, assistantGate, async (
 const clientErrors = require('./js/server/clientErrors');
 const clientErrorLimiter = createRateLimiter({ windowMs: 60000, max: 20, message: 'Too many error reports.' });
 
-app.post('/api/client-errors', clientErrorLimiter, requireAuth, async (req, res) => {
+app.post('/api/client-errors', requireAuth, clientErrorLimiter, async (req, res) => {
   const entry = clientErrors.cleanError(req.body);
   if (!entry) return res.status(400).json({ error: 'Nothing to record' });
   console.warn(`[client-error] v${entry.version} ${entry.page}: ${entry.message}`);
@@ -852,11 +844,11 @@ app.post('/api/client-errors', clientErrorLimiter, requireAuth, async (req, res)
 });
 
 // The app version this server is serving, so open tabs can offer "Refresh to
-// update" after a deploy. Read from index.html's bundle address once.
+// update" after a deploy. Read from js/ui-loader.js once.
 const SERVED_VERSION = (() => {
   try {
-    const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    return (/js\/bundle\.js\?v=([\w.-]+)/.exec(html) || [])[1] || '';
+    const loader = fs.readFileSync(path.join(__dirname, 'js/ui-loader.js'), 'utf8');
+    return (/var V = '([\w.-]+)'/.exec(loader) || [])[1] || '';
   } catch (err) {
     return '';
   }
@@ -880,27 +872,24 @@ app.get('/api/signup/status', (req, res) => {
   res.json({ open: true });
 });
 
-/** The Google account behind a sign-up request, or null after answering 401. */
-async function signupUser(req, res) {
+/** Sign-up's own sign-in check: a valid Google token, but no space needed yet. Sets req.user. */
+async function signupUser(req, res, next) {
   const match = (req.headers.authorization || '').match(/^Bearer\s+(\S+)\s*$/i);
-  if (!match) { res.status(401).json({ error: 'Please sign in with Google first.' }); return null; }
+  if (!match) return res.status(401).json({ error: 'Please sign in with Google first.' });
   let user;
   try {
     user = await verifyIdToken(match[1]);
   } catch (err) {
-    res.status(401).json({ error: 'Your Google sign-in has expired. Please sign in again.' });
-    return null;
+    return res.status(401).json({ error: 'Your Google sign-in has expired. Please sign in again.' });
   }
-  if (sessionTooOld(user.authTime)) { res.status(401).json({ error: 'Please sign in again.' }); return null; }
-  req.user = { email: user.email, role: null };
-  return user;
+  if (sessionTooOld(user.authTime)) return res.status(401).json({ error: 'Please sign in again.' });
+  req.user = { ...user, role: null };
+  next();
 }
 
-app.post('/api/signup/check', signupLimiter, async (req, res) => {
-  const user = await signupUser(req, res);
-  if (!user) return;
+app.post('/api/signup/check', signupUser, signupLimiter, async (req, res) => {
   try {
-    const result = await signup.checkCode(user, req.body || {});
+    const result = await signup.checkCode(req.user, req.body || {});
     res.status(result.status).json(result.body);
   } catch (err) {
     console.error('[signup] Check failed:', err.message);
@@ -908,11 +897,9 @@ app.post('/api/signup/check', signupLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/signup', signupLimiter, async (req, res) => {
-  const user = await signupUser(req, res);
-  if (!user) return;
+app.post('/api/signup', signupUser, signupLimiter, async (req, res) => {
   try {
-    const result = await signup.createFamilySpace(user, req.body || {});
+    const result = await signup.createFamilySpace(req.user, req.body || {});
     audit(req, result.status === 201 ? 'signup' : 'signup-refused', { status: result.status, space: result.body.slug || null, reason: result.body.code || null });
     res.status(result.status).json(result.body);
   } catch (err) {
@@ -946,7 +933,7 @@ app.get('/api/invites', requireAuth, adminOnly, async (req, res) => {
   }
 });
 
-app.post('/api/invites', inviteLimiter, requireAuth, adminOnly, async (req, res) => {
+app.post('/api/invites', requireAuth, inviteLimiter, adminOnly, async (req, res) => {
   try {
     const tenant = await familyAdminTenant(req, res);
     if (!tenant) return;
@@ -1125,6 +1112,9 @@ app.post('/api/import', requireAuth, adminOnly, async (req, res) => {
   }
 });
 
+/** Spaces whose Google Sheets do not yet show their latest save. */
+const sheetsBehind = new Set();
+
 // POST /api/sync - Merges and saves this NGO's database
 app.post('/api/sync', requireAuth, async (req, res) => {
   try {
@@ -1141,34 +1131,26 @@ app.post('/api/sync', requireAuth, async (req, res) => {
     if (Array.isArray(clientChildren)) {
       // The browser holds IDs masked; put the real values back before merging.
       clientChildren = unmaskFromStored(clientChildren, serverChildren);
-
-      // Only an Admin may remove a child. A Staff copy missing a child keeps it.
-      if (req.user.role !== 'Admin') {
-        const sent = new Set(clientChildren.filter(c => c && c.id).map(c => c.id));
-        const kept = serverChildren.filter(c => c && c.id && !sent.has(c.id));
-        if (kept.length) {
-          audit(req, 'denied', { reason: 'staff-delete-child', childIds: kept.map(c => c.id) });
-          clientChildren = [...clientChildren, ...kept];
-          try {
-            const keptIds = new Set(kept.map(c => String(c.id)));
-            const tombs = JSON.parse(clientData['chm-deleted'] || '[]');
-            if (Array.isArray(tombs)) {
-              clientData['chm-deleted'] = JSON.stringify(tombs.filter(t => !(t && t.key === 'chm-children' && keptIds.has(String(t.recordId)))));
-            }
-          } catch (e) { }
-        }
-      }
       clientData['chm-children'] = JSON.stringify(clientChildren);
     }
 
-    const mergedData = mergeNamespace(clientData, serverData);
+    // Only an Admin may remove a person; a Staff deletion is ignored and the person comes back.
+    if (req.user.role !== 'Admin') {
+      let asked = [];
+      try { asked = JSON.parse(clientData['chm-deleted'] || '[]').filter(t => t && t.key === 'chm-children').map(t => String(t.recordId)); } catch (e) { }
+      const childIds = serverChildren.filter(c => c && asked.includes(String(c.id))).map(c => c.id);
+      if (childIds.length) audit(req, 'denied', { reason: 'staff-delete-child', childIds });
+    }
+    const mergedData = mergeNamespace(clientData, serverData, { canDeletePeople: req.user.role === 'Admin' });
 
     // Records are kept in Firestore only. If the write fails the browser keeps
     // its edits and retries; nothing is saved to this server's disk. The file
     // store is used only when Firestore is not configured (local development).
+    let changed = true;
     if (isFirestoreEnabled()) {
       try {
-        await writeSnapshot(tenant.slug, mergedData, index || new Map());
+        const { writes, deletes } = await writeSnapshot(tenant.slug, mergedData, index || new Map());
+        changed = writes + deletes > 0;
       } catch (fsErr) {
         console.error(`[Sync] Firestore write failed: ${fsErr.message}`);
         return res.status(503).json({ success: false, message: 'The database is unavailable. Your changes will be retried.' });
@@ -1177,13 +1159,16 @@ app.post('/api/sync', requireAuth, async (req, res) => {
       writeFileStore(mergedData);
     }
 
-    // Trigger the Google Sheets sync in the background
-    if (mergedData['chm-children']) {
+    // Update Google Sheets in the background, when something changed or the last update failed
+    if (changed) sheetsBehind.add(tenant.slug);
+    if (sheetsBehind.has(tenant.slug) && mergedData['chm-children']) {
       try {
         const children = JSON.parse(mergedData['chm-children']);
         if (Array.isArray(children)) {
           // The tenant comes from the verified token, not the request body.
-          oauthSyncSheets(children, tenant.slug, tenant.name).catch(err => {
+          oauthSyncSheets(children, tenant.slug, tenant.name).then(result => {
+            if (result && result.success) sheetsBehind.delete(tenant.slug);
+          }).catch(err => {
             console.warn('[Sync] Background Google Sheets auto-sync notice:', err.message);
           });
         }

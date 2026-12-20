@@ -49,11 +49,6 @@ function cleanMessage(m) {
   return out;
 }
 
-/** Whether chats can be stored (Firestore is configured). */
-function isAvailable() {
-  return !!getDb();
-}
-
 /**
  * The owner's conversations, newest first, without their messages. Expired
  * conversations are deleted on the way.
@@ -162,4 +157,4 @@ function scheduleDailyPurge() {
   setInterval(run, 24 * 60 * 60 * 1000).unref();
 }
 
-module.exports = { isAvailable, listChats, getChat, appendTurn, deleteChat, purgeExpired, scheduleDailyPurge, ChatNotFound, RETENTION_DAYS };
+module.exports = { listChats, getChat, appendTurn, deleteChat, purgeExpired, scheduleDailyPurge, ChatNotFound, RETENTION_DAYS };

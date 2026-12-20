@@ -20,7 +20,7 @@ check("a child in a children's home gets CH-", /^CH-\d{4}$/.test(ch), ch);
 const seq = values => { let i = 0; return () => values[Math.min(i++, values.length - 1)]; };
 check('an ID already in the space is not reused',
   newPersonId(['FM-1000'], { family: true, random: seq([0, 0.5]) }) === 'FM-5500');
-check('an old demo ID (removed on load) is never given out',
+check('an old demo ID (removed by old tabs) is never given out',
   newPersonId([], { family: false, random: seq([25 / 9000, 0.5]) }) === 'CH-5500' && RESERVED_IDS.includes('CH-1025'));
 const full = Array.from({ length: 9000 }, (_, i) => `FM-${1000 + i}`);
 const long = newPersonId(full, { family: true });
@@ -45,10 +45,12 @@ check('a stale tab keeps the renamed people and drops the old IDs',
 check('a stale tab does not put the old ID back on documents',
   JSON.parse(afterStale['chm-documents'])[0].childId === 'FM-4631', afterStale['chm-documents']);
 
-// An up-to-date tab still deletes a person by leaving them out, as before.
-const freshTab = { 'chm-children': JSON.stringify([{ id: 'FM-4631', name: 'Anirudh', updatedAt: now }]), 'chm-documents': server['chm-documents'], 'chm-deleted': server['chm-deleted'] };
-check('an up-to-date tab can still remove a person',
-  JSON.stringify(JSON.parse(mergeNamespace(freshTab, server)['chm-children']).map(c => c.id)) === '["FM-4631"]');
+// Leaving a person out is never a deletion; a tombstone is.
+const withoutOne = { 'chm-children': JSON.stringify([{ id: 'FM-4631', name: 'Anirudh', updatedAt: now }]) };
+check('leaving a person out does not delete them', JSON.parse(mergeNamespace(withoutOne, server)['chm-children']).length === 2);
+withoutOne['chm-deleted'] = JSON.stringify([{ id: 'chm-children:FM-9019', key: 'chm-children', recordId: 'FM-9019' }]);
+check('a tombstone deletes a person',
+  JSON.stringify(JSON.parse(mergeNamespace(withoutOne, server)['chm-children']).map(c => c.id)) === '["FM-4631"]');
 
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');
