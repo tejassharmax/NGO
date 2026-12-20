@@ -7,6 +7,7 @@ import { auth, googleProvider } from './firebase-config.js';
 import { signInWithPopup, signOut as firebaseSignOut } from 'firebase/auth';
 import { getAuthorizedUser } from './firestore.js';
 import { saveSession, clearSession } from './session.js';
+import { rememberedCode, startFamilySpace } from './signup.js';
 
 /**
  * Perform Google Authentication flow with Cloud Firestore authorization check
@@ -30,11 +31,18 @@ export async function loginWithGoogle() {
     const displayName = fbUser.displayName || email.split('@')[0] || 'Authorized User';
 
     // 2. Query Cloud Firestore for authorization record in 'authorized_users' collection
-    const userDoc = await getAuthorizedUser(email);
+    let userDoc = await getAuthorizedUser(email);
+
+    // In no space yet and not invited to one: start this person's own family space.
+    let signupError = '';
+    if (!userDoc && !rememberedCode()) {
+      signupError = await startFamilySpace(await fbUser.getIdToken());
+      if (!signupError) userDoc = await getAuthorizedUser(email);
+    }
 
     // 3. Validate existence and active status against Cloud Firestore
     if (!userDoc || !userDoc.active) {
-      // Kept in memory only, for "Create your family's space" (self sign-up).
+      // Kept in memory only, for the invite code dialog (signup.js).
       // The server checks it again; it is never stored.
       let signupToken = null;
       try { signupToken = await fbUser.getIdToken(); } catch (e) { }
@@ -47,7 +55,8 @@ export async function loginWithGoogle() {
         errorCode: 'ACCESS_DENIED',
         message: `Access Denied\n\nThe Google account (${email}) is not authorized to access this workspace.\nOnly approved NGO admin accounts listed in Cloud Firestore are permitted.`,
         email: email,
-        signupToken
+        signupToken,
+        signupError
       };
     }
 

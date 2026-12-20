@@ -163,6 +163,7 @@ async function verifyIdToken(token) {
     uid: payload.sub,
     email: String(payload.email || '').trim().toLowerCase(),
     emailVerified: payload.email_verified === true,
+    name: String(payload.name || ''),
     // When the person signed in with Google (seconds). Token refreshes keep it.
     authTime: typeof payload.auth_time === 'number' ? payload.auth_time : null
   };

@@ -1,8 +1,8 @@
 /**
  * signup.js
- * What someone sees when their Google account has no space yet: "Have an
- * invite code?". The code (typed, or filled in from an invite link
- * /app?invite=CODE) decides what happens next:
+ * A Google account with no space yet gets its own family space while signing in
+ * (startFamilySpace, called by auth.js). Someone with an invite code, typed on the
+ * sign-in page or from an invite link /app?invite=CODE, is asked instead:
  *   join    "Join the Pandya Family", one button
  *   family  "Name your family" and their own new space
  * The server (js/server/signup.js) does every check; this only collects input.
@@ -26,7 +26,7 @@ export function rememberInviteFromUrl() {
   } catch (e) { }
 }
 
-function rememberedCode() {
+export function rememberedCode() {
   try { return sessionStorage.getItem(INVITE_KEY) || ''; } catch (e) { return ''; }
 }
 
@@ -41,6 +41,12 @@ async function post(path, token, body) {
     body: JSON.stringify(body)
   });
   return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+
+/** Give this account its own family space. Returns '' when done, otherwise the reason to show. */
+export async function startFamilySpace(token) {
+  const r = await post('/api/signup', token, {});
+  return r.status === 201 ? '' : r.body.error || 'Your family space could not be created. Please try again.';
 }
 
 function errorLine() {
@@ -82,16 +88,38 @@ function done(name, kind, signInAgain) {
   window.setTimeout(signInAgain, 600);
 }
 
+const codeField = () => `
+  <label class="field">
+    <span class="field__label">Invite code</span>
+    <input class="input" name="code" maxlength="32" value="${escapeHTML(rememberedCode())}" placeholder="For example K7QM-3XPA" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  </label>`;
+
+/** "Have an invite code?" on the sign-in page: asked first, so signing in does not start a new space. */
+export function askForCode(signIn) {
+  stepDialog({
+    title: 'Have an invite code?',
+    confirmText: 'Sign in with Google',
+    body: codeField(),
+    run: (form, showError) => {
+      const code = String(new FormData(form).get('code') || '').trim();
+      if (!code) return showError('Please enter your invite code.');
+      sessionStorage.setItem(INVITE_KEY, code);
+      closeModal();
+      signIn();
+    }
+  });
+}
+
 /**
  * Show the right dialog after a sign-in was refused.
- * @param {{email?: string, signupToken?: string|null}} res from loginWithGoogle
+ * @param {{email?: string, signupToken?: string|null, signupError?: string}} res from loginWithGoogle
  * @param {() => void} signInAgain runs the Google sign-in again
  */
 export async function showAccessDenied(res, signInAgain) {
-  if (!res.signupToken) {
+  if (!res.signupToken || res.signupError) {
     modal({
-      title: 'No access yet',
-      body: `<p style="font-size:14px; margin:0;">${escapeHTML(res.email || 'This account')} does not have access yet. Ask someone in your family or your home's admin to invite you.</p>`,
+      title: 'Sign-in not finished',
+      body: `<p style="font-size:14px; margin:0;">${escapeHTML(res.signupError || `${res.email || 'This account'} could not be signed in. Please try again.`)}</p>`,
       confirmText: 'Try another account',
       onConfirm: () => { window.location.reload(); }
     });
@@ -100,20 +128,20 @@ export async function showAccessDenied(res, signInAgain) {
   const token = res.signupToken;
 
   stepDialog({
-    title: 'Have an invite code?',
+    title: 'Use your invite code',
     confirmText: 'Continue',
     body: `
       <p style="font-size:13.5px; color:var(--color-text-muted); margin:0 0 14px;">
-        <b style="color:var(--color-text);">${escapeHTML(res.email || '')}</b> is not part of a space yet. Enter the code someone sent you to join their family, or to start your own.
+        <b style="color:var(--color-text);">${escapeHTML(res.email || '')}</b> is not part of a space yet. Continue with your code, or clear it to start your own family space.
       </p>
-      <label class="field">
-        <span class="field__label">Invite code</span>
-        <input class="input" name="code" maxlength="32" value="${escapeHTML(rememberedCode())}" placeholder="For example K7QM-3XPA" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-      </label>
+      ${codeField()}
       <p style="font-size:12px; color:var(--color-text-muted); margin:12px 0 0;">Part of a children's home? Ask your home's admin to add this email instead.</p>`,
     run: async (form, showError) => {
       const code = String(new FormData(form).get('code') || '').trim();
-      if (!code) return showError('Please enter your invite code.');
+      if (!code) {
+        const problem = await startFamilySpace(token);
+        return problem ? showError(problem) : done('', 'family', signInAgain);
+      }
       const r = await post('/api/signup/check', token, { code });
       if (r.status !== 200) return showError(r.body.error || 'That invite code is not right.');
       if (r.body.kind === 'join') return joinStep(token, code, r.body.familyName, signInAgain);

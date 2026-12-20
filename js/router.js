@@ -249,7 +249,7 @@ export function loginPage() {
           <img src="/google-logo.png" alt="" width="20" height="20" />
           Continue with Google
         </button>
-        <p class="signin__note">Ayusha is invite only. Have an invite code? Sign in first, then enter it.</p>
+        <p class="signin__note">New here? Signing in starts your own family space. Invited by someone? <button class="signin__code" data-invite-code type="button">Enter your invite code</button></p>
       </div>
       <nav class="signin__links" aria-label="About Ayusha Health">
         <a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>

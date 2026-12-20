@@ -30,7 +30,7 @@ import { initCampEntry } from './campEntry.js';
 import { initPrintActions } from './printActions.js';
 import { initRevealListeners, isAdmin } from './reveal.js';
 import { initAssistant } from './assistant.js';
-import { showAccessDenied, rememberInviteFromUrl } from './signup.js';
+import { showAccessDenied, rememberInviteFromUrl, askForCode } from './signup.js';
 import { initInvitesCard } from './invites.js';
 import { initYourDataCard } from './yourData.js';
 import { openBatchUpload } from './batchUpload.js';
@@ -534,6 +534,11 @@ document.addEventListener('click', (event) => {
   if (signOutBtn) {
     event.preventDefault();
     signOutNow('Signed Out', 'You have been signed out.');
+    return;
+  }
+
+  if (target.closest('[data-invite-code]')) {
+    askForCode(() => document.querySelector('[data-google-login]')?.click());
     return;
   }
 

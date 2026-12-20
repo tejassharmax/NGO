@@ -85,7 +85,6 @@ p { margin: 0; }
 .intro__title em { font-style: italic; color: var(--green); }
 .intro__lede { margin-top: 26px; max-width: 30em; font-size: clamp(17px, 1.3vw, 19px); color: var(--ink-2); text-wrap: pretty; }
 .intro__actions { margin-top: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; }
-.intro__invite { margin: 14px 0 0; font-size: 14px; color: var(--ink-3); }
 .intro__points { list-style: none; margin: 44px 0 0; padding: 22px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; color: var(--ink-2); }
 .intro__points li { display: inline-flex; align-items: center; gap: 8px; }
 .intro__points li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
@@ -445,7 +444,6 @@ p { margin: 0; }
   .intro__title .line:nth-child(2) > * { animation-delay: .22s; }
   .intro__lede { animation: fade-up .9s var(--ease) both .45s; }
   .intro__actions { animation: fade-up .9s var(--ease) both .57s; }
-  .intro__invite { animation: fade-up .9s var(--ease) both .6s; }
   .intro__points { animation: fade-up .9s var(--ease) both .7s; }
   .intro__frame { animation: frame-in 1.4s var(--ease) both .2s; }
   .intro__photo img { animation: photo-in 2.4s var(--ease) both .2s; }

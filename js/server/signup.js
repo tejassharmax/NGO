@@ -4,13 +4,14 @@
  * without each space being set up by hand (US-ONB-601, 28 Nov 2026 meeting).
  *
  * WHO CAN SIGN UP
- * Only someone with a code: an invite made by a family's Admin in Settings
+ * Anyone with a Google account (Tejas, 20 Dec 2026): someone who is in no space
+ * yet gets their own family space, named after them, at their first sign-in.
+ * A code does something more specific: an invite made by a family's Admin in Settings
  * (js/server/invites.js: join that family, or start a new one), or one of
  * the server's own codes below, which start a new family. The codes live in the SIGNUP_CODES
  * environment variable (comma-separated), never in the code or the database,
  * so a code can be handed to one community (for example Empowered Margins) and
- * withdrawn by removing it from the server's .env and restarting. With no codes
- * set, sign-up is off.
+ * withdrawn by removing it from the server's .env and restarting.
  *
  * WHAT IT CREATES
  *   ngos/{slug}                      { name, type: 'family', createdBy, createdAt, via: 'signup' }
@@ -120,8 +121,8 @@ async function checkCode(user, body = {}) {
 }
 
 /**
- * Sign up with a code: join the inviting family, or create a new family
- * space. Everything happens in one transaction, which also re-checks and
+ * Sign up: join the inviting family, or create a new family space, named by the
+ * person when they have a code and after them when they do not. Everything happens in one transaction, which also re-checks and
  * counts the invite, so a one-use code cannot be used twice.
  * @param {{email: string, emailVerified: boolean}} user from verifyIdToken
  * @param {{familyName?: string, code: string}} body
@@ -130,7 +131,7 @@ async function checkCode(user, body = {}) {
 async function createFamilySpace(user, body = {}) {
   const refused = checkUser(user);
   if (refused) return refused;
-  const found = await resolveCode(body.code);
+  const found = body.code ? await resolveCode(body.code) : { kind: 'family', auto: true };
   if (!found || found.problem) return badCode(found && found.problem);
 
   const db = getDb();
@@ -167,37 +168,48 @@ async function createFamilySpace(user, body = {}) {
     return { status: 201, body: { ok: true, kind: 'join', name } };
   }
 
-  const name = cleanFamilyName(body.familyName);
-  if (name.length < 2) return { status: 400, body: { error: 'Please enter a name for your family space.' } };
-  const slug = newSlug(name);
-  if (!slug || slug === sanitizeNgoSlug(DEFAULT_NGO)) return nameTaken();
-  const spaceRef = db.collection('ngos').doc(slug);
+  const createNamed = async name => {
+    if (name.length < 2) return { status: 400, body: { error: 'Please enter a name for your family space.' } };
+    const slug = newSlug(name);
+    if (!slug || slug === sanitizeNgoSlug(DEFAULT_NGO)) return nameTaken();
+    const spaceRef = db.collection('ngos').doc(slug);
 
-  // A home's records can exist under ngos/{slug} with no root document, which
-  // the transaction below would not see. Any data there means the name is taken.
-  const existingData = await spaceRef.listCollections();
-  if (existingData.length) return nameTaken();
+    // A home's records can exist under ngos/{slug} with no root document, which
+    // the transaction below would not see. Any data there means the name is taken.
+    const existingData = await spaceRef.listCollections();
+    if (existingData.length) return nameTaken();
 
-  try {
-    await db.runTransaction(async tx => {
-      const now = new Date().toISOString();
-      const count = await useInvite(tx, now);
-      const [existingUser, existingSpace] = await Promise.all([tx.get(userRef), tx.get(spaceRef)]);
-      if (existingUser.exists) fail('exists');
-      if (existingSpace.exists) fail('slug');
-      const via = found.ref ? `invite:${found.data.createdBy}` : 'signup';
-      tx.set(spaceRef, { name, type: 'family', createdBy: email, createdAt: now, via });
-      tx.set(userRef, { email, ngo: name, role: 'Admin', active: true, addedBy: via, addedAt: now });
-      if (count) count();
-    });
-  } catch (err) {
-    if (err.code === 'exists') return ALREADY_HAS_SPACE;
-    if (err.code === 'slug') return nameTaken();
-    if (String(err.code).startsWith('invite:')) return badCode(err.code.slice(7));
-    throw err;
+    try {
+      await db.runTransaction(async tx => {
+        const now = new Date().toISOString();
+        const count = await useInvite(tx, now);
+        const [existingUser, existingSpace] = await Promise.all([tx.get(userRef), tx.get(spaceRef)]);
+        if (existingUser.exists) fail('exists');
+        if (existingSpace.exists) fail('slug');
+        const via = found.ref ? `invite:${found.data.createdBy}` : found.auto ? 'auto' : 'signup';
+        tx.set(spaceRef, { name, type: 'family', createdBy: email, createdAt: now, via });
+        tx.set(userRef, { email, ngo: name, role: 'Admin', active: true, addedBy: via, addedAt: now });
+        if (count) count();
+      });
+    } catch (err) {
+      if (err.code === 'exists') return ALREADY_HAS_SPACE;
+      if (err.code === 'slug') return nameTaken();
+      if (String(err.code).startsWith('invite:')) return badCode(err.code.slice(7));
+      throw err;
+    }
+    invalidateNgoCache(email);
+    return { status: 201, body: { ok: true, kind: 'family', name, slug } };
+  };
+
+  if (!found.auto) return createNamed(cleanFamilyName(body.familyName));
+  // Two people can share a name, and a name in another script has no slug of its own: number them.
+  const own = `${cleanFamilyName(user.name || email.split('@')[0]).slice(0, 40)} Family`.trim();
+  let result;
+  for (let n = 1; n <= 10; n++) {
+    result = await createNamed(n === 1 ? own : `${own} ${n < 5 ? n : crypto.randomInt(10000, 1000000)}`);
+    if (result.body.code !== 'name-taken') break;
   }
-  invalidateNgoCache(email);
-  return { status: 201, body: { ok: true, kind: 'family', name, slug } };
+  return result;
 }
 
 module.exports = { createFamilySpace, checkCode, signupEnabled, codeIsValid, cleanFamilyName, newSlug };
