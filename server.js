@@ -224,11 +224,13 @@ app.use('/vendor', express.static(path.join(__dirname, 'vendor'), { etag: true, 
    ─────────────────────────────────────────────────────── */
 const { isFirestoreEnabled, getStatus: firestoreStatus } = require('./js/server/firebaseAdmin');
 const { mergeNamespace } = require('./js/server/syncMerge');
+const { currentMonthKey } = require('./js/server/monthlyRegister');
 const { resolveNgoForEmail, writeSnapshot, spaceTypeFor } = require('./js/server/ngoStore');
 const {
   DB_FILE,
   readFileStore,
   writeFileStore,
+  oneAtATime,
   readTenant
 } = require('./js/server/dataSource');
 
@@ -1084,18 +1086,22 @@ app.post('/api/import', requireAuth, adminOnly, async (req, res) => {
     if (problem) return res.status(400).json({ success: false, message: problem });
 
     const tenant = await tenantFor(req);
-    const { payload: serverData, index } = await readTenant(tenant.slug);
-    const plan = planRestore(serverData, backup);
-    if (plan.totalAdded === 0) {
-      return res.json({ success: true, totalAdded: 0, added: {} });
-    }
+    const { plan, mergedData } = await oneAtATime(tenant.slug, async () => {
+      const { payload: serverData, index } = await readTenant(tenant.slug);
+      const plan = planRestore(serverData, backup);
+      if (plan.totalAdded === 0) {
+        return { plan };
+      }
 
-    const mergedData = { ...serverData, ...plan.merged };
-    if (isFirestoreEnabled()) {
-      await writeSnapshot(tenant.slug, mergedData, index || new Map());
-    } else {
-      writeFileStore(mergedData);
-    }
+      const mergedData = { ...serverData, ...plan.merged };
+      if (isFirestoreEnabled()) {
+        await writeSnapshot(tenant.slug, mergedData, index || new Map());
+      } else {
+        writeFileStore(mergedData);
+      }
+      return { plan, mergedData };
+    });
+    if (plan.totalAdded === 0) return res.json({ success: true, totalAdded: 0, added: {} });
 
     try {
       const children = JSON.parse(mergedData['chm-children'] || '[]');
@@ -1112,62 +1118,69 @@ app.post('/api/import', requireAuth, adminOnly, async (req, res) => {
   }
 });
 
-/** Spaces whose Google Sheets do not yet show their latest save. */
-const sheetsBehind = new Set();
+/** Spaces whose Google Sheets show their latest save, with the month they were written in: each month has its own register tab. */
+const sheetsUpToDate = new Map();
 
 // POST /api/sync - Merges and saves this NGO's database
 app.post('/api/sync', requireAuth, async (req, res) => {
   try {
     const clientData = { ...(req.body || {}) };
     const tenant = await tenantFor(req);
-    const { payload: serverData, index, firestore } = await readTenant(tenant.slug);
+    const saved = await oneAtATime(tenant.slug, async () => {
+      const { payload: serverData, index } = await readTenant(tenant.slug);
 
-    let serverChildren = [];
-    try { serverChildren = JSON.parse(serverData['chm-children'] || '[]'); } catch (e) { }
-    if (!Array.isArray(serverChildren)) serverChildren = [];
+      let serverChildren = [];
+      try { serverChildren = JSON.parse(serverData['chm-children'] || '[]'); } catch (e) { }
+      if (!Array.isArray(serverChildren)) serverChildren = [];
 
-    let clientChildren = null;
-    try { clientChildren = clientData['chm-children'] != null ? JSON.parse(clientData['chm-children']) : null; } catch (e) { }
-    if (Array.isArray(clientChildren)) {
-      // The browser holds IDs masked; put the real values back before merging.
-      clientChildren = unmaskFromStored(clientChildren, serverChildren);
-      clientData['chm-children'] = JSON.stringify(clientChildren);
-    }
-
-    // Only an Admin may remove a person; a Staff deletion is ignored and the person comes back.
-    if (req.user.role !== 'Admin') {
-      let asked = [];
-      try { asked = JSON.parse(clientData['chm-deleted'] || '[]').filter(t => t && t.key === 'chm-children').map(t => String(t.recordId)); } catch (e) { }
-      const childIds = serverChildren.filter(c => c && asked.includes(String(c.id))).map(c => c.id);
-      if (childIds.length) audit(req, 'denied', { reason: 'staff-delete-child', childIds });
-    }
-    const mergedData = mergeNamespace(clientData, serverData, { canDeletePeople: req.user.role === 'Admin' });
-
-    // Records are kept in Firestore only. If the write fails the browser keeps
-    // its edits and retries; nothing is saved to this server's disk. The file
-    // store is used only when Firestore is not configured (local development).
-    let changed = true;
-    if (isFirestoreEnabled()) {
-      try {
-        const { writes, deletes } = await writeSnapshot(tenant.slug, mergedData, index || new Map());
-        changed = writes + deletes > 0;
-      } catch (fsErr) {
-        console.error(`[Sync] Firestore write failed: ${fsErr.message}`);
-        return res.status(503).json({ success: false, message: 'The database is unavailable. Your changes will be retried.' });
+      let clientChildren = null;
+      try { clientChildren = clientData['chm-children'] != null ? JSON.parse(clientData['chm-children']) : null; } catch (e) { }
+      if (Array.isArray(clientChildren)) {
+        // The browser holds IDs masked; put the real values back before merging.
+        clientChildren = unmaskFromStored(clientChildren, serverChildren);
+        clientData['chm-children'] = JSON.stringify(clientChildren);
       }
-    } else {
-      writeFileStore(mergedData);
-    }
 
-    // Update Google Sheets in the background, when something changed or the last update failed
-    if (changed) sheetsBehind.add(tenant.slug);
-    if (sheetsBehind.has(tenant.slug) && mergedData['chm-children']) {
+      // Only an Admin may remove a person; a Staff deletion is ignored and the person comes back.
+      if (req.user.role !== 'Admin') {
+        let asked = [];
+        try { asked = JSON.parse(clientData['chm-deleted'] || '[]').filter(t => t && t.key === 'chm-children').map(t => String(t.recordId)); } catch (e) { }
+        const childIds = serverChildren.filter(c => c && asked.includes(String(c.id))).map(c => c.id);
+        if (childIds.length) audit(req, 'denied', { reason: 'staff-delete-child', childIds });
+      }
+      const mergedData = mergeNamespace(clientData, serverData, { canDeletePeople: req.user.role === 'Admin' });
+
+      // Records are kept in Firestore only. If the write fails the browser keeps
+      // its edits and retries; nothing is saved to this server's disk. The file
+      // store is used only when Firestore is not configured (local development).
+      let changed = true;
+      if (isFirestoreEnabled()) {
+        try {
+          const { writes, deletes } = await writeSnapshot(tenant.slug, mergedData, index || new Map());
+          changed = writes + deletes > 0;
+        } catch (fsErr) {
+          console.error(`[Sync] Firestore write failed: ${fsErr.message}`);
+          res.status(503).json({ success: false, message: 'The database is unavailable. Your changes will be retried.' });
+          return null;
+        }
+      } else {
+        writeFileStore(mergedData);
+      }
+      return { mergedData, changed };
+    });
+    if (!saved) return;
+    const { mergedData, changed } = saved;
+
+    // Update Google Sheets in the background when they do not show the latest save
+    const month = currentMonthKey();
+    if (changed) sheetsUpToDate.delete(tenant.slug);
+    if (sheetsUpToDate.get(tenant.slug) !== month && mergedData['chm-children']) {
       try {
         const children = JSON.parse(mergedData['chm-children']);
         if (Array.isArray(children)) {
           // The tenant comes from the verified token, not the request body.
           oauthSyncSheets(children, tenant.slug, tenant.name).then(result => {
-            if (result && result.success) sheetsBehind.delete(tenant.slug);
+            if (result && result.success) sheetsUpToDate.set(tenant.slug, month);
           }).catch(err => {
             console.warn('[Sync] Background Google Sheets auto-sync notice:', err.message);
           });

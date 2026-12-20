@@ -11,7 +11,7 @@ const { Readable } = require('stream');
 
 // Tenant-scoped database access. Reads and writes go to `ngos/{slug}` in
 // Firestore, falling back to data/db.json when no service-account key is present.
-const { readTenantArrays, writeTenantChildren } = require('./dataSource');
+const { oneAtATime, readTenantArrays, writeTenantChildren } = require('./dataSource');
 const { DEFAULT_NGO, sanitizeNgoSlug: tenantSlug, spaceTypeFor } = require('./ngoStore');
 const { isFirestoreEnabled, getDb } = require('./firebaseAdmin');
 const { sanitizeInsurance } = require('./recordValidation');
@@ -543,9 +543,10 @@ async function writeMasterDirectory(sheets, spreadsheetId, table) {
   await sheets.spreadsheets.values.update({
     spreadsheetId, range: 'Sheet1!A1', valueInputOption: 'USER_ENTERED', requestBody: { values: table }
   });
+  // The list is already saved; Google refuses to clear rows or columns the sheet no longer has.
   await sheets.spreadsheets.values.batchClear({
     spreadsheetId, requestBody: { ranges: [`Sheet1!A${table.length + 1}:Z5000`, `Sheet1!${columnLetter(table[0].length)}1:Z5000`] }
-  });
+  }).catch(err => console.warn('[Google OAuth] Old cells not cleared:', err.message));
 }
 
 /** Active staff of one NGO, from authorized_users (cached for 5 minutes). */
@@ -1697,186 +1698,193 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
 
   const IGNORED_NAMES = ['unnamed child', 'child', 'name', 'child name', 'student name', 'sample', 'template'];
 
-  // Load this NGO's existing children from whichever backend is live
-  const pulled = await readTenantArrays(safeSlug, ['chm-children', 'chm-deleted']);
-  let existingChildren = pulled['chm-children'];
-
-  // Filter out any legacy placeholder entries
-  existingChildren = existingChildren.filter(c => c && c.name && !IGNORED_NAMES.includes(c.name.trim().toLowerCase()));
-
-  const existingMap = new Map();
-  existingChildren.forEach(c => {
-    if (c.id) existingMap.set(c.id.toLowerCase().trim(), c);
-    if (c.name) existingMap.set(c.name.toLowerCase().trim(), c);
-  });
-
-  // IDs a new row must not get: in use, or of a deleted person (whose deletion would remove the new one too).
-  const usedIds = new Set([...pulled['chm-children'].map(c => c && c.id), ...pulled['chm-deleted'].map(t => t && t.recordId)]);
-
-  let addedCount = 0;
-  let updatedCount = 0;
-  let removedCount = 0;
-  const sheetSeenIds = new Set();
-  const sheetSeenNames = new Set();
-  const validSheetChildren = [];
-
-  // 1. Read Master Directory Sheet (Sheet1)
+  let rawRows = [];
   try {
-    const readRes = await sheets.spreadsheets.values.get({
-      spreadsheetId: sheetId,
-      range: 'Sheet1!A1:Z5000'
-    });
-
-    const rawRows = readRes.data.values || [];
-    if (rawRows.length >= 2) {
-      const {
-        idCol, nameCol, dobCol, ageCol, genderCol, bloodCol, idNumCol, guardianCol, phoneCol,
-        heightCol, weightCol, medCondCol, allergiesCol, statusCol, regDateCol, medsCol,
-        dentalCol, hygieneCol, relationCol
-      } = masterColumnIndexes(rawRows[0]);
-
-      for (let i = 1; i < rawRows.length; i++) {
-        const row = rawRows[i];
-        let name = (nameCol >= 0 && row[nameCol]) ? stripMarkup(row[nameCol]) : '';
-        if (!name || IGNORED_NAMES.includes(name.toLowerCase())) continue;
-
-        // Strip leading clean quote if present
-        if (name.startsWith("'")) name = name.slice(1).trim();
-
-        let id = (idCol >= 0 && row[idCol]) ? stripMarkup(row[idCol]) : '';
-        if (id.startsWith("'")) id = id.slice(1).trim();
-        if (!id || id === '—' || id === 'CH-0000') {
-          do { id = `${isFamily ? 'FM' : 'CH'}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedIds.has(id));
-          usedIds.add(id);
-        }
-
-        const cleanVal = (col) => {
-          if (col < 0 || !row[col]) return '';
-          let v = stripMarkup(row[col]);
-          if (v.startsWith("'")) v = v.slice(1).trim();
-          return v;
-        };
-
-        const rawDob = cleanVal(dobCol);
-        const rawAge = cleanVal(ageCol);
-        const rawGender = cleanVal(genderCol);
-        const rawBlood = cleanVal(bloodCol);
-        const rawIdNum = cleanVal(idNumCol);
-        const rawGuardian = cleanVal(guardianCol);
-        const rawPhone = cleanVal(phoneCol);
-        const rawHeight = cleanVal(heightCol).replace(/cm/gi, '').trim();
-        const rawWeight = cleanVal(weightCol).replace(/kg/gi, '').trim();
-        const rawMedCond = cleanVal(medCondCol);
-        const rawAllergies = cleanVal(allergiesCol);
-        const rawStatus = cleanVal(statusCol) || 'Active';
-        const rawRegDate = cleanVal(regDateCol) || todayInIndia();
-        const rawMeds = cleanVal(medsCol);
-        const rawDental = cleanVal(dentalCol);
-        const rawHygiene = cleanVal(hygieneCol);
-
-        sheetSeenIds.add(id.toLowerCase().trim());
-        sheetSeenNames.add(name.toLowerCase().trim());
-
-        const existingMatch = existingMap.get(id.toLowerCase()) || existingMap.get(name.toLowerCase());
-
-        if (existingMatch && newerThanSheet(existingMatch)) {
-          validSheetChildren.push(existingMatch);
-        } else if (existingMatch) {
-          let changed = false;
-          if (rawDob !== existingMatch.dob) { existingMatch.dob = rawDob; changed = true; }
-          if (rawGender !== existingMatch.gender) { existingMatch.gender = rawGender; changed = true; }
-          if (rawBlood !== existingMatch.blood) { existingMatch.blood = rawBlood; changed = true; }
-          if (rawIdNum !== existingMatch.idNumber) { existingMatch.idNumber = rawIdNum; changed = true; }
-          if (rawGuardian !== existingMatch.father && rawGuardian !== existingMatch.guardian) { existingMatch.father = rawGuardian; existingMatch.guardian = rawGuardian; changed = true; }
-          if (rawPhone !== existingMatch.phone) { existingMatch.phone = rawPhone; changed = true; }
-          if (rawHeight !== existingMatch.height) { existingMatch.height = rawHeight; changed = true; }
-          if (rawWeight !== existingMatch.weight) { existingMatch.weight = rawWeight; changed = true; }
-          if (rawMedCond !== existingMatch.medicalConditions && rawMedCond !== 'None') { existingMatch.medicalConditions = rawMedCond; changed = true; }
-          if (rawAllergies !== existingMatch.allergies && rawAllergies !== 'None') { existingMatch.allergies = rawAllergies; changed = true; }
-          if (rawStatus && rawStatus !== existingMatch.status) { existingMatch.status = rawStatus; changed = true; }
-          if (rawMeds !== existingMatch.medications && rawMeds !== 'None') { existingMatch.medications = rawMeds; changed = true; }
-          if (rawDental !== existingMatch.dentalRemarks && rawDental !== 'None') { existingMatch.dentalRemarks = rawDental; changed = true; }
-          if (rawHygiene !== existingMatch.hygieneIndex && rawHygiene !== 'Not Assessed') { existingMatch.hygieneIndex = rawHygiene; changed = true; }
-          if (relationCol >= 0 && cleanVal(relationCol) !== (existingMatch.relation || '')) { existingMatch.relation = cleanVal(relationCol); changed = true; }
-          if (changed) updatedCount++;
-          validSheetChildren.push(existingMatch);
-        } else {
-          const newChild = {
-            id,
-            name,
-            dob: rawDob,
-            gender: rawGender,
-            blood: rawBlood,
-            idNumber: rawIdNum,
-            father: rawGuardian,
-            guardian: rawGuardian,
-            phone: rawPhone,
-            height: rawHeight,
-            weight: rawWeight,
-            medicalConditions: rawMedCond === 'None' ? '' : rawMedCond,
-            allergies: rawAllergies === 'None' ? '' : rawAllergies,
-            status: rawStatus || 'Active',
-            registeredDate: rawRegDate,
-            medications: rawMeds === 'None' ? '' : rawMeds,
-            dentalRemarks: rawDental === 'None' ? '' : rawDental,
-            hygieneIndex: rawHygiene === 'Not Assessed' ? '' : rawHygiene,
-            ...(relationCol >= 0 ? { relation: cleanVal(relationCol) } : {}),
-            source: 'Google Sheets Live Sync'
-          };
-          validSheetChildren.push(newChild);
-          existingMap.set(id.toLowerCase(), newChild);
-          existingMap.set(name.toLowerCase(), newChild);
-          addedCount++;
-        }
-      }
-
-      // Check for removed children (present in app database previously, but deleted from Google Sheets)
-      existingChildren.forEach(ec => {
-        const idKey = (ec.id || '').toLowerCase().trim();
-        const nameKey = (ec.name || '').toLowerCase().trim();
-        if (!sheetSeenIds.has(idKey) && !sheetSeenNames.has(nameKey)) {
-          if (newerThanSheet(ec)) validSheetChildren.push(ec);
-          else removedCount++;
-        }
-      });
-    }
+    rawRows = (await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Sheet1!A1:Z5000' })).data.values || [];
   } catch (readErr) {
     console.warn('[Google OAuth] Master sheet read warning:', readErr.message);
   }
 
-  // Deduplicate and filter final children list
-  let cleanedChildren = existingChildren;
-  if (validSheetChildren.length > 0) {
-    const finalMap = new Map();
-    validSheetChildren.forEach(c => {
-      if (c && c.name && !IGNORED_NAMES.includes(c.name.trim().toLowerCase())) {
-        const key = (c.id || c.name).toLowerCase().trim();
-        finalMap.set(key, c);
-      }
+  return oneAtATime(safeSlug, async () => {
+    // Load this NGO's existing children from whichever backend is live
+    const pulled = await readTenantArrays(safeSlug, ['chm-children', 'chm-deleted']);
+    let existingChildren = pulled['chm-children'];
+
+    // Filter out any legacy placeholder entries
+    existingChildren = existingChildren.filter(c => c && c.name && !IGNORED_NAMES.includes(c.name.trim().toLowerCase()));
+
+    const existingMap = new Map();
+    existingChildren.forEach(c => {
+      if (c.id) existingMap.set(c.id.toLowerCase().trim(), c);
+      if (c.name) existingMap.set(c.name.toLowerCase().trim(), c);
     });
-    cleanedChildren = Array.from(finalMap.values());
-    await writeTenantChildren(safeSlug, cleanedChildren);
-    console.log(`[Google OAuth] Pulled from Child Health Records master sheet: ${addedCount} added, ${updatedCount} updated, ${removedCount} removed.`);
-  }
 
-  let statusMsg = 'Synced with Google Sheets: ';
-  const parts = [];
-  if (addedCount > 0) parts.push(`${addedCount} new record(s) imported`);
-  if (updatedCount > 0) parts.push(`${updatedCount} updated`);
-  if (removedCount > 0) parts.push(`${removedCount} deleted record(s) removed`);
-  if (parts.length === 0) parts.push('All records up to date');
-  statusMsg += parts.join(', ') + '.';
+    // IDs a new row must not get: in use, or of a deleted person (whose deletion would remove the new one too).
+    const deletedIds = new Set(pulled['chm-deleted'].filter(t => t && t.key === 'chm-children').map(t => String(t.recordId)));
+    const usedIds = new Set([...pulled['chm-children'].map(c => c && c.id), ...deletedIds]);
 
-  return {
-    success: true,
-    addedCount,
-    updatedCount,
-    removedCount,
-    totalCount: cleanedChildren.length,
-    children: cleanedChildren,
-    sheetsSyncedAt,
-    message: statusMsg
-  };
+    let addedCount = 0;
+    let updatedCount = 0;
+    let removedCount = 0;
+    let skippedCount = 0;
+    const sheetSeenIds = new Set();
+    const sheetSeenNames = new Set();
+    const validSheetChildren = [];
+
+    // 1. Master Directory Sheet (Sheet1)
+    {
+      if (rawRows.length >= 2) {
+        const {
+          idCol, nameCol, dobCol, ageCol, genderCol, bloodCol, idNumCol, guardianCol, phoneCol,
+          heightCol, weightCol, medCondCol, allergiesCol, statusCol, regDateCol, medsCol,
+          dentalCol, hygieneCol, relationCol
+        } = masterColumnIndexes(rawRows[0]);
+
+        for (let i = 1; i < rawRows.length; i++) {
+          const row = rawRows[i];
+          let name = (nameCol >= 0 && row[nameCol]) ? stripMarkup(row[nameCol]) : '';
+          if (!name || IGNORED_NAMES.includes(name.toLowerCase())) continue;
+
+          // Strip leading clean quote if present
+          if (name.startsWith("'")) name = name.slice(1).trim();
+
+          let id = (idCol >= 0 && row[idCol]) ? stripMarkup(row[idCol]) : '';
+          if (id.startsWith("'")) id = id.slice(1).trim();
+          if (!id || id === '—' || id === 'CH-0000') {
+            do { id = `${isFamily ? 'FM' : 'CH'}-${Math.floor(1000 + Math.random() * 9000)}`; } while (usedIds.has(id));
+            usedIds.add(id);
+          }
+          // Deleted in the app: importing the row would only have it deleted again at the next save.
+          if (deletedIds.has(id)) { skippedCount++; continue; }
+
+          const cleanVal = (col) => {
+            if (col < 0 || !row[col]) return '';
+            let v = stripMarkup(row[col]);
+            if (v.startsWith("'")) v = v.slice(1).trim();
+            return v;
+          };
+
+          const rawDob = cleanVal(dobCol);
+          const rawAge = cleanVal(ageCol);
+          const rawGender = cleanVal(genderCol);
+          const rawBlood = cleanVal(bloodCol);
+          const rawIdNum = cleanVal(idNumCol);
+          const rawGuardian = cleanVal(guardianCol);
+          const rawPhone = cleanVal(phoneCol);
+          const rawHeight = cleanVal(heightCol).replace(/cm/gi, '').trim();
+          const rawWeight = cleanVal(weightCol).replace(/kg/gi, '').trim();
+          const rawMedCond = cleanVal(medCondCol);
+          const rawAllergies = cleanVal(allergiesCol);
+          const rawStatus = cleanVal(statusCol) || 'Active';
+          const rawRegDate = cleanVal(regDateCol) || todayInIndia();
+          const rawMeds = cleanVal(medsCol);
+          const rawDental = cleanVal(dentalCol);
+          const rawHygiene = cleanVal(hygieneCol);
+
+          sheetSeenIds.add(id.toLowerCase().trim());
+          sheetSeenNames.add(name.toLowerCase().trim());
+
+          const existingMatch = existingMap.get(id.toLowerCase()) || existingMap.get(name.toLowerCase());
+
+          if (existingMatch && newerThanSheet(existingMatch)) {
+            validSheetChildren.push(existingMatch);
+          } else if (existingMatch) {
+            let changed = false;
+            if (rawDob !== existingMatch.dob) { existingMatch.dob = rawDob; changed = true; }
+            if (rawGender !== existingMatch.gender) { existingMatch.gender = rawGender; changed = true; }
+            if (rawBlood !== existingMatch.blood) { existingMatch.blood = rawBlood; changed = true; }
+            if (rawIdNum !== existingMatch.idNumber) { existingMatch.idNumber = rawIdNum; changed = true; }
+            if (rawGuardian !== existingMatch.father && rawGuardian !== existingMatch.guardian) { existingMatch.father = rawGuardian; existingMatch.guardian = rawGuardian; changed = true; }
+            if (rawPhone !== existingMatch.phone) { existingMatch.phone = rawPhone; changed = true; }
+            if (rawHeight !== existingMatch.height) { existingMatch.height = rawHeight; changed = true; }
+            if (rawWeight !== existingMatch.weight) { existingMatch.weight = rawWeight; changed = true; }
+            if (rawMedCond !== existingMatch.medicalConditions && rawMedCond !== 'None') { existingMatch.medicalConditions = rawMedCond; changed = true; }
+            if (rawAllergies !== existingMatch.allergies && rawAllergies !== 'None') { existingMatch.allergies = rawAllergies; changed = true; }
+            if (rawStatus && rawStatus !== existingMatch.status) { existingMatch.status = rawStatus; changed = true; }
+            if (rawMeds !== existingMatch.medications && rawMeds !== 'None') { existingMatch.medications = rawMeds; changed = true; }
+            if (rawDental !== existingMatch.dentalRemarks && rawDental !== 'None') { existingMatch.dentalRemarks = rawDental; changed = true; }
+            if (rawHygiene !== existingMatch.hygieneIndex && rawHygiene !== 'Not Assessed') { existingMatch.hygieneIndex = rawHygiene; changed = true; }
+            if (relationCol >= 0 && cleanVal(relationCol) !== (existingMatch.relation || '')) { existingMatch.relation = cleanVal(relationCol); changed = true; }
+            if (changed) updatedCount++;
+            validSheetChildren.push(existingMatch);
+          } else {
+            const newChild = {
+              id,
+              name,
+              dob: rawDob,
+              gender: rawGender,
+              blood: rawBlood,
+              idNumber: rawIdNum,
+              father: rawGuardian,
+              guardian: rawGuardian,
+              phone: rawPhone,
+              height: rawHeight,
+              weight: rawWeight,
+              medicalConditions: rawMedCond === 'None' ? '' : rawMedCond,
+              allergies: rawAllergies === 'None' ? '' : rawAllergies,
+              status: rawStatus || 'Active',
+              registeredDate: rawRegDate,
+              medications: rawMeds === 'None' ? '' : rawMeds,
+              dentalRemarks: rawDental === 'None' ? '' : rawDental,
+              hygieneIndex: rawHygiene === 'Not Assessed' ? '' : rawHygiene,
+              ...(relationCol >= 0 ? { relation: cleanVal(relationCol) } : {}),
+              source: 'Google Sheets Live Sync'
+            };
+            validSheetChildren.push(newChild);
+            existingMap.set(id.toLowerCase(), newChild);
+            existingMap.set(name.toLowerCase(), newChild);
+            addedCount++;
+          }
+        }
+
+        // Check for removed children (present in app database previously, but deleted from Google Sheets)
+        existingChildren.forEach(ec => {
+          const idKey = (ec.id || '').toLowerCase().trim();
+          const nameKey = (ec.name || '').toLowerCase().trim();
+          if (!sheetSeenIds.has(idKey) && !sheetSeenNames.has(nameKey)) {
+            if (newerThanSheet(ec)) validSheetChildren.push(ec);
+            else removedCount++;
+          }
+        });
+      }
+    }
+
+    // Deduplicate and filter final children list
+    let cleanedChildren = existingChildren;
+    if (validSheetChildren.length > 0) {
+      const finalMap = new Map();
+      validSheetChildren.forEach(c => {
+        if (c && c.name && !IGNORED_NAMES.includes(c.name.trim().toLowerCase())) {
+          const key = (c.id || c.name).toLowerCase().trim();
+          finalMap.set(key, c);
+        }
+      });
+      cleanedChildren = Array.from(finalMap.values());
+      await writeTenantChildren(safeSlug, cleanedChildren);
+      console.log(`[Google OAuth] Pulled from Child Health Records master sheet: ${addedCount} added, ${updatedCount} updated, ${removedCount} removed.`);
+    }
+
+    let statusMsg = 'Synced with Google Sheets: ';
+    const parts = [];
+    if (addedCount > 0) parts.push(`${addedCount} new record(s) imported`);
+    if (updatedCount > 0) parts.push(`${updatedCount} updated`);
+    if (removedCount > 0) parts.push(`${removedCount} deleted record(s) removed`);
+    if (skippedCount > 0) parts.push(`${skippedCount} row(s) skipped because they were deleted in the app (clear the ID cell to add the person again)`);
+    if (parts.length === 0) parts.push('All records up to date');
+    statusMsg += parts.join(', ') + '.';
+
+    return {
+      success: true,
+      addedCount,
+      updatedCount,
+      removedCount,
+      skippedCount,
+      totalCount: cleanedChildren.length,
+      children: cleanedChildren,
+      sheetsSyncedAt,
+      message: statusMsg
+    };
+  });
 }
 
 /**
@@ -1887,47 +1895,50 @@ async function deleteChildFromGoogleSheets(childId, ngoSlug, ngoName) {
   if (!childId) return { success: false, message: 'Record ID is required' };
 
   const safeSlug = sanitizeNgoSlug(ngoSlug);
-  const loaded = await readTenantArrays(safeSlug, ['chm-children']);
-  const currentChildren = loaded['chm-children'];
+  const { targetChild, remainingChildren } = await oneAtATime(safeSlug, async () => {
+    const loaded = await readTenantArrays(safeSlug, ['chm-children']);
+    const currentChildren = loaded['chm-children'];
 
-  const targetChild = currentChildren.find(c => c.id === childId || c.name?.toLowerCase() === childId.toLowerCase());
-  const remainingChildren = currentChildren.filter(c => c.id !== childId && c.name?.toLowerCase() !== childId.toLowerCase());
+    const targetChild = currentChildren.find(c => c.id === childId || c.name?.toLowerCase() === childId.toLowerCase());
+    const remainingChildren = currentChildren.filter(c => c.id !== childId && c.name?.toLowerCase() !== childId.toLowerCase());
 
-  // Explicitly remove child document and related records from Cloud Firestore if active
-  if (isFirestoreEnabled()) {
-    try {
-      const db = getDb();
-      if (db) {
-        const root = db.collection('ngos').doc(safeSlug);
-        const childrenCol = root.collection('children');
-        const idsToDelete = new Set([childId]);
-        if (targetChild && targetChild.id) idsToDelete.add(targetChild.id);
+    // Explicitly remove child document and related records from Cloud Firestore if active
+    if (isFirestoreEnabled()) {
+      try {
+        const db = getDb();
+        if (db) {
+          const root = db.collection('ngos').doc(safeSlug);
+          const childrenCol = root.collection('children');
+          const idsToDelete = new Set([childId]);
+          if (targetChild && targetChild.id) idsToDelete.add(targetChild.id);
 
-        for (const tid of idsToDelete) {
-          const safeDocId = String(tid).replace(/\//g, '_').trim();
-          await childrenCol.doc(safeDocId).delete().catch(() => {});
-        }
+          for (const tid of idsToDelete) {
+            const safeDocId = String(tid).replace(/\//g, '_').trim();
+            await childrenCol.doc(safeDocId).delete().catch(() => {});
+          }
 
-        // Clean up child-specific clinical records in Firestore
-        const subcollections = ['growth', 'healthRecords', 'appointments', 'documents'];
-        for (const sub of subcollections) {
-          for (const cid of idsToDelete) {
-            const snap = await root.collection(sub).where('childId', '==', cid).get().catch(() => ({ empty: true }));
-            if (snap && !snap.empty) {
-              const b = db.batch();
-              snap.forEach(d => b.delete(d.ref));
-              await b.commit().catch(() => {});
+          // Clean up child-specific clinical records in Firestore
+          const subcollections = ['growth', 'healthRecords', 'appointments', 'documents'];
+          for (const sub of subcollections) {
+            for (const cid of idsToDelete) {
+              const snap = await root.collection(sub).where('childId', '==', cid).get().catch(() => ({ empty: true }));
+              if (snap && !snap.empty) {
+                const b = db.batch();
+                snap.forEach(d => b.delete(d.ref));
+                await b.commit().catch(() => {});
+              }
             }
           }
         }
+      } catch (fsDelErr) {
+        console.warn('[Google OAuth] Direct Firestore child deletion notice:', fsDelErr.message);
       }
-    } catch (fsDelErr) {
-      console.warn('[Google OAuth] Direct Firestore child deletion notice:', fsDelErr.message);
     }
-  }
 
-  // Update this NGO's roster with the remaining children (also removes unreferenced child docs)
-  await writeTenantChildren(safeSlug, remainingChildren);
+    // Update this NGO's roster with the remaining children (also removes unreferenced child docs)
+    await writeTenantChildren(safeSlug, remainingChildren);
+    return { targetChild, remainingChildren };
+  });
 
   // Sync remaining children to Google Sheets Master Directory (Sheet1)
   const client = await getClientForNgo(safeSlug);
@@ -2336,7 +2347,8 @@ module.exports = {
   findOrCreateFolder,
   uploadFileToDrive,
   uploadDocumentToChildDrive,
-  // For scripts/test-sheet-insurance.mjs
+  // For the tests
+  writeMasterDirectory,
   masterDirectoryTable,
   masterColumnIndexes,
   INSURANCE_HEADERS

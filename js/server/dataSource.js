@@ -54,6 +54,19 @@ function writeFileStore(snapshot) {
   if (next !== current) fs.writeFileSync(DB_FILE, next, 'utf8');
 }
 
+const lastJob = new Map(); // slug -> promise of its newest job
+/**
+ * Run a space's read-merge-write jobs one after another. Two at once would each
+ * work from a copy without the other's change, and the later one would hide it.
+ * shortcut: one server process only; use a Firestore transaction if there are ever two.
+ */
+function oneAtATime(ngoSlug, job) {
+  const slug = sanitizeNgoSlug(ngoSlug);
+  const run = (lastJob.get(slug) || Promise.resolve()).then(job);
+  lastJob.set(slug, run.catch(() => { }));
+  return run;
+}
+
 /**
  * Read one NGO's whole database from whichever backend is live.
  *
@@ -191,6 +204,7 @@ module.exports = {
   SYNC_KEYS,
   readFileStore,
   writeFileStore,
+  oneAtATime,
   readTenant,
   readTenantArrays,
   writeTenantChildren
