@@ -52,14 +52,19 @@ Express server (server.js)
    └─ /api/drive/upload → Google Drive   ┘ OAuth connection
 ```
 
-| Area | Files |
+| Folder | What is in it |
 |---|---|
-| App shell, routing, screens | `js/app.js`, `js/router.js`, `css/` |
-| Data model and sync with the server | `js/storage.js`, `js/apiClient.js`, `js/server/syncMerge.js` |
-| Lab report reading | `js/reportReader.js` (PDF and OCR), `js/bloodReportParser.js` (values and checks), `js/reportReading.js` (form prefill) |
-| Google integration | `js/server/googleOAuth.js`, `js/server/monthlyRegister.js`, `js/server/bloodTestRegister.js`, `js/googleCalendar.js` |
-| Auth and tenancy | `js/server/auth.js`, `js/server/ngoStore.js`, `firestore.rules` |
-| Public pages | `public/` (home, about, privacy, terms) |
+| `js/app.js` | Starts the browser app |
+| `js/core/` | Routing, data model and sync, sign-in and session, shared helpers |
+| `js/ui/` | Dialogs, tables, search, charts and other shared controls |
+| `js/people/` | Child and family member profiles, forms, insurance |
+| `js/reports/` | Reading lab reports: PDF and OCR, values and checks, form prefill |
+| `js/health/` | Checkups, vaccinations, growth, camp entry |
+| `js/google/` | Google Sheets, Docs, Drive and Calendar in the browser |
+| `js/assistant/`, `js/account/` | Ask Ayusha; feedback |
+| `js/server/` | Server modules: auth and tenancy, storage, encryption, Google sync |
+| `css/`, `assets/`, `public/` | Styles; images, icons and fonts; public pages (home, about, privacy, terms) |
+| `tests/`, `scripts/`, `docs/` | Tests; build and maintenance tools; deployment and key recovery |
 
 `js/bundle.js` and `vendor/` (pdf.js, Tesseract and its English model) are
 committed, so the production host only needs runtime dependencies.
@@ -105,5 +110,5 @@ npm test
 
 ## Deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for hosting on a Node.js host (the live site
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting on a Node.js host (the live site
 runs on MilesWeb), including the Google and Firebase console settings.

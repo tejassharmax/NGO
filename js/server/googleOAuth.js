@@ -2340,7 +2340,7 @@ module.exports = {
   findOrCreateFolder,
   uploadFileToDrive,
   uploadDocumentToChildDrive,
-  // For scripts/test-sheet-insurance.mjs
+  // For tests/sheet-insurance.mjs
   masterDirectoryTable,
   masterColumnIndexes,
   INSURANCE_HEADERS

@@ -20,7 +20,6 @@ data/
 *.jpg
 *.jpeg
 !assets/**
-!google-logo.png
 
 # Logs and local notes
 *.log
@@ -29,11 +28,13 @@ _startup_log.txt
 
 # Local working folders
 scratch/
-docs/
+# docs/ holds private notes; only these two pages are shared
+docs/*
+!docs/DEPLOYMENT.md
+!docs/KEY-RECOVERY.md
 brag-output*/
 github-profile/
 orbit-original/
-.agents/
 DESIGN_SYSTEM.md
 
 # OS and editors
