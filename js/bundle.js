@@ -37346,7 +37346,7 @@
             }
 
             if (!options.silent) {
-              if (data.addedCount > 0 || data.updatedCount > 0 || data.removedCount > 0) {
+              if (data.addedCount > 0 || data.updatedCount > 0 || data.removedCount > 0 || data.skippedCount > 0) {
                 toast('Google Sheets Sync Complete', data.message || `Updated ${data.totalCount || 0} records.`);
               } else {
                 toast('Google Sheets Up to Date', 'All records are already in sync with Google Sheets.');
