@@ -12,7 +12,7 @@
     t = (!signedIn || localStorage.getItem('ayusha-space-type') === 'family') ? 'family' : 'home';
   } catch (e) { }
   window.__AYUSHA_UI = t;
-  var V = 'f4'; // one version for both interfaces; /api/version reads it from here
+  var V = 'f5'; // one version for both interfaces; /api/version reads it from here
   if (t === 'family') {
     window.__AYUSHA_LEGACY_SERVER = true;
     var links = document.querySelectorAll('link[rel="stylesheet"][href^="css/"]');

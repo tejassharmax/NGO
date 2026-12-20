@@ -2333,6 +2333,7 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .signin__google:focus-visible { outline: 2px solid #1b6b47; outline-offset: 3px; }
 .signin__google img { width: 20px; height: 20px; }
 .signin__note { margin: 16px 0 0; color: #6f7c75; font-size: 13px; line-height: 1.5; }
+.signin__code { padding: 0; color: #1b6b47; background: none; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 .signin__links { display: flex; gap: 20px; font-size: 13px; }
 .signin__links a { color: #4b5a52; }
 .signin__links a:hover { color: #12241b; text-decoration: underline; }
