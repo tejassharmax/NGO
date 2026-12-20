@@ -126,10 +126,3 @@ export function initPrintActions() {
     if (event.key === 'Escape') document.getElementById('print-period')?.remove();
   });
 }
-
-/** The three buttons, for a profile header. isChild adds the full-profile button. */
-export function printButtonsHTML(personId, { full = true } = {}) {
-  const id = String(personId).replace(/[&<>"']/g, '');
-  const b = (kind, label) => `<button class="button button--sm" type="button" data-print-export="${kind}" data-person-id="${id}">${label}</button>`;
-  return `<div class="print-buttons" aria-label="Print or save as PDF">${b('card', 'Emergency card')}${b('doctor', 'Share with doctor')}</div>`;
-}

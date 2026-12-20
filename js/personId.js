@@ -5,8 +5,8 @@
  */
 
 /**
- * Old demo IDs the app removes on every load (app.js, MOCK_IDS). A new person
- * must never get one, or their record would be removed with the demo data.
+ * Old demo IDs. Tabs opened before 20 Dec 2026 still remove records with these
+ * IDs, so a new person never gets one.
  */
 export const RESERVED_IDS = ['CH-1025', 'CH-1026', 'CH-1027', 'CH-1028', 'CH-1029', 'CH-1001', 'CH-1002', 'CH-1461', 'CH-3923', 'CH-3136', 'CH-8372', 'CH-3938', 'CH-1079'];
 

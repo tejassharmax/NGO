@@ -96,7 +96,6 @@ img, svg, canvas {
   .stat-grid {
     grid-template-columns: repeat(2, 1fr) !important;
   }
-  .form-grid--three,
   .form-grid--two {
     grid-template-columns: 1fr !important;
   }
@@ -268,12 +267,6 @@ img, svg, canvas {
     gap: 6px;
     padding-bottom: 6px;
   }
-  .profile-tabs .tab-button {
-    white-space: nowrap;
-    flex-shrink: 0;
-    padding: 8px 14px;
-    font-size: 13px;
-  }
   .stepper__label {
     display: none;
   }
@@ -323,19 +316,6 @@ img, svg, canvas {
   }
 
   /* Google Workspace & Settings Cards */
-  .settings-section .card {
-    padding: 16px 12px !important;
-  }
-  .settings-section .card div[style*="display: flex; gap: 12px; flex-wrap: wrap"] {
-    flex-direction: column;
-    align-items: stretch !important;
-  }
-  .settings-section .card div[style*="display: flex; gap: 12px; flex-wrap: wrap"] > * {
-    width: 100% !important;
-    justify-content: center !important;
-    text-align: center;
-    margin-left: 0 !important;
-  }
 
   /* Modals & Dialogs on Small Touchscreens */
   .modal {
@@ -401,10 +381,6 @@ img, svg, canvas {
   }
   .settings-panel {
     padding: 20px 16px;
-  }
-  .settings-row {
-    flex-wrap: wrap;
-    gap: 12px;
   }
 }
 

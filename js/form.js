@@ -1,4 +1,5 @@
-import { updateChild, getChild, getChildren } from './storage.js';
+import { todayLocal } from './utils.js';
+import { updateChild, getChild, getChildren, usedPersonIds } from './storage.js';
 import { autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { autoSyncToGoogleDocs } from './googleDocsSync.js';
 import { toast } from './toast.js';
@@ -9,7 +10,7 @@ import { isFamilySpace } from './space.js';
 export function collectChild(form) {
   const values = Object.fromEntries(new FormData(form));
   let id = values.id;
-  let registeredDate = values.registeredDate || new Date().toISOString().slice(0, 10);
+  let registeredDate = values.registeredDate || todayLocal();
   let status = 'Active';
   let existing = null;
 
@@ -22,7 +23,7 @@ export function collectChild(form) {
     }
   } else {
     // FM-1234 for a family member, CH-1234 for a child in a children's home.
-    id = newPersonId((getChildren() || []).map(c => c?.id).filter(Boolean), { family: isFamilySpace() });
+    id = newPersonId(usedPersonIds(), { family: isFamilySpace() });
   }
 
   const mother = values.mother || '';

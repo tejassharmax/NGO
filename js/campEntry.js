@@ -10,7 +10,7 @@
  * same column. Inputs are 44px tall so the grid works on a tablet.
  */
 
-import { icon, escapeHTML, pagePath } from './utils.js';
+import { icon, escapeHTML, pagePath, todayLocal } from './utils.js';
 import { heading } from './ui.js';
 import { getChildren, getLastClinicDoctor, saveGrowthRecord, saveHealthRecord, syncWithServer } from './storage.js';
 import { modal } from './modal.js';
@@ -28,7 +28,6 @@ const COLUMNS = [
   { key: 'notes', label: 'Notes', mode: 'text', width: 200 }
 ];
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export function campEntryContent() {
   const children = getChildren();
@@ -43,7 +42,7 @@ export function campEntryContent() {
   const body = children.length
     ? `<section class="card camp" id="camp-entry">
         <div class="camp__shared">
-          <label class="field"><span class="field__label">Camp date</span><input class="input" id="camp-date" type="date" value="${todayISO()}" max="${todayISO()}"></label>
+          <label class="field"><span class="field__label">Camp date</span><input class="input" id="camp-date" type="date" value="${todayLocal()}" max="${todayLocal()}"></label>
           <label class="field"><span class="field__label">Clinic</span><input class="input" id="camp-clinic" type="text" maxlength="120" value="${escapeHTML(last.clinicName)}" autocomplete="off"></label>
           <label class="field"><span class="field__label">Doctor</span><input class="input" id="camp-doctor" type="text" maxlength="120" value="${escapeHTML(last.doctorName)}" autocomplete="off"></label>
         </div>
@@ -75,7 +74,7 @@ function readRows() {
 
 function readShared() {
   return {
-    date: document.querySelector('#camp-date')?.value || todayISO(),
+    date: document.querySelector('#camp-date')?.value || todayLocal(),
     clinicName: document.querySelector('#camp-clinic')?.value || '',
     doctorName: document.querySelector('#camp-doctor')?.value || ''
   };

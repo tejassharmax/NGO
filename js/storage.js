@@ -7,7 +7,7 @@
 
 import { apiFetch } from './apiClient.js';
 import { getSession } from './session.js';
-import { showProgressBar, hideProgressBar } from './utils.js';
+import { showProgressBar, hideProgressBar, todayLocal } from './utils.js';
 import { BACKUP_KEYS, buildBackup } from './backup.js';
 import { isFamilySpace } from './space.js';
 
@@ -53,12 +53,13 @@ export const records = {
 /* ─── Children (was Students) ─── */
 
 export function getChildren() {
-  let data = records.getItem(CHILDREN_KEY);
-  if (!data) {
-    seedDatabase();
-    data = records.getItem(CHILDREN_KEY);
-  }
-  return JSON.parse(data || '[]');
+  return JSON.parse(records.getItem(CHILDREN_KEY) || '[]');
+}
+
+/** IDs a new person must not get: in use, or of a deleted person. */
+export function usedPersonIds() {
+  const deleted = JSON.parse(records.getItem(DELETED_KEY) || '[]').filter(t => t && t.key === CHILDREN_KEY).map(t => t.recordId);
+  return [...getChildren().map(c => c && c.id).filter(Boolean), ...deleted];
 }
 
 export function updateChild(child) {
@@ -80,6 +81,7 @@ export function deleteChild(id) {
   const child = getChildren().find(c => c.id === id);
   records.setItem(CHILDREN_KEY, JSON.stringify(getChildren().filter(c => c.id !== id)));
   if (child) {
+    recordDeletions(CHILDREN_KEY, [child]);
     logActivity('child_removed', child.name, 'Child record removed');
   }
 
@@ -95,8 +97,7 @@ export function deleteChild(id) {
             (String(item.id || '').includes(id) || (child && item.childName === child.name))));
           const filtered = arr.filter(item => item && !belongs(item));
           if (filtered.length !== arr.length) {
-            // Documents are client-authoritative on the server; the rest need tombstones.
-            if (key !== DOCS_KEY) recordDeletions(key, arr.filter(belongs));
+            recordDeletions(key, arr.filter(belongs));
             records.setItem(key, JSON.stringify(filtered));
           }
         }
@@ -184,7 +185,11 @@ export function getUploadedDocs() {
   return JSON.parse(records.getItem(DOCS_KEY) || '[]');
 }
 
+/** The server cannot store a longer file inside a record (Firestore's 1 MB limit); it has to go to Drive. */
+export const MAX_INLINE_FILE = 900000;
+
 export function addUploadedDoc(docName, childName, fileData, status = 'Verified', docType = 'Medical report', childId = null, driveFileId = null, driveUrl = null) {
+  if (fileData && fileData.length > MAX_INLINE_FILE) throw new Error('File too large to keep in the record');
   const docs = getUploadedDocs();
   const newDoc = {
     id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -212,7 +217,7 @@ export function updateUploadedDoc(docId, updates) {
   const docs = getUploadedDocs();
   const doc = docs.find(d => d.id === docId);
   if (doc) {
-    Object.assign(doc, updates);
+    Object.assign(doc, updates, { updatedAt: Date.now() });
     // Once a family's report is in Google Drive, the record keeps only the
     // Drive link; carrying every file would soon fill the tab's working copy.
     if (updates.driveUrl && isFamilySpace()) {
@@ -241,6 +246,7 @@ export function deleteUploadedDoc(idOrIndex) {
     updatedDocs = docs.filter(d => d.id !== idOrIndex);
   }
 
+  recordDeletions(DOCS_KEY, getUploadedDocs().filter(d => !updatedDocs.some(u => u.id === d.id)));
   records.setItem(DOCS_KEY, JSON.stringify(updatedDocs));
   if (deletedDoc) {
     logActivity('doc_deleted', deletedDoc.child || deletedDoc.childName || 'Child', `Deleted document: ${deletedDoc.name || 'Medical Document'}`);
@@ -263,7 +269,7 @@ export function saveGrowthRecord(record) {
   record.id = record.id || `GW-${Date.now()}`;
   record.timestamp = record.timestamp || Date.now();
   record.updatedAt = Date.now();
-  record.date = record.date || new Date().toISOString().slice(0, 10);
+  record.date = record.date || todayLocal();
   record.height = record.height ? String(record.height).replace(/[^0-9.]/g, '').trim() : '';
   record.weight = record.weight ? String(record.weight).replace(/[^0-9.]/g, '').trim() : '';
   record.bmi = record.weight && record.height
@@ -443,7 +449,7 @@ export function saveHealthRecord(record) {
   record.id = record.id || `HR-${Date.now()}`;
   record.timestamp = record.timestamp || Date.now();
   record.updatedAt = Date.now();
-  record.date = record.date || new Date().toISOString().slice(0, 10);
+  record.date = record.date || todayLocal();
 
   // Check if an existing record with same ID or (same childId AND same date) exists
   const existingIdx = all.findIndex(r => (record.id && r.id === record.id) || (r.childId === record.childId && r.date && r.date === record.date));
@@ -586,11 +592,8 @@ export function healthStatus(child) {
   const flags = [];
   // Check for anemia (low hemoglobin)
   const records = getHealthRecords(child.id);
-  const latestCBC = records.find(r => r.type === 'cbc');
-  if (latestCBC && latestCBC.hemoglobin) {
-    const hb = parseFloat(latestCBC.hemoglobin);
-    if (hb < 11) flags.push('Anemia risk');
-  }
+  const latest = records.filter(r => r.hemoglobin).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  if (latest && parseFloat(latest.hemoglobin) < 11) flags.push('Anemia risk');
   // Check BMI
   const growth = getGrowthRecords(child.id);
   if (growth.length > 0) {
@@ -599,7 +602,7 @@ export function healthStatus(child) {
   }
   // Check overdue checkups
   const appts = getAppointments(child.id);
-  const overdue = appts.filter(a => a.status !== 'Completed' && new Date(a.date) < new Date());
+  const overdue = appts.filter(a => a.status === 'Upcoming' && a.date < todayLocal());
   if (overdue.length > 0) flags.push('Overdue checkup');
 
   // Check allergies / medical conditions
@@ -608,19 +611,6 @@ export function healthStatus(child) {
   if (flags.length === 0) return { level: 'good', label: 'Healthy', flags };
   if (flags.some(f => f.includes('Anemia') || f.includes('Undernourished'))) return { level: 'critical', label: 'Needs attention', flags };
   return { level: 'warning', label: 'Review needed', flags };
-}
-
-function seedDatabase() {
-  records.setItem(CHILDREN_KEY, JSON.stringify([]));
-  records.setItem(GROWTH_KEY, JSON.stringify([]));
-  records.setItem(NUTRITION_KEY, JSON.stringify([]));
-  records.setItem(MEDICINES_KEY, JSON.stringify([]));
-  records.setItem(APPOINTMENTS_KEY, JSON.stringify([]));
-  records.setItem(EMERGENCY_KEY, JSON.stringify([]));
-  records.setItem(EXPENSES_KEY, JSON.stringify([]));
-  records.setItem(HEALTH_RECORDS_KEY, JSON.stringify([]));
-  records.setItem(ACTIVITY_KEY, JSON.stringify([]));
-  records.setItem(ALERTS_KEY, JSON.stringify([]));
 }
 
 /* ───────────────────────────────────────────────────────

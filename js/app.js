@@ -1,11 +1,11 @@
 import { renderPage } from './router.js';
-import { deleteChild, getGrowthRecords, getChildren, getChild, logActivity, addUploadedDoc, updateUploadedDoc, getUploadedDocs, deleteUploadedDoc, addGrowthRecord, saveGrowthRecord, deleteGrowthRecord, addMedicine, addAppointment, deleteAppointment, getAppointments, updateAppointment, healthStatus, saveHealthRecord, deleteHealthRecord, getAlerts, dismissAlert, syncWithServer, hydrateFromServer, reorderChildren, exportBackup, signInExpired, records, clearLocalRecords } from './storage.js';
+import { deleteChild, getGrowthRecords, getChildren, getChild, logActivity, addUploadedDoc, MAX_INLINE_FILE, updateUploadedDoc, getUploadedDocs, deleteUploadedDoc, addGrowthRecord, saveGrowthRecord, deleteGrowthRecord, addMedicine, addAppointment, deleteAppointment, getAppointments, updateAppointment, healthStatus, saveHealthRecord, deleteHealthRecord, getAlerts, dismissAlert, syncWithServer, hydrateFromServer, reorderChildren, exportBackup, signInExpired, records, clearLocalRecords } from './storage.js';
 import { updateChildTable, setColumnOrder } from './table.js';
 import { searchChildren, globalSearchMarkup, getAllSpotlightItems, renderSpotlightItemsHTML, renderSpotlightPreviewHTML } from './search.js';
 import { toast } from './toast.js';
 import { modal, closeModal } from './modal.js';
 import { saveChild } from './form.js';
-import { pagePath, icon, escapeHTML, formatDate, showProgressBar, hideProgressBar } from './utils.js';
+import { pagePath, icon, escapeHTML, formatDate, showProgressBar, hideProgressBar, todayLocal } from './utils.js';
 import { initChart } from './chart.js';
 import { loginWithGoogle, logoutUser } from './auth.js';
 import { isSessionActive, clearSession, signedInAt } from './session.js';
@@ -16,7 +16,6 @@ import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './s
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reportReading.js';
 import { initLabResultsForm, setLabRows } from './labResultsForm.js';
 import { filePickerHTML, initFilePickers, chosenFile } from './filePicker.js';
-import { RESERVED_IDS } from './personId.js';
 import { initGeminiCard, initGeminiConnectActions } from './geminiConnect.js';
 import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './googleSheetsSync.js';
 import { fetchDocsConfig } from './googleDocsSync.js';
@@ -185,34 +184,6 @@ function endSession(reason) {
 
 (async () => {
   rememberInviteFromUrl();
-  records.setItem('chm-pending-docs', '[]');
-
-  // Purge legacy preset mock data and test registrations completely
-  const MOCK_NAMES = ['Naveen Roy', 'Aisha Khan', 'Aarav Sharma', 'Ananya Patil', 'Diya Nair', 'Unnamed Child', 'Tejas Sharma'];
-  const MOCK_IDS = RESERVED_IDS;
-
-  try {
-    const rawKids = records.getItem('chm-children');
-    if (rawKids) {
-      const kids = JSON.parse(rawKids);
-      const cleanKids = (kids || []).filter(k => k && !MOCK_NAMES.includes((k.name || '').trim()) && !MOCK_IDS.includes(k.id));
-      records.setItem('chm-children', JSON.stringify(cleanKids));
-    }
-  } catch (e) {}
-
-  ['chm-growth', 'chm-appointments', 'chm-medicines', 'chm-alerts', 'chm-health-records', 'chm-activity', 'chm-nutrition', 'chm-expenses'].forEach(key => {
-    try {
-      const raw = records.getItem(key);
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) {
-          const clean = arr.filter(item => item && !MOCK_IDS.includes(item.childId) && !MOCK_NAMES.includes(item.childName || item.subject));
-          records.setItem(key, JSON.stringify(clean));
-        }
-      }
-    } catch (e) {}
-  });
-
   function getActivePage() {
     if (!isSessionActive()) {
       return 'login';
@@ -727,7 +698,7 @@ document.addEventListener('click', (event) => {
   // ─── Open Booking Popup Modal (from any button or time slot row) ───
   const slotBtn = target.closest('[data-open-booking-modal]');
   if (slotBtn) {
-    const slotDate = slotBtn.getAttribute('data-slot-date') || new Date().toISOString().slice(0, 10);
+    const slotDate = slotBtn.getAttribute('data-slot-date') || todayLocal();
     const slotTime = slotBtn.getAttribute('data-slot-time') || '10:00';
     const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
     modalContainer.innerHTML = renderBookingModalMarkup(slotDate, slotTime);
@@ -1156,7 +1127,7 @@ document.addEventListener('click', (event) => {
             </div>
             <div class="form-grid--two">
               <label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required>${childOptionsHTML}</select></label>
-              <label class="field"><span class="field__label">Date *</span><input class="input" name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required></label>
+              <label class="field"><span class="field__label">Date *</span><input class="input" name="date" type="date" value="${todayLocal()}" required></label>
               <label class="field"><span class="field__label">Height (cm) *</span><input class="input" name="height" type="number" placeholder="e.g. 140" required></label>
               <label class="field"><span class="field__label">Weight (kg) *</span><input class="input" name="weight" type="number" placeholder="e.g. 35" required></label>
             </div>
@@ -1291,7 +1262,7 @@ document.addEventListener('click', (event) => {
       if (idGrowth) idGrowth.value = '';
       const idBlood = form.querySelector('#prof-blood-id');
       if (idBlood) idBlood.value = '';
-      const todayDate = new Date().toISOString().slice(0, 10);
+      const todayDate = todayLocal();
       const dateCheckup = form.querySelector('#prof-checkup-date');
       if (dateCheckup) dateCheckup.value = todayDate;
       const dateBlood = form.querySelector('#prof-blood-date');
@@ -1386,7 +1357,7 @@ document.addEventListener('click', (event) => {
       const idInput = form.querySelector('#growth-input-id');
       if (idInput) idInput.value = '';
       const dateInput = form.querySelector('#growth-input-date');
-      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+      if (dateInput) dateInput.value = todayLocal();
       const title = document.querySelector('#growth-form-title');
       if (title) title.textContent = 'New measurement';
       const caption = document.querySelector('#growth-form-caption');
@@ -1665,9 +1636,15 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
   toast('Saving document...', 'Saving and syncing to Google Drive...', 'info');
   const reader = new FileReader();
   reader.onload = async function(e) {
+    // Too large for the record: only Drive can keep it, so without Drive it is not saved.
+    const tooLarge = e.target.result.length > MAX_INLINE_FILE;
+    const notKept = () => {
+      deleteUploadedDoc(newDoc.id);
+      toast('Could not save this document', 'It did not reach Google Drive, and it is too large to keep without it. Check the Google connection in Settings, then upload it again.');
+    };
     let newDoc;
     try {
-      newDoc = addUploadedDoc(title, childName, e.target.result, 'Verified', docType, childId);
+      newDoc = addUploadedDoc(title, childName, tooLarge ? null : e.target.result, 'Verified', docType, childId);
     } catch (storageErr) {
       console.warn('[Upload] Could not keep the file:', storageErr);
       toast('Not enough space for this file', 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
@@ -1685,12 +1662,15 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
           childFolderUrl: driveRes.childFolderUrl
         });
         toast('Google Drive Synced', `${title} backed up in ${childName}'s Google Drive folder.`, 'success');
+      } else if (tooLarge) {
+        notKept();
       } else {
         toast('Document saved', `${title} saved.`);
       }
     } catch (uploadErr) {
       console.warn('[Drive Upload]', uploadErr);
-      toast('Document saved', `${title} saved.`);
+      if (tooLarge) notKept();
+      else toast('Document saved', `${title} saved.`);
     } finally {
       window.setTimeout(reloadAfterUpload, 300);
     }

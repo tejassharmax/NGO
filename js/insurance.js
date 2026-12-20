@@ -8,18 +8,13 @@
  * Dates are YYYY-MM-DD, as <input type="date"> gives them.
  */
 
-import { icon, escapeHTML, formatDate } from './utils.js';
+import { icon, escapeHTML, formatDate, todayLocal } from './utils.js';
 import { maskedValueHTML, partlyEditedMask, PARTLY_EDITED_MESSAGE } from './reveal.js';
 
 const FIELDS = ['number', 'insurer', 'startDate', 'expiryDate'];
 
-function todayISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /** 'Active', 'Upcoming' (starts later) or 'Expired', judged on `today`. */
-export function insuranceStatus(entry, today = todayISO()) {
+export function insuranceStatus(entry, today = todayLocal()) {
   if (entry.startDate && entry.startDate > today) return 'Upcoming';
   if (entry.expiryDate && entry.expiryDate < today) return 'Expired';
   return 'Active';
@@ -29,7 +24,7 @@ const STATUS_ORDER = { Active: 0, Upcoming: 1, Expired: 2 };
 
 /** Current cover first, then upcoming, then expired; newest first within each. */
 export function sortedInsurance(entries) {
-  const today = todayISO();
+  const today = todayLocal();
   return (Array.isArray(entries) ? entries : [])
     .map(entry => ({ entry, status: insuranceStatus(entry, today) }))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]

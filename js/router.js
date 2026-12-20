@@ -1,6 +1,6 @@
 import { invitesCardHTML } from './invites.js';
 import { yourDataCardHTML } from './yourData.js';
-import { icon, initials, pagePath, statusBadge, escapeHTML, formatDate } from './utils.js';
+import { icon, initials, pagePath, statusBadge, escapeHTML, formatDate, todayLocal } from './utils.js';
 import { getChildren, getChild, getActivities, timeAgo, getUploadedDocs, getAppointments, getMedicines, getGrowthRecords, getHealthRecords, getAlerts, healthStatus, calculateAge } from './storage.js';
 import { childRows, childTableHeaders } from './table.js';
 import { registrationChart } from './chart.js';
@@ -367,7 +367,7 @@ export function childProfilePage() {
   const curMeds = latestGrowth?.medications !== undefined ? latestGrowth.medications : (child.medications || (meds.length > 0 ? meds.map(m => m.medicineName).join(', ') : ''));
   const curDental = latestGrowth?.dentalRemarks !== undefined ? latestGrowth.dentalRemarks : (child.dentalRemarks || '');
   const curHygiene = latestGrowth?.hygieneIndex !== undefined ? latestGrowth.hygieneIndex : (child.hygieneIndex || 'Not Assessed');
-  const defaultDate = latestGrowth?.date || new Date().toISOString().slice(0, 10);
+  const defaultDate = latestGrowth?.date || todayLocal();
 
   // Growth History Rows HTML
   let historyRowsHTML = '';
@@ -846,7 +846,7 @@ export function growthPage() {
             <div class="form-section__heading"><h2 class="card__title">New measurement</h2><p>BMI is worked out from height and weight.</p></div>
             <div class="form-grid--two">
               <label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>
-              ${field('Date *', 'date', '', 'date', '', new Date().toISOString().slice(0, 10))}
+              ${field('Date *', 'date', '', 'date', '', todayLocal())}
               ${field('Height (cm) *', 'height', 'e.g. 140', 'number', '', '', 'step="any" min="0" required')}
               ${field('Weight (kg) *', 'weight', 'e.g. 35', 'number', '', '', 'step="any" min="0" required')}
             </div>
@@ -892,7 +892,7 @@ export function medicinesPage() {
   <div class="stat-grid" style="margin-bottom:24px">${statCard('Active prescriptions', activeMeds.length.toLocaleString(), activeMeds.length > 0 ? 'Ongoing' : 'None', 'pill', 'blue')}${statCard('Completed', completedMeds.length.toLocaleString(), completedMeds.length > 0 ? 'Finished' : 'None', 'check', 'green')}</div>
   <div class="form-layout">
     <div style="display: flex; flex-direction: column; gap: 24px;">
-      <form class="card" id="medicine-form"><section class="form-section"><div class="form-section__heading"><h2 class="card__title">New prescription</h2></div><div class="form-grid--two"><label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>${field('Medicine name *', 'medicineName', 'e.g. Amoxicillin', 'text')}${field('Dosage *', 'dosage', 'e.g. 250mg twice daily', 'text')}${field('Frequency', 'frequency', 'e.g. Every 8 hours', 'text')}${field('Start date *', 'startDate', '', 'date', '', new Date().toISOString().slice(0, 10))}${field('End date *', 'endDate', '', 'date')}</div></section></form>
+      <form class="card" id="medicine-form"><section class="form-section"><div class="form-section__heading"><h2 class="card__title">New prescription</h2></div><div class="form-grid--two"><label class="field"><span class="field__label">Child *</span><select class="select" name="childId" required><option value="">Select child</option>${childOptions}</select></label>${field('Medicine name *', 'medicineName', 'e.g. Amoxicillin', 'text')}${field('Dosage *', 'dosage', 'e.g. 250mg twice daily', 'text')}${field('Frequency', 'frequency', 'e.g. Every 8 hours', 'text')}${field('Start date *', 'startDate', '', 'date', '', todayLocal())}${field('End date *', 'endDate', '', 'date')}</div></section></form>
       <section class="card"><header class="card__header"><div><h2 class="card__title">All prescriptions</h2></div></header><div class="card__body">${medsHTML}</div></section>
     </div>
   </div>`);
@@ -1256,7 +1256,7 @@ export function appointmentsPage() {
         </table>
       </div>`;
 
-  return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${new Date().toISOString().slice(0, 10)}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
+  return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${todayLocal()}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
     ${statCard('Total', appointments.length.toLocaleString(), 'calendar', 'blue')}
     ${statCard('Upcoming', upcomingCount.toLocaleString(), 'clock', 'amber')}

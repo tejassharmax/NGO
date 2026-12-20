@@ -4,13 +4,15 @@
  * Protects against brute-force, scraping, and endpoint abuse.
  */
 
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 /**
  * Creates an Express rate-limiting middleware. Each limiter keeps its own
  * counts, so routine syncs never use up the document-upload allowance.
  *
- * Clients are told apart by req.ip, which honours the app's `trust proxy`
+ * A signed-in person is counted by account, so an office sharing one address does
+ * not share one allowance; put the limiter after the sign-in check for that.
+ * Everyone else is counted by req.ip, which honours the app's `trust proxy`
  * setting: behind one proxy it is the real client address. The raw
  * X-Forwarded-For header is client-controlled and is never used directly.
  *
@@ -28,6 +30,7 @@ function createRateLimiter(options = {}) {
   return rateLimit({
     windowMs,
     limit: max,
+    keyGenerator: req => (req.user && req.user.email) || ipKeyGenerator(req.ip),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (req, res, next, opts) => {

@@ -132,7 +132,7 @@ export function familyOverviewContent() {
         return `<li><a class="member-row" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">
           ${avatar(m.name)}
           <span class="member-row__main"><span class="member-row__name">${escapeHTML(m.name)}</span><span class="member-row__meta">${[memberSubtitle(m), m.blood ? 'Blood group ' + m.blood : ''].filter(Boolean).map(escapeHTML).join(' · ')}</span></span>
-          <span class="member-row__stat">${reports.length ? `${reports.length} report${reports.length === 1 ? '' : 's'}${last ? ` · last ${formatDate(new Date(last).toISOString().slice(0, 10))}` : ''}` : 'No reports yet'}</span>
+          <span class="member-row__stat">${reports.length ? `${reports.length} report${reports.length === 1 ? '' : 's'}${last ? ` · last ${formatDate(last)}` : ''}` : 'No reports yet'}</span>
           ${icon('chevronRight')}
         </a></li>`;
       }).join('')}</ul>`;

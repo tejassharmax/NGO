@@ -60,6 +60,9 @@ export const icons = {
   gripVertical: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1.5" fill="currentColor"/><circle cx="15" cy="5" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="19" r="1.5" fill="currentColor"/><circle cx="15" cy="19" r="1.5" fill="currentColor"/></svg>'
 };
 
+/** Today as YYYY-MM-DD on this device's clock. toISOString() is UTC: yesterday in India until 5:30 am. */
+export const todayLocal = () => new Date().toLocaleDateString('en-CA');
+
 export const icon = (name) => icons[name] || '';
 export const initials = (name) => name.split(' ').map((item) => item[0]).join('').slice(0, 2).toUpperCase();
 export const escapeHTML = (value = '') => String(value).replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);

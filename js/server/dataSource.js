@@ -75,32 +75,15 @@ async function readTenant(ngoSlug, options = {}) {
 /**
  * Parse one synced key out of an NGO's database as an array.
  *
- * Every caller wants the parsed array, and every caller would otherwise repeat
- * the same exists/parse/isArray dance around a stringified blob.
+ * A failed read throws: an empty list would look like "no records" and be written back.
  *
  * @param {string} ngoSlug
  * @param {string[]} keys chm-* keys to read
- * @returns {Promise<Record<string, object[]>>} key -> array (empty on any failure)
+ * @returns {Promise<Record<string, object[]>>} key -> array
  */
 async function readTenantArrays(ngoSlug, keys) {
-  const out = {};
-  keys.forEach(key => { out[key] = []; });
-
-  let payload;
-  try {
-    ({ payload } = await readTenant(ngoSlug));
-  } catch (err) {
-    console.warn(`[data] Read failed for ngo "${ngoSlug}": ${err.message}`);
-    return out;
-  }
-
-  keys.forEach(key => {
-    try {
-      const parsed = JSON.parse(payload[key] || '[]');
-      if (Array.isArray(parsed)) out[key] = parsed;
-    } catch (e) { }
-  });
-  return out;
+  const { payload } = await readTenant(ngoSlug);
+  return Object.fromEntries(keys.map(key => [key, JSON.parse(payload[key] || '[]')]));
 }
 
 /**

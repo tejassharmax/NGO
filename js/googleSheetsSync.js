@@ -10,7 +10,7 @@ import { getSession } from './session.js';
 import { toast } from './toast.js';
 import { modal } from './modal.js';
 import { getChildren, calculateAge, logActivity, records, saveNow } from './storage.js';
-import { escapeHTML, icon, showProgressBar, hideProgressBar } from './utils.js';
+import { escapeHTML, icon, showProgressBar, hideProgressBar, todayLocal } from './utils.js';
 import { apiFetch } from './apiClient.js';
 import { rememberSpaceType, isFamilySpace, term } from './space.js';
 
@@ -304,7 +304,7 @@ export function formatChildToSheetRow(child) {
     child.medicalConditions || 'None',
     child.allergies || 'None',
     child.status || 'Active',
-    child.registeredDate || new Date().toISOString().slice(0, 10),
+    child.registeredDate || todayLocal(),
     child.medications || 'None',
     child.dentalRemarks || 'None',
     child.hygieneIndex || 'Not Assessed'

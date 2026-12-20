@@ -18,9 +18,9 @@
  */
 
 import { modal, closeModal } from './modal.js';
-import { escapeHTML, icon } from './utils.js';
+import { escapeHTML, icon, todayLocal } from './utils.js';
 import { toast } from './toast.js';
-import { getChildren, updateChild } from './storage.js';
+import { getChildren, updateChild, usedPersonIds } from './storage.js';
 import { familyCategoryOptions, RELATIONS } from './space.js';
 import { fileProblem } from './filePicker.js';
 import { readReportText } from './reportReader.js';
@@ -266,10 +266,10 @@ export function openBatchUpload({ saveReport, onDone = () => window.dispatchEven
 
 /** Add a family member from a report, with the same fields the member form saves. */
 function createMember({ name, relation, gender, dob }) {
-  const id = newPersonId(getChildren().map(c => c && c.id).filter(Boolean), { family: true });
+  const id = newPersonId(usedPersonIds(), { family: true });
   const member = {
     id, name, email: '', gender, blood: '', father: '', mother: '', phone: '', address: '',
-    notes: 'Added from an uploaded report.', registeredDate: new Date().toISOString().slice(0, 10),
+    notes: 'Added from an uploaded report.', registeredDate: todayLocal(),
     status: 'Active', dob: dob || '', idNumber: '', height: '', weight: '', medicalConditions: '',
     allergies: '', medications: '', dentalRemarks: '', hygieneIndex: '', emergencyContact: '',
     emergencyPhone: '', hospitalName: '', relation
