@@ -1,5 +1,5 @@
 // Shared by scripts/change-key.js and scripts/recover-ids-from-sheet.js.
-// See KEY-RECOVERY.md for when to use each.
+// See docs/KEY-RECOVERY.md for when to use each.
 const fs = require('fs');
 const { parseKey } = require('../../js/server/fieldCrypto');
 

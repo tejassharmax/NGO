@@ -22,7 +22,7 @@
  *
  * READ/WRITE SHAPE
  * `readSnapshot` returns exactly the `{ 'chm-children': '<json string>', ... }`
- * object the existing /api/sync contract uses, so js/storage.js needs no
+ * object the existing /api/sync contract uses, so js/core/storage.js needs no
  * changes. Array order is preserved with a `_seq` field, which is stripped on
  * read and never visible to the client.
  */
@@ -106,7 +106,7 @@ function sanitizeNgoSlug(value) {
     .replace(/[^a-z0-9_-]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '') || 'default-ngo';
 }
 
-/** Email -> authorized_users document ID. Mirrors js/firestore.js. */
+/** Email -> authorized_users document ID. Mirrors js/core/firestore.js. */
 function emailToDocId(email) {
   return String(email || '').trim().toLowerCase().replace(/[@.]/g, '_');
 }

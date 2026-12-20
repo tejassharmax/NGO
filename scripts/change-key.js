@@ -1,5 +1,5 @@
 // Re-encrypt every stored Aadhaar and insurance ID with a new key.
-// Use when the key may have leaked, or to rotate it. See KEY-RECOVERY.md.
+// Use when the key may have leaked, or to rotate it. See docs/KEY-RECOVERY.md.
 //
 //   node scripts/change-key.js --old-key-file <old.txt> --new-key-file <new.txt> [--space <slug>] [--apply]
 //

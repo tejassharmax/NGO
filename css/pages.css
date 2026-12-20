@@ -1896,7 +1896,7 @@
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
 }
 
-/* ── Other test results (js/labResultsForm.js) ── */
+/* ── Other test results (js/reports/labResultsForm.js) ── */
 .lab-results__hint { margin: 0 0 12px; font-size: 12.5px; color: var(--color-text-muted); }
 .lab-results__empty { margin: 4px 0; font-size: 13px; color: var(--color-text-muted); }
 .lab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -1943,7 +1943,7 @@
   .lab-input--range { width: 100%; }
 }
 
-/* ── Ask Ayusha: connect your Gemini (js/geminiConnect.js) ── */
+/* ── Ask Ayusha: connect your Gemini (js/assistant/geminiConnect.js) ── */
 .gemini-card { grid-column: 1 / -1; padding: 18px 20px; border: 1px solid var(--color-border); background: var(--color-bg); border-radius: 8px; }
 .gemini-card__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .gemini-card__head b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--color-text); }
@@ -1971,14 +1971,14 @@
 .ask-setup { text-align: center; }
 .ask-setup__text { margin: 12px auto 18px; max-width: 46ch; color: var(--color-text-muted); font-size: 14px; }
 
-/* Reading failed inside an upload dialog (js/reportReading.js uploadWithReading) */
+/* Reading failed inside an upload dialog (js/reports/reportReading.js uploadWithReading) */
 .reading-error { margin-top: 4px; padding: 12px 14px; border-radius: 8px; border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; font-size: 13px; }
 .reading-error p { margin: 4px 0 10px; }
 .reading-error__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .lab-status--check { background: var(--color-warning-soft); color: var(--color-warning); border: 1px dashed var(--color-warning); cursor: help; }
 
-/* Upload dialogs: full-width fields and the file picker (js/filePicker.js). */
+/* Upload dialogs: full-width fields and the file picker (js/ui/filePicker.js). */
 .upload-form { display: flex; flex-direction: column; gap: 16px; }
 .file-pick { position: relative; }
 .file-pick__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -2004,11 +2004,11 @@
 .file-pick__remove svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .file-pick__error { margin: 0; color: #b91c1c; font-size: 12px; }
 
-/* LOINC code under each blood count field (js/bloodCountLoinc.js). */
+/* LOINC code under each blood count field (js/reports/bloodCountLoinc.js). */
 .clinical-loinc { overflow: hidden; margin-top: 4px; color: var(--color-text-muted); font-size: 12px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .clinical-grid-4 > .clinical-field-group { min-width: 0; }
 
-/* Session timeout warning (js/sessionTimeout.js): same look as the app's dialogs. */
+/* Session timeout warning (js/core/sessionTimeout.js): same look as the app's dialogs. */
 .session-warning { position: fixed; z-index: 130; inset: 0; display: grid; padding: 20px; background: rgb(17 24 39 / 38%); place-items: center; }
 .session-warning__panel { width: min(100%, 420px); padding: 24px; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 22px 60px rgb(17 24 39 / 24%); }
 .session-warning__panel h2 { margin: 0 0 8px; font-size: 20px; }
@@ -2018,7 +2018,7 @@
 
 @media (max-width: 480px) { .session-warning__actions { flex-direction: column-reverse; } .session-warning__actions .button { width: 100%; } }
 
-/* Feedback button (js/feedback.js) */
+/* Feedback button (js/account/feedback.js) */
 .nav-item--button { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .feedback-frame { position: fixed; z-index: 125; inset: 0; display: grid; padding: 20px; background: rgb(17 24 39 / 38%); place-items: center; }
 .feedback-frame__panel { display: flex; flex-direction: column; width: min(100%, 680px); height: min(88vh, 860px); overflow: hidden; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 22px 60px rgb(17 24 39 / 24%); }
@@ -2029,7 +2029,7 @@
 
 @media (max-width: 600px) { .feedback-frame { padding: 0; } .feedback-frame__panel { width: 100%; height: 100%; border-radius: 0; } }
 
-/* "Something broke" notice (js/feedback.js) */
+/* "Something broke" notice (js/account/feedback.js) */
 .error-notice { position: fixed; z-index: 124; top: 14px; right: 0; left: 0; display: flex; margin: 0 auto; gap: 12px; align-items: center; width: min(640px, calc(100vw - 32px)); padding: 12px 12px 12px 16px; color: #7a2e0e; background: #fffaeb; border: 1px solid #fedf89; border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); animation: enter 220ms ease both; }
 .error-notice.is-leaving { opacity: 0; transition: opacity 400ms ease; }
 .error-notice__text { flex: 1; font-size: 13px; line-height: 1.45; }
@@ -2039,7 +2039,7 @@
 
 @media (max-width: 520px) { .error-notice { flex-wrap: wrap; } .error-notice__text { flex-basis: calc(100% - 40px); } }
 
-/* "A new version is ready" (js/appUpdate.js) */
+/* "A new version is ready" (js/core/appUpdate.js) */
 .update-notice { position: fixed; z-index: 123; right: 20px; bottom: 20px; display: flex; gap: 12px; align-items: center; width: min(460px, calc(100vw - 32px)); padding: 12px 12px 12px 16px; color: #12241b; background: #ffffff; border: 1px solid #e4e1d9; border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); animation: enter 220ms ease both; }
 .update-notice__text { flex: 1; font-size: 13px; line-height: 1.45; }
 .update-notice__text b { display: block; color: #12241b; }
@@ -2047,7 +2047,7 @@
 
 @media (max-width: 520px) { .update-notice { right: 16px; bottom: 16px; flex-wrap: wrap; } .update-notice__text { flex-basis: calc(100% - 40px); } }
 
-/* "Recent reports" on the family overview (js/family.js) */
+/* "Recent reports" on the family overview (js/people/family.js) */
 .report-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .report-list__item { display: flex; gap: 14px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--color-border); }
 .report-list__item:last-child { border-bottom: 0; }
@@ -2060,7 +2060,7 @@
 .report-list__status { flex: 0 0 auto; color: var(--color-text-muted); font-size: 12px; }
 .report-list__item .button { flex: 0 0 auto; }
 
-/* ─── Upload several reports (js/batchUpload.js) ─── */
+/* ─── Upload several reports (js/reports/batchUpload.js) ─── */
 .batch-chosen { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .batch-chosen li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 13px; }
 .batch-chosen li span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2080,7 +2080,7 @@
 .batch-row__note { display: block; margin-top: 4px; font-size: 12px; color: var(--color-text-muted); }
 @media (max-width: 560px) { .batch-row__fields, .batch-row__new { grid-template-columns: 1fr; } }
 
-/* ─── First-login choices (js/setupWizard.js) ─── */
+/* ─── First-login choices (js/account/setupWizard.js) ─── */
 .wizard-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .wizard-choice { display: grid; gap: 6px; align-content: start; text-align: left; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); color: var(--color-text); font: inherit; cursor: pointer; text-decoration: none; transition: border-color .15s ease, background-color .15s ease; }
 .wizard-choice:hover, .wizard-choice:focus-visible { border-color: var(--color-primary); background: var(--color-primary-soft, #eef4ef); }
@@ -2090,12 +2090,12 @@
 .wizard-choice__icon svg { width: 22px; height: 22px; }
 @media (max-width: 560px) { .wizard-choices { grid-template-columns: 1fr; } }
 
-/* ─── Your data (js/yourData.js) ─── */
+/* ─── Your data (js/account/yourData.js) ─── */
 .your-data-card__links { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; }
 .your-data-card__links a, .your-data-card__status a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
 .your-data-card__status { margin: 0 0 12px; font-size: 13px; color: var(--color-text-muted); }
 
-/* ─── Invite people (js/invites.js) ─── */
+/* ─── Invite people (js/account/invites.js) ─── */
 .invites-card__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .invites-card__role .select { min-height: 32px; font-size: 13px; padding-top: 4px; padding-bottom: 4px; }
 .invites-card__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -2107,7 +2107,7 @@
 .invites-card__empty { margin: 0; font-size: 13px; color: var(--color-text-muted); }
 @media (max-width: 560px) { .invites-card__row { flex-direction: column; align-items: stretch; } .invites-card__row-actions { justify-content: flex-end; } }
 
-/* ─── Vaccination schedule (js/vaccinePanel.js) ─── */
+/* ─── Vaccination schedule (js/health/vaccinePanel.js) ─── */
 .vax-summary { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 .vax-hint, .vax-source, .vax-disclaimer, .vax-empty { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--color-text-muted); }
 .vax-source a { color: var(--color-primary); }
@@ -2145,7 +2145,7 @@
 .camp__count { font-size: 13px; color: var(--color-text-muted); }
 @media (max-width: 720px) { .camp__shared { grid-template-columns: 1fr; } }
 
-/* ─── Yearly checkup plan (js/checkupPanel.js) ─── */
+/* ─── Yearly checkup plan (js/health/checkupPanel.js) ─── */
 .checkup-plan { display: grid; gap: 8px; margin-bottom: 12px; max-width: 520px; }
 .checkup-plan__row { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 12px; align-items: center; }
 .checkup-plan__on { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }

@@ -38127,7 +38127,7 @@
      * LOINC codes for the blood count fields of the blood test form, so the form
      * shows each field's code the way the "Other test results" table does.
      * The same codes are in js/server/bloodTestRegister.js (BLOOD_COUNT_LOINC),
-     * which writes them to the All Results tab; scripts/test-lab-results-validation.mjs
+     * which writes them to the All Results tab; tests/lab-results-validation.mjs
      * checks the two lists agree. Each code was checked against the NLM LOINC service.
      * The smear fields (platelets adequacy, RBC and WBC morphology) are written
      * notes, not counts, and have no code here.
@@ -38718,7 +38718,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-event-popover-card" role="dialog" aria-modal="true">
         <!-- Banner Header with Aesthetic Image -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png');">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png');">
           <div class="gcal-popover-banner-overlay"></div>
           <div class="gcal-popover-actions">
             <button class="gcal-popover-btn gcal-popover-btn--edit" type="button" data-edit-event-id="${escapeHTML(appt.id)}" title="Edit appointment">
@@ -39104,7 +39104,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-popup-card gcal-clinical-modal-card" role="dialog" aria-modal="true">
         <!-- Banner Header -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 105px; min-height: 105px;">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 105px; min-height: 105px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5; color:#fff; background:rgba(0,0,0,0.3); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer;">
             ${icon('x')}
@@ -39182,7 +39182,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-popup-card gcal-edit-modal-card" role="dialog" aria-modal="true">
         <!-- Header with Banner & Close Button -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 110px;">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 110px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5;">
             ${icon('x')}
@@ -39989,7 +39989,7 @@
      * India's Universal Immunization Programme (UIP) schedule for infants and children,
      * and the date maths that sorts each dose into done, due, overdue or upcoming.
      *
-     * Pure functions, no DOM and no storage, so scripts/test-vaccine-schedule.mjs can run them.
+     * Pure functions, no DOM and no storage, so tests/vaccine-schedule.mjs can run them.
      *
      * SOURCES (fetched and checked dose by dose on 11 Dec 2026):
      *   Ministry of Health and Family Welfare (MoHFW), National Immunization Schedule (NIS):
@@ -40177,7 +40177,7 @@
 
     /**
      * Vaccination schedule on a person's profile (US-FAM-203).
-     * Draws India's UIP schedule (js/vaccineSchedule.js) against the vaccinations already
+     * Draws India's UIP schedule (js/health/vaccineSchedule.js) against the vaccinations already
      * recorded, lets someone mark a dose given, and adds an upcoming dose to Google Calendar.
      *
      * A dose marked given is saved as a normal vaccination appointment (type Vaccination,
@@ -40765,7 +40765,7 @@
      * The admin picks which checkups the home does and how often. From each child's
      * past checkup dates this proposes the year's appointments (proposeYear) and
      * reports done, upcoming and overdue checkups (yearReport). Nothing here
-     * creates anything: js/checkupPanel.js creates appointments only after the
+     * creates anything: js/health/checkupPanel.js creates appointments only after the
      * admin confirms, through the normal appointment save.
      *
      * Dates are 'YYYY-MM-DD' strings in local time.
@@ -40991,7 +40991,7 @@
      * Yearly checkup plan on the Appointments page (US-INST-105), children's homes only.
      *
      * The admin picks which checkups the home does and how often. "Propose this year's
-     * appointments" works out dates from each child's past visits (js/checkupPlan.js) and
+     * appointments" works out dates from each child's past visits (js/health/checkupPlan.js) and
      * shows them in a list; nothing is created until the admin confirms. Confirmed
      * appointments are saved with bookAppointment, the same save the calendar form uses, and
      * each can then be added to Google Calendar with buildGoogleCalendarUrl (a pre-filled
@@ -41224,7 +41224,7 @@
      * Pure rules for the medical camp grid (US-INST-102): one row per child becomes
      * the ordinary growth/checkup record and, when haemoglobin is filled in, the
      * ordinary blood test record. No DOM and no storage here, so a unit test can
-     * run it (scripts/test-camp-mapping.mjs). Saving itself is campEntry.js, which
+     * run it (tests/camp-mapping.mjs). Saving itself is campEntry.js, which
      * hands these records to saveGrowthRecord and saveHealthRecord.
      */
 
@@ -45839,7 +45839,7 @@
     /**
      * printExports.js
      * HTML for three print / "save as PDF" documents. Pure functions: data in, markup out,
-     * no DOM and no storage, so scripts/test-print-exports.mjs can run them.
+     * no DOM and no storage, so tests/print-exports.mjs can run them.
      *   - childProfileHTML     full health profile of one person (US-INST-104)
      *   - emergencyCardHTML    one-page Emergency Health Card (US-FAM-204)
      *   - doctorSummaryHTML    "Share with doctor" summary for a period (US-FAM-206)

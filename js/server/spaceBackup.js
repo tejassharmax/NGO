@@ -27,7 +27,7 @@ const BACKUP_VERSION = 1;
 const APP_TAG = 'ayushaBackup';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/* ─── Pure helpers (unit-tested in scripts/test-space-backup.mjs) ─── */
+/* ─── Pure helpers (unit-tested in tests/space-backup.mjs) ─── */
 
 /** Mask every sensitive ID anywhere in a parsed value, in place. */
 function deepMask(value) {

@@ -1,4 +1,4 @@
-/* Print / save as PDF documents (js/printExports.js, js/printActions.js).
+/* Print / save as PDF documents (js/print/printExports.js, js/print/printActions.js).
    On screen only the period picker shows; #print-sheet exists only while printing. */
 #print-sheet { display: none; }
 
