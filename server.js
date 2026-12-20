@@ -202,7 +202,7 @@ app.get('/js/family-bundle.js', sendPublicFile('js/family-bundle.js'));
 app.get('/js/ui-loader.js', sendPublicFile('js/ui-loader.js'));
 app.get('/js/preload.js', sendPublicFile('js/preload.js'));
 app.get('/home-redirect.js', sendPublicFile('public/home-redirect.js'));
-app.get('/google-logo.png', sendPublicFile('google-logo.png'));
+app.get('/google-logo.png', sendPublicFile('assets/icons/google-logo.png'));
 app.use('/css', express.static(path.join(__dirname, 'css'), { etag: true, setHeaders: noCacheCode }));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), { etag: true }));
 // Report-reading libraries (pdf.js, Tesseract), loaded only when a report is read.
@@ -1080,7 +1080,7 @@ app.post('/api/reveal', requireAuth, revealLimiter, async (req, res) => {
 // backup): nothing existing is overwritten and deleted records are not revived.
 app.post('/api/import', requireAuth, adminOnly, async (req, res) => {
   try {
-    const { validateBackup, planRestore } = await import('./js/backup.js');
+    const { validateBackup, planRestore } = await import('./js/core/backup.js');
     const backup = req.body || {};
     const problem = validateBackup(backup);
     if (problem) return res.status(400).json({ success: false, message: problem });

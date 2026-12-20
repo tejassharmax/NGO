@@ -72,7 +72,7 @@ function finiteOrNull(value) {
 
 /**
  * The test results of one blood or lab report other than the blood count
- * fields (see js/labReportParser.js and the blood test form).
+ * fields (see js/reports/labReportParser.js and the blood test form).
  *   - must be an array of objects; anything else becomes []
  *   - each keeps only name, loinc, loincName, value, unit, refLow, refHigh, refText, flag
  *   - a row without a test name or a value is dropped

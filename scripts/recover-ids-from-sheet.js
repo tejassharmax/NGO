@@ -1,7 +1,7 @@
 // Rebuild Aadhaar and insurance IDs from a space's master directory sheet
 // (Sheet1), encrypting them with the current key. Use when the encryption key
 // is lost: stored IDs can no longer be decrypted, but the sheet holds every
-// full number. See KEY-RECOVERY.md.
+// full number. See docs/KEY-RECOVERY.md.
 //
 //   node scripts/recover-ids-from-sheet.js --space <slug> --key-file <key.txt> [--csv <Sheet1.csv>] [--apply]
 //

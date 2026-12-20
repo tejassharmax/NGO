@@ -1,7 +1,7 @@
 // Chooses which interface this browser loads, before the app starts.
 // Children's homes keep the home interface (js/bundle.js, css/*.css) exactly as before.
 // Family spaces get the new interface (js/family-bundle.js, css/family/*.css).
-// The space type comes from the last sign-in (js/space.js rememberSpaceType); if it was
+// The space type comes from the last sign-in (js/core/space.js rememberSpaceType); if it was
 // wrong, the app reloads once with the right one.
 (function () {
   var t = 'home';
@@ -12,7 +12,7 @@
     t = (!signedIn || localStorage.getItem('ayusha-space-type') === 'family') ? 'family' : 'home';
   } catch (e) { }
   window.__AYUSHA_UI = t;
-  var V = 'f5'; // one version for both interfaces; /api/version reads it from here
+  var V = 'f6'; // one version for both interfaces; /api/version reads it from here
   if (t === 'family') {
     window.__AYUSHA_LEGACY_SERVER = true;
     var links = document.querySelectorAll('link[rel="stylesheet"][href^="css/"]');

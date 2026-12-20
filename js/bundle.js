@@ -37760,7 +37760,7 @@
    * LOINC codes for the blood count fields of the blood test form, so the form
    * shows each field's code the way the "Other test results" table does.
    * The same codes are in js/server/bloodTestRegister.js (BLOOD_COUNT_LOINC),
-   * which writes them to the All Results tab; scripts/test-lab-results-validation.mjs
+   * which writes them to the All Results tab; tests/lab-results-validation.mjs
    * checks the two lists agree. Each code was checked against the NLM LOINC service.
    * The smear fields (platelets adequacy, RBC and WBC morphology) are written
    * notes, not counts, and have no code here.
@@ -38346,7 +38346,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-event-popover-card" role="dialog" aria-modal="true">
         <!-- Banner Header with Aesthetic Image -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png');">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png');">
           <div class="gcal-popover-banner-overlay"></div>
           <div class="gcal-popover-actions">
             <button class="gcal-popover-btn gcal-popover-btn--edit" type="button" data-edit-event-id="${escapeHTML(appt.id)}" title="Edit appointment">
@@ -38738,7 +38738,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-popup-card gcal-clinical-modal-card" role="dialog" aria-modal="true">
         <!-- Banner Header -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 105px; min-height: 105px;">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 105px; min-height: 105px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5; color:#fff; background:rgba(0,0,0,0.3); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer;">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -38816,7 +38816,7 @@
     <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
       <div class="gcal-popup-card gcal-edit-modal-card" role="dialog" aria-modal="true">
         <!-- Header with Banner & Close Button -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/gcal_event_banner.png'); height: 110px;">
+        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 110px;">
           <div class="gcal-popover-banner-overlay"></div>
           <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5;">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
