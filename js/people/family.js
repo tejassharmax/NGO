@@ -135,7 +135,7 @@ export function familyOverviewContent() {
         </a></li>`;
       }).join('')}</ul>`;
 
-  return `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button><a class="button" href="${pagePath('register-child')}">${icon('plus')}Add member</a>`)}
+  return `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Add member</a>`)}
   <div class="stat-grid">
     ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
