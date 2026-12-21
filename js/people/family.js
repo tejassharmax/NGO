@@ -194,15 +194,13 @@ export function familyMembersContent() {
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
+              <button class="icon-button icon-button--small tooltip" data-tooltip="Upload a report" type="button" aria-label="Upload a report for ${escapeHTML(m.name)}" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Edit" type="button" aria-label="Edit ${escapeHTML(m.name)}" data-edit="${escapeHTML(m.id)}">${icon('pencil')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Remove" type="button" aria-label="Remove ${escapeHTML(m.name)}" data-delete="${escapeHTML(m.id)}">${icon('trash')}</button>
             </div>
           </div>
           <p class="member-card__facts">${[m.gender, m.blood ? 'Blood group ' + m.blood : '', `${docsCount} report${docsCount === 1 ? '' : 's'}`].filter(Boolean).map(escapeHTML).join(' · ')}</p>
-          <p style="font-size:12.5px; color:var(--color-text-muted); margin:0 0 14px; min-height:18px;">${escapeHTML(health) || 'No conditions or allergies noted'}</p>
-          <div class="member-card__actions">
-            <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}Upload</button>
-          </div>
+          <p style="font-size:12.5px; color:var(--color-text-muted); margin:0;">${escapeHTML(health) || 'No conditions or allergies noted'}</p>
         </div>
       </article>`;
   }).join('');
