@@ -2347,3 +2347,76 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
   .signin__panel { gap: 28px; }
 }
 .signin__photo img { object-position: 68% 60%; }
+
+/* ---- First-visit tour (js/account/setupWizard.js). Base styles are each scene's last frame,
+   so reduced motion shows the finished step. One loop is 7 s. ---- */
+.modal--tour { width: min(560px, calc(100vw - 32px)); }
+.tour { display: grid; gap: 16px; }
+.tour__screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: #f6f4ef; font-size: 11px; color: #12241b; }
+.tour__screen * { animation-duration: 7s; animation-iteration-count: infinite; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+.tour__bar { display: flex; gap: 5px; height: 22px; padding: 7px 10px; background: #fff; border-bottom: 1px solid var(--color-border); }
+.tour__bar i { width: 8px; height: 8px; border-radius: 50%; background: #e4e1d9; }
+.tour__cursor { position: absolute; z-index: 5; width: 16px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 25%)); }
+.tour__field { display: block; min-height: 22px; margin-top: 3px; padding: 4px 7px; background: #fff; border: 1px solid #d8d4ca; border-radius: 6px; }
+.tour__avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #dfeae2; color: #1b6b47; font-weight: 600; font-size: 10px; }
+.tour small { display: block; color: #6f7c75; font-size: 10px; }
+.tour__toast { position: absolute; right: 12px; bottom: 12px; padding: 7px 11px; color: #fff; background: #12382a; border-radius: 8px; }
+.tour__copy h3 { margin: 4px 0 4px; font-size: 17px; }
+.tour__copy p { margin: 0; color: var(--color-text-muted); font-size: 14px; line-height: 1.5; }
+.tour__count { color: #1b6b47; font-size: 12px; font-weight: 600; }
+.tour__alt { display: inline-block; margin-top: 8px; color: #1b6b47; font-size: 13px; text-decoration: underline; }
+.tour__dots { display: flex; gap: 6px; }
+.tour__dots i { width: 6px; height: 6px; border-radius: 3px; background: #d8d4ca; transition: width .2s; }
+.tour__dots i.is-on { width: 18px; background: #1b6b47; }
+.t1-add, .t1-save, .t2-save, .t3-open { display: inline-block; padding: 5px 10px; color: #fff; background: #1b6b47; border-radius: 6px; font-weight: 600; }
+
+/* 1: add a member */
+.t1-list { position: absolute; inset: 22px 0 0; padding: 14px 16px; }
+.t1-add { position: absolute; top: 10px; right: 14px; animation-name: t-press-18; }
+.t1-row { display: flex; gap: 8px; align-items: center; margin-top: 18px; padding: 8px; background: #fff; border: 1px solid var(--color-border); border-radius: 8px; animation-name: t1-row; }
+.t1-form { position: absolute; top: 18%; left: 22%; width: 56%; display: grid; gap: 7px; padding: 12px; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgb(18 36 27 / 18%); opacity: 0; animation-name: t1-form; }
+.t1-form label { color: #6f7c75; font-size: 10px; }
+.t1-type { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; width: 11.2ch; padding: 0 !important; color: #12241b !important; background: none !important; border-right: 1px solid #12241b; animation-name: t1-type; animation-timing-function: steps(11) !important; }
+.t1-save { justify-self: end; animation-name: t-press-58; }
+.tour__screen--1 .tour__cursor { left: 60%; top: 85%; animation-name: t1-cursor; }
+@keyframes t1-form { 0%, 19% { opacity: 0; transform: scale(.96); } 22%, 60% { opacity: 1; transform: none; } 64%, 100% { opacity: 0; } }
+@keyframes t1-row { 0%, 62% { opacity: 0; transform: translateY(6px); } 68%, 100% { opacity: 1; transform: none; } }
+@keyframes t1-type { 0%, 30% { width: 0; } 48%, 100% { width: 11.2ch; } }
+@keyframes t1-cursor { 0% { left: 60%; top: 85%; } 15% { left: 88%; top: 15%; } 18% { left: 88%; top: 15%; transform: scale(.85); } 20% { transform: none; } 28%, 50% { left: 40%; top: 38%; } 56% { left: 70%; top: 68%; } 58% { transform: scale(.85); } 60%, 100% { left: 70%; top: 68%; transform: none; } }
+@keyframes t-press-18 { 16%, 20% { filter: brightness(1.25); } 0%, 15%, 21%, 100% { filter: none; } }
+@keyframes t-press-58 { 56%, 60% { filter: brightness(1.25); } 0%, 55%, 61%, 100% { filter: none; } }
+
+/* 2: upload a report */
+.t2-drop { position: absolute; top: 30%; left: 8%; width: 38%; height: 48%; display: grid; place-content: center; gap: 8px; text-align: center; color: #6f7c75; border: 1.5px dashed #b9c9bd; border-radius: 10px; animation-name: t2-drop; }
+.t2-bar { width: 90px; height: 4px; overflow: hidden; background: #e4e1d9; border-radius: 2px; }
+.t2-bar i { display: block; width: 100%; height: 100%; background: #1b6b47; animation-name: t2-bar; transform-origin: left; }
+.t2-file { position: absolute; left: 18%; top: 50%; padding: 5px 8px; background: #fff; border: 1px solid var(--color-border); border-radius: 6px; box-shadow: 0 4px 12px rgb(18 36 27 / 12%); opacity: 0; animation-name: t2-file; }
+.t2-values { position: absolute; top: 18%; right: 6%; width: 44%; display: grid; gap: 4px; padding: 10px 12px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; animation-name: t2-values; }
+.t2-values p { display: flex; justify-content: space-between; margin: 0; }
+.t2-values em { font-style: normal; font-weight: 600; padding: 0 4px; border-radius: 3px; animation-name: t2-mark; }
+.t2-save { justify-self: end; margin-top: 4px; animation-name: t-press-72; }
+.t2-toast { animation-name: t2-toast; }
+.tour__screen--2 .tour__cursor { left: 34%; top: 60%; animation-name: t2-cursor; }
+@keyframes t2-file { 0%, 3% { opacity: 0; left: 2%; top: 80%; } 6% { opacity: 1; left: 2%; top: 80%; } 26% { opacity: 1; left: 18%; top: 50%; } 30%, 100% { opacity: 0; left: 18%; top: 50%; } }
+@keyframes t2-drop { 24%, 32% { border-color: #1b6b47; background: #eef4ef; } 0%, 22%, 36%, 100% { border-color: #b9c9bd; background: none; } }
+@keyframes t2-bar { 0%, 30% { transform: scaleX(0); } 48%, 100% { transform: scaleX(1); } }
+@keyframes t2-values { 0%, 48% { opacity: 0; transform: translateX(8px); } 54%, 100% { opacity: 1; transform: none; } }
+@keyframes t2-mark { 0%, 52% { background: #fdeeb2; } 68%, 100% { background: none; } }
+@keyframes t2-toast { 0%, 74% { opacity: 0; transform: translateY(8px); } 78%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes t2-cursor { 0%, 3% { left: 4%; top: 84%; } 26% { left: 20%; top: 54%; } 30%, 52% { left: 34%; top: 60%; } 70% { left: 86%; top: 80%; } 72% { left: 86%; top: 80%; transform: scale(.85); } 74%, 100% { left: 86%; top: 80%; transform: none; } }
+@keyframes t-press-72 { 70%, 74% { filter: brightness(1.25); } 0%, 69%, 75%, 100% { filter: none; } }
+
+/* 3: history and Google Sheets */
+.t3-card { position: absolute; top: 18%; left: 6%; width: 50%; display: grid; gap: 6px; padding: 10px 12px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; }
+.t3-card svg { width: 100%; height: auto; }
+.t3-line { fill: none; stroke: #1b6b47; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 220; animation-name: t3-line; }
+.t3-open { justify-self: start; animation-name: t-press-60; }
+.t3-sheet { position: absolute; top: 14%; right: 5%; width: 36%; display: grid; gap: 3px; padding: 10px; background: #fff; border: 1px solid #b9dbc4; border-top: 4px solid #0f9d58; border-radius: 8px; animation-name: t3-sheet; }
+.t3-sheet p { display: flex; justify-content: space-between; margin: 0; padding: 3px 0; border-bottom: 1px solid #eee; }
+.tour__screen--3 .tour__cursor { left: 18%; top: 84%; animation-name: t3-cursor; }
+@keyframes t3-line { 0%, 5% { stroke-dashoffset: 220; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes t3-sheet { 0%, 61% { opacity: 0; transform: translateX(12px); } 68%, 100% { opacity: 1; transform: none; } }
+@keyframes t3-cursor { 0%, 40% { left: 40%; top: 86%; } 56% { left: 20%; top: 80%; } 60% { left: 20%; top: 80%; transform: scale(.85); } 62%, 100% { left: 20%; top: 80%; transform: none; } }
+@keyframes t-press-60 { 58%, 62% { filter: brightness(1.25); } 0%, 57%, 63%, 100% { filter: none; } }
+
+@media (prefers-reduced-motion: reduce) { .tour__screen * { animation: none !important; } .tour__cursor { display: none; } }
