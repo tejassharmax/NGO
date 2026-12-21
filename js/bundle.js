@@ -38861,7 +38861,7 @@
       const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
       return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
-    <div class="clinical-section-card" style="margin-bottom: 24px;">
+    <div class="clinical-section-card clinical-section-card--checkup">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Checkup</span>
@@ -38940,15 +38940,11 @@
     </div>
 
     <!-- SECTION 2: BLOOD TEST REPORT -->
-    <div class="clinical-section-card">
+    <div class="clinical-section-card clinical-section-card--blood">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Blood test</span>
         </div>
-        <span class="clinical-sync-badge" style="background:#fee2e2; color:#b91c1c;">
-          ${icon('clipboard')}
-          Syncs to Sheet Row 19
-        </span>
       </div>
 
       <div class="clinical-grid-4">
@@ -40552,7 +40548,7 @@
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar$1(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight: 600; margin:0;">${escapeHTML$1(m.name)}</h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML$1(m.name)}${icon('eye')}</a></h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML$1(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
@@ -40563,7 +40559,6 @@
           <p class="member-card__facts">${[m.gender, m.blood ? 'Blood group ' + m.blood : '', `${docsCount} report${docsCount === 1 ? '' : 's'}`].filter(Boolean).map(escapeHTML$1).join(' · ')}</p>
           <p style="font-size:12.5px; color:var(--color-text-muted); margin:0 0 14px; min-height:18px;">${escapeHTML$1(health) || 'No conditions or allergies noted'}</p>
           <div class="member-card__actions">
-            <a class="button button--sm" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">Open profile</a>
             <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML$1(m.name)}">${icon('upload')}Upload</button>
           </div>
         </div>

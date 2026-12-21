@@ -714,7 +714,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
   const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
   return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
-    <div class="clinical-section-card" style="margin-bottom: 24px;">
+    <div class="clinical-section-card clinical-section-card--checkup">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Checkup</span>
@@ -793,15 +793,11 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
     </div>
 
     <!-- SECTION 2: BLOOD TEST REPORT -->
-    <div class="clinical-section-card">
+    <div class="clinical-section-card clinical-section-card--blood">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Blood test</span>
         </div>
-        <span class="clinical-sync-badge" style="background:#fee2e2; color:#b91c1c;">
-          ${icon('clipboard')}
-          Syncs to Sheet Row 19
-        </span>
       </div>
 
       <div class="clinical-grid-4">

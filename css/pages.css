@@ -2420,3 +2420,15 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 @keyframes t-press-60 { 58%, 62% { filter: brightness(1.25); } 0%, 57%, 63%, 100% { filter: none; } }
 
 @media (prefers-reduced-motion: reduce) { .tour__screen * { animation: none !important; } .tour__cursor { display: none; } }
+
+/* Checkup and blood test sit on their own tinted panels, so they read as two records */
+.clinical-section-card--checkup, .clinical-section-card--blood { padding: 16px !important; border: 0 !important; border-radius: 12px !important; }
+.clinical-section-card--checkup { background: #f3f7f4 !important; }
+.clinical-section-card--blood { margin-top: 16px; padding-top: 16px !important; background: #faf6ef !important; }
+.clinical-section-card--checkup .clinical-section-title, .clinical-section-card--blood .clinical-section-title { color: #12382a; }
+/* One icon colour across the dashboard */
+.report-list__icon { color: #1b6b47; background: #eef4ef; }
+.member-card__name { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.member-card__name svg { width: 15px; height: 15px; color: var(--color-text-muted); }
+.member-card__name:hover { color: #1b6b47; text-decoration: underline; }
+.member-card__name:hover svg { color: #1b6b47; }

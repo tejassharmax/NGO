@@ -192,7 +192,7 @@ export function familyMembersContent() {
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight: 600; margin:0;">${escapeHTML(m.name)}</h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML(m.name)}${icon('eye')}</a></h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
@@ -203,7 +203,6 @@ export function familyMembersContent() {
           <p class="member-card__facts">${[m.gender, m.blood ? 'Blood group ' + m.blood : '', `${docsCount} report${docsCount === 1 ? '' : 's'}`].filter(Boolean).map(escapeHTML).join(' · ')}</p>
           <p style="font-size:12.5px; color:var(--color-text-muted); margin:0 0 14px; min-height:18px;">${escapeHTML(health) || 'No conditions or allergies noted'}</p>
           <div class="member-card__actions">
-            <a class="button button--sm" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">Open profile</a>
             <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}Upload</button>
           </div>
         </div>
