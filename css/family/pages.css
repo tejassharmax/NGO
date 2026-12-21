@@ -2456,8 +2456,8 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 
 /* Figure cards: icon on the left, label and number beside it */
 .stat-card, .stat-card[class*="stat-card--"] { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 12px; text-align: left !important; }
-.stat-card__glyph { display: grid; flex: none; place-items: center; width: 36px; height: 36px; color: #1b6b47; background: #eef4ef; border-radius: 10px; }
-.stat-card__glyph svg { width: 18px; height: 18px; }
+.stat-card__glyph { display: grid; flex: none; place-items: center; width: 44px; height: 44px; color: #1b6b47; background: #eef4ef; border-radius: 12px; }
+.stat-card__glyph svg { width: 22px; height: 22px; }
 .stat-card__text { display: grid; gap: 2px; min-width: 0; }
 .stat-card__label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-card__number { font-size: 22px !important; line-height: 1.1; }
