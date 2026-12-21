@@ -47269,7 +47269,7 @@
      * The first thing a new family sees on the dashboard (US-ONB-602): a short tour
      * of three steps, each a small screen where a cursor does the step, so it is
      * clear what to do first. Shown while the space has no members and no reports,
-     * once per device. Its last step opens the upload or the add-member form.
+     * once per device, or whenever the address has ?tour. Its last step opens the upload or the add-member form.
      */
 
 
@@ -47320,7 +47320,9 @@
      * @param {{members: number, reports: number, openUpload: () => void}} state
      */
     function maybeShowSetupWizard({ members, reports, openUpload }) {
-      if (members > 0 || reports > 0 || closedBefore()) return;
+      // ?tour in the address shows it again, for demos.
+      const asked = /[?&]tour\b/.test(window.location.search);
+      if (!asked && (members > 0 || reports > 0 || closedBefore())) return;
       if (document.querySelector('.modal')) return;
       remember();
       let step = 0;
