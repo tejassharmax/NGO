@@ -38861,7 +38861,7 @@
       const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
       return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
-    <div class="clinical-section-card" style="margin-bottom: 24px;">
+    <div class="clinical-section-card clinical-section-card--checkup">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Checkup</span>
@@ -38940,15 +38940,11 @@
     </div>
 
     <!-- SECTION 2: BLOOD TEST REPORT -->
-    <div class="clinical-section-card">
+    <div class="clinical-section-card clinical-section-card--blood">
       <div class="clinical-section-header">
         <div class="clinical-section-title">
           <span>Blood test</span>
         </div>
-        <span class="clinical-sync-badge" style="background:#fee2e2; color:#b91c1c;">
-          ${icon('clipboard')}
-          Syncs to Sheet Row 19
-        </span>
       </div>
 
       <div class="clinical-grid-4">
@@ -40552,7 +40548,7 @@
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar$1(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight: 600; margin:0;">${escapeHTML$1(m.name)}</h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML$1(m.name)}${icon('eye')}</a></h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML$1(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
@@ -40563,7 +40559,6 @@
           <p class="member-card__facts">${[m.gender, m.blood ? 'Blood group ' + m.blood : '', `${docsCount} report${docsCount === 1 ? '' : 's'}`].filter(Boolean).map(escapeHTML$1).join(' · ')}</p>
           <p style="font-size:12.5px; color:var(--color-text-muted); margin:0 0 14px; min-height:18px;">${escapeHTML$1(health) || 'No conditions or allergies noted'}</p>
           <div class="member-card__actions">
-            <a class="button button--sm" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">Open profile</a>
             <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML$1(m.name)}">${icon('upload')}Upload</button>
           </div>
         </div>
@@ -47266,16 +47261,47 @@
 
     /**
      * setupWizard.js
-     * The first thing a new family sees (US-ONB-602): two ways to start, add the
-     * family yourself or upload reports and let the app add the people from them.
-     *
-     * Shown on the family home page while the space has no members and no
-     * reports, until it is closed once on this device. The home page's own empty
-     * state offers the same two buttons, so closing it loses nothing.
+     * The first thing a new family sees on the dashboard (US-ONB-602): a short tour
+     * of three steps, each a small screen where a cursor does the step, so it is
+     * clear what to do first. Shown while the space has no members and no reports,
+     * once per device, or whenever the address has ?tour. Its last step opens the upload or the add-member form.
      */
 
 
     const KEY = 'ayusha_setup_wizard_closed';
+
+    const cursor = '<svg class="tour__cursor" viewBox="0 0 20 24" aria-hidden="true"><path d="M2 1.5v18.2l4.6-4.4 3 6.8 3.1-1.4-3-6.6h6.4z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    const win = (inner, n) => `<div class="tour__screen tour__screen--${n}" aria-hidden="true"><div class="tour__bar"><i></i><i></i><i></i></div>${inner}${cursor}</div>`;
+
+    const STEPS = [
+      {
+        title: 'Add your family',
+        text: 'Start with yourself, then parents, a spouse or children. Each person gets their own health record.',
+        screen: win(`
+      <div class="t1-list"><b>Family members</b><span class="t1-add">+ Add member</span>
+        <div class="t1-row"><span class="tour__avatar">MJ</span><div><b>Meera Joshi</b><small>Mother · 64 yrs</small></div></div></div>
+      <div class="t1-form"><b>New family member</b><label>Name<span class="tour__field"><span class="t1-type">Meera Joshi</span></span></label>
+        <label>Relation<span class="tour__field">Mother</span></label><span class="t1-save">Save</span></div>`, 1)
+      },
+      {
+        title: 'Upload a report',
+        text: 'Add a PDF or a phone photo of a lab report. Ayusha reads the values, you check them, and they are saved.',
+        screen: win(`
+      <div class="t2-drop"><span>Drop reports here</span><div class="t2-bar"><i></i></div></div>
+      <span class="t2-file">CBC_report.pdf</span>
+      <div class="t2-values"><b>Read from the report</b><p>Haemoglobin <em>11.2 g/dL</em></p><p>WBC <em>7,400 /µL</em></p><p>Platelets <em>1.45 lakh</em></p><span class="t2-save">Save</span></div>
+      <span class="tour__toast t2-toast">Saved to Meera's record</span>`, 2)
+      },
+      {
+        title: 'Follow the history',
+        text: 'Every report and checkup builds up the history, and a copy goes to your own Google Sheet.',
+        screen: win(`
+      <div class="t3-card"><b>Meera Joshi · Haemoglobin</b>
+        <svg viewBox="0 0 200 70"><path class="t3-line" d="M6 52 L56 40 L106 46 L156 26 L194 18"/></svg>
+        <span class="t3-open">Open Google Sheet</span></div>
+      <div class="t3-sheet"><b>Blood Test Reports</b><p><span>02 Dec</span><span>11.2</span></p><p><span>14 Aug</span><span>10.6</span></p><p><span>03 Mar</span><span>10.1</span></p></div>`, 3)
+      }
+    ];
 
     function closedBefore() {
       try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
@@ -47289,36 +47315,39 @@
      * @param {{members: number, reports: number, openUpload: () => void}} state
      */
     function maybeShowSetupWizard({ members, reports, openUpload }) {
-      if (members > 0 || reports > 0 || closedBefore()) return;
+      // ?tour in the address shows it again, for demos.
+      const asked = /[?&]tour\b/.test(window.location.search);
+      if (!asked && (members > 0 || reports > 0 || closedBefore())) return;
       if (document.querySelector('.modal')) return;
       remember();
+      let step = 0;
       modal({
         title: 'Welcome to Ayusha Health',
-        body: `
-      <p style="font-size:14px; color:var(--color-text-muted); margin:0 0 16px;">Keep your family's lab reports, checkups and appointments in one place. How would you like to start?</p>
-      <div class="wizard-choices">
-        <button type="button" class="wizard-choice" data-wizard-upload>
-          <span class="wizard-choice__icon">${icon('upload')}</span>
-          <b>Upload reports</b>
-          <span>Add several PDFs or photos. The app reads whose they are and adds those people for you to check.</span>
-        </button>
-        <a class="wizard-choice" href="${pagePath('register-child')}" data-wizard-add>
-          <span class="wizard-choice__icon">${icon('users')}</span>
-          <b>Add family members</b>
-          <span>Start with yourself, then parents, a spouse or children.</span>
-        </a>
-      </div>`,
-        confirmText: 'Later',
-        onConfirm: () => true
+        body: '<div class="tour" data-tour></div>',
+        confirmText: 'Next',
+        onConfirm: () => {
+          if (step < STEPS.length - 1) { show(step + 1); return false; }
+          closeModal();
+          openUpload();
+          return false;
+        }
       });
-      const dialog = document.querySelector('.wizard-choices')?.closest('.modal');
-      // "Later" is the only way out it needs; Cancel would say the same thing.
-      dialog?.querySelector('.modal__footer [data-modal-close]')?.remove();
-      dialog?.querySelector('[data-wizard-upload]')?.addEventListener('click', () => {
-        closeModal();
-        openUpload();
-      });
-      dialog?.querySelector('[data-wizard-add]')?.addEventListener('click', () => closeModal());
+      const dialog = document.querySelector('[data-tour]').closest('.modal');
+      dialog.classList.add('modal--tour');
+      const skip = dialog.querySelector('.modal__footer [data-modal-close]');
+      const next = dialog.querySelector('[data-modal-confirm]');
+      function show(n) {
+        step = n;
+        const s = STEPS[n];
+        dialog.querySelector('[data-tour]').innerHTML = `${s.screen}
+      <div class="tour__copy"><span class="tour__count">Step ${n + 1} of ${STEPS.length}</span><h3>${s.title}</h3><p>${s.text}</p>
+      ${n === STEPS.length - 1 ? `<a class="tour__alt" href="${pagePath('register-child')}">Or add a family member first</a>` : ''}</div>
+      <div class="tour__dots">${STEPS.map((_, i) => `<i class="${i === n ? 'is-on' : ''}"></i>`).join('')}</div>`;
+        dialog.querySelector('.tour__alt')?.addEventListener('click', () => closeModal());
+        next.textContent = n === STEPS.length - 1 ? 'Upload reports' : 'Next';
+        skip.textContent = n === STEPS.length - 1 ? 'Later' : 'Skip';
+      }
+      show(0);
     }
 
     /** Several reports at once, for a family (batchUpload.js). */
