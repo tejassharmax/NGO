@@ -10,10 +10,11 @@ export const heading = (title, description, actions) => `<div class="page-headin
 
 export const statCard = (label, value, glyph, color = 'blue') => `
   <article class="stat-card stat-card--${color}">
-    <div class="stat-card__top">
-      <span class="stat-card__label" title="${escapeHTML(label)}">${glyph ? icon(glyph) : ''}${label}</span>
+    ${glyph ? `<span class="stat-card__glyph">${icon(glyph)}</span>` : ''}
+    <div class="stat-card__text">
+      <span class="stat-card__label" title="${escapeHTML(label)}">${label}</span>
+      <div class="stat-card__number">${value}</div>
     </div>
-    <div class="stat-card__number">${value}</div>
   </article>
 `;
 

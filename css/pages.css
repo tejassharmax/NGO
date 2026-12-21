@@ -2453,3 +2453,25 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 [data-delete-clinical-item]:hover { color: #b42318 !important; background: #fbeceb !important; }
 /* Add or edit a person: the heading with Save stays in view while the form scrolls */
 .page-heading:has(button[form="child-form"]) { position: sticky; top: 72px; z-index: 20; margin: 0 -8px 24px; padding: 12px 8px; background: var(--color-bg, #f6f4ef); border-bottom: 1px solid transparent; }
+
+/* Figure cards: icon on the left, label and number beside it */
+.stat-card, .stat-card[class*="stat-card--"] { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important; gap: 12px; text-align: left !important; }
+.stat-card__glyph { display: grid; flex: none; place-items: center; width: 36px; height: 36px; color: #1b6b47; background: #eef4ef; border-radius: 10px; }
+.stat-card__glyph svg { width: 18px; height: 18px; }
+.stat-card__text { display: grid; gap: 2px; min-width: 0; }
+.stat-card__label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-card__number { font-size: 22px !important; line-height: 1.1; }
+
+/* Tour: quicker loop */
+.tour__screen * { animation-duration: 4.2s !important; }
+/* 4: book a visit */
+.t4-cal { position: absolute; top: 16%; left: 6%; width: 52%; padding: 10px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; }
+.t4-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 6px; }
+.t4-grid span { padding: 3px 0; text-align: center; border-radius: 4px; }
+.t4-day { animation-name: t4-day; background: #1b6b47; color: #fff; }
+.t4-chip { position: absolute; top: 30%; right: 6%; padding: 8px 10px; background: #fff; border: 1px solid var(--color-border); border-left: 0; border-radius: 8px; box-shadow: 0 6px 18px rgb(18 36 27 / 12%); animation-name: t4-chip; }
+.t4-toast { animation-name: t2-toast; }
+.tour__screen--4 .tour__cursor { left: 31%; top: 62%; animation-name: t4-cursor; }
+@keyframes t4-day { 0%, 34% { background: none; color: inherit; } 38%, 100% { background: #1b6b47; color: #fff; } }
+@keyframes t4-chip { 0%, 40% { opacity: 0; transform: translateY(6px); } 48%, 100% { opacity: 1; transform: none; } }
+@keyframes t4-cursor { 0% { left: 70%; top: 85%; } 32% { left: 31%; top: 62%; } 35% { left: 31%; top: 62%; transform: scale(.85); } 38%, 100% { left: 31%; top: 62%; transform: none; } }

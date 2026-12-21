@@ -39403,10 +39403,11 @@
 
     const statCard = (label, value, glyph, color = 'blue') => `
   <article class="stat-card stat-card--${color}">
-    <div class="stat-card__top">
-      <span class="stat-card__label" title="${escapeHTML$1(label)}">${glyph ? icon(glyph) : ''}${label}</span>
+    ${glyph ? `<span class="stat-card__glyph">${icon(glyph)}</span>` : ''}
+    <div class="stat-card__text">
+      <span class="stat-card__label" title="${escapeHTML$1(label)}">${label}</span>
+      <div class="stat-card__number">${value}</div>
     </div>
-    <div class="stat-card__number">${value}</div>
   </article>
 `;
 
@@ -47289,6 +47290,14 @@
       <span class="tour__toast t2-toast">Saved to Meera's record</span>`, 2)
       },
       {
+        title: 'Book a visit',
+        text: 'Pick a date for a doctor visit or a test. It goes into your Google Calendar with a reminder.',
+        screen: win(`
+      <div class="t4-cal"><b>December</b><div class="t4-grid">${Array.from({ length: 21 }, (_, i) => `<span class="${i === 11 ? 't4-day' : ''}">${i + 8}</span>`).join('')}</div></div>
+      <div class="t4-chip">Dr. Mehta · 19 Dec, 10:30</div>
+      <span class="tour__toast t4-toast">Added to Google Calendar</span>`, 4)
+      },
+      {
         title: 'Follow the history',
         text: 'Every report and checkup builds up the history, and a copy goes to your own Google Sheet.',
         screen: win(`
@@ -47313,6 +47322,8 @@
     function maybeShowSetupWizard({ members, reports, openUpload }) {
       // ?tour in the address shows it again, for demos.
       const asked = /[?&]tour\b/.test(window.location.search);
+      // Shown once: the ?tour is taken out of the address so a later dashboard visit does not reopen it.
+      if (asked) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       if (!asked && (members > 0 || reports > 0 || closedBefore())) return;
       if (document.querySelector('.modal')) return;
       remember();
