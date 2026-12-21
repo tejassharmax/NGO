@@ -2451,3 +2451,5 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .document-grid > .card { margin: 0 !important; }
 [data-delete-clinical-item] { color: var(--color-text-muted) !important; background: none !important; border-color: transparent !important; }
 [data-delete-clinical-item]:hover { color: #b42318 !important; background: #fbeceb !important; }
+/* Add or edit a person: the heading with Save stays in view while the form scrolls */
+.page-heading:has(button[form="child-form"]) { position: sticky; top: 72px; z-index: 20; margin: 0 -8px 24px; padding: 12px 8px; background: var(--color-bg, #f6f4ef); border-bottom: 1px solid transparent; }

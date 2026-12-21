@@ -8,7 +8,7 @@
 /* Global container constraints to eliminate horizontal overflow on small devices */
 html, body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip; /* clip, not hidden: hidden makes the body a scroll box and breaks sticky headers */
 }
 
 /* Ensure all images and tables never blow out their parent containers */
