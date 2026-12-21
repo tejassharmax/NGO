@@ -32,8 +32,8 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
   ` : allClinicalHistory.map(item => {
     const isCheckup = item.entryType === 'checkup';
     const typeBadge = isCheckup
-      ? `<span class="badge badge--blue" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;">${icon('activity')} ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
-      : `<span class="badge badge--danger" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> ${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
+      ? `<span class="entry-tag">${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
+      : `<span class="entry-tag entry-tag--blood">${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
 
     const summaryHTML = isCheckup
       ? `<span>${[
