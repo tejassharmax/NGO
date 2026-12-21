@@ -39404,7 +39404,7 @@
     const statCard = (label, value, glyph, color = 'blue') => `
   <article class="stat-card stat-card--${color}">
     <div class="stat-card__top">
-      <span class="stat-card__label" title="${escapeHTML$1(label)}">${label}</span>
+      <span class="stat-card__label" title="${escapeHTML$1(label)}">${glyph ? icon(glyph) : ''}${label}</span>
     </div>
     <div class="stat-card__number">${value}</div>
   </article>
@@ -39701,8 +39701,8 @@
   ` : allClinicalHistory.map(item => {
         const isCheckup = item.entryType === 'checkup';
         const typeBadge = isCheckup
-          ? `<span class="badge badge--blue" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;">${icon('activity')} ${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
-          : `<span class="badge badge--danger" style="font-size: 12px; display:inline-flex; align-items:center; gap:4px;"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg> ${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
+          ? `<span class="entry-tag">${family ? 'Checkup' : 'Routine Checkup (Row 3)'}</span>`
+          : `<span class="entry-tag entry-tag--blood">${family ? 'Blood test' : 'Blood Test (Row 19)'}</span>`;
 
         const summaryHTML = isCheckup
           ? `<span>${[
@@ -40417,22 +40417,20 @@
     function documentCard(doc) {
       const inDrive = !!doc.driveUrl;
       return `
-    <article class="card document-card" style="position:relative;">
-      <button class="icon-button tooltip" data-tooltip="Delete document" type="button" data-delete-doc-id="${escapeHTML$1(doc.id || '')}" style="position:absolute; top:8px; right:8px; width:26px; height:26px; min-width:26px; padding:0; border-radius:50%; background:rgba(255,255,255,0.9); border:1px solid rgba(220,38,38,0.25); color:#dc2626; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2;">
-        ${icon('trash')}
-      </button>
-      <div class="document-card__body" style="padding:16px;">
-        <h3 style="font-size:14px; font-weight:600; margin:0 0 8px; padding-right:28px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML$1(doc.name || doc.title || 'Report')}</h3>
-        <div class="detail-list detail-list--single" style="font-size:13px;">
-          <div class="detail-row"><span>Type</span><b>${escapeHTML$1(doc.docType || doc.category || 'Report')}</b></div>
-          <div class="detail-row"><span>Added</span><b>${escapeHTML$1(doc.uploadDate || formatDate(doc.timestamp) || 'Recently')}</b></div>
-        </div>
-        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-          ${inDrive
-            ? `<a class="button button--sm button--primary" href="${escapeHTML$1(doc.driveUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:6px;">${icon('external')} Open in Drive</a>`
-            : `<span class="badge" style="background:#f1f3f4; color:#5f6368; border:1px solid #dadce0;">Not in Drive yet</span>`}
-          ${!inDrive && (doc.fileData || doc.image) ? `<button class="button button--sm button--ghost" type="button" data-sync-doc-id="${escapeHTML$1(doc.id)}" style="display:inline-flex; align-items:center; gap:6px;">${icon('refresh')} Save to Drive</button>` : ''}
-        </div>
+    <article class="card document-card doc-card">
+      <div class="doc-card__head">
+        <h3>${escapeHTML$1(doc.name || doc.title || 'Report')}</h3>
+        <button class="icon-button icon-button--small tooltip doc-card__delete" data-tooltip="Delete" type="button" aria-label="Delete ${escapeHTML$1(doc.name || 'report')}" data-delete-doc-id="${escapeHTML$1(doc.id || '')}">${icon('trash')}</button>
+      </div>
+      <div class="detail-list detail-list--single">
+        <div class="detail-row"><span>Type</span><b>${escapeHTML$1(doc.docType || doc.category || 'Report')}</b></div>
+        <div class="detail-row"><span>Added</span><b>${escapeHTML$1(doc.uploadDate || formatDate(doc.timestamp) || 'Recently')}</b></div>
+      </div>
+      <div class="doc-card__foot">
+        ${inDrive
+          ? `<a class="button button--sm" href="${escapeHTML$1(doc.driveUrl)}" target="_blank" rel="noopener noreferrer">${icon('external')}Open in Drive</a>`
+          : `<span class="doc-card__status">Not in Drive yet</span>`}
+        ${!inDrive && (doc.fileData || doc.image) ? `<button class="button button--sm" type="button" data-sync-doc-id="${escapeHTML$1(doc.id)}">${icon('refresh')}Save to Drive</button>` : ''}
       </div>
     </article>`;
     }

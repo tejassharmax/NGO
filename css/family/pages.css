@@ -2432,3 +2432,22 @@ tr:hover .table-person__name [data-open-child-sheet], tr:hover .drag-handle, th:
 .member-card__name svg { width: 15px; height: 15px; color: var(--color-text-muted); }
 .member-card__name:hover { color: #1b6b47; text-decoration: underline; }
 .member-card__name:hover svg { color: #1b6b47; }
+
+/* Entry type in the history table: plain text tags, no colour coding */
+.entry-tag { display: inline-block; padding: 2px 8px; color: #12382a; background: #eef1ee; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.entry-tag--blood { background: #f4efe6; }
+/* Figure cards: a small icon before each label, one colour */
+.stat-card__label { display: inline-flex; align-items: center; gap: 6px; }
+.stat-card__label svg { width: 14px; height: 14px; color: #56635b; }
+/* Report cards: equal height, aligned, quiet delete */
+.doc-card { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; }
+.doc-card:hover { transform: none !important; }
+.doc-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.doc-card__head h3 { margin: 0; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
+.doc-card__delete { flex: none; color: var(--color-text-muted); background: none; border: 0; }
+.doc-card__delete:hover { color: #b42318; background: #fbeceb; }
+.doc-card__foot { display: flex; align-items: center; gap: 12px; margin-top: auto; min-height: 32px; }
+.doc-card__status { color: var(--color-text-muted); font-size: 13px; }
+.document-grid > .card { margin: 0 !important; }
+[data-delete-clinical-item] { color: var(--color-text-muted) !important; background: none !important; border-color: transparent !important; }
+[data-delete-clinical-item]:hover { color: #b42318 !important; background: #fbeceb !important; }
