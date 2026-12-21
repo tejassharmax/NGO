@@ -139,8 +139,8 @@ export function familyOverviewContent() {
   <div class="stat-grid">
     ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
-    ${statCard('Upcoming visits', upcoming.length.toLocaleString(), 'calendar', 'amber')}
-    ${statCard('Checkups & tests', checkups.toLocaleString(), 'heartPulse', 'violet')}
+    ${statCard('Upcoming appointments', upcoming.length.toLocaleString(), 'calendar', 'amber')}
+    ${statCard('Checkups & tests done', checkups.toLocaleString(), 'heartPulse', 'violet')}
   </div>
   <section class="card">
     <header class="card__header"><div><h2 class="card__title">Family members</h2></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>

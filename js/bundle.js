@@ -40492,8 +40492,8 @@
   <div class="stat-grid">
     ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
-    ${statCard('Upcoming visits', upcoming.length.toLocaleString(), 'calendar', 'amber')}
-    ${statCard('Checkups & tests', checkups.toLocaleString(), 'heartPulse', 'violet')}
+    ${statCard('Upcoming appointments', upcoming.length.toLocaleString(), 'calendar', 'amber')}
+    ${statCard('Checkups & tests done', checkups.toLocaleString(), 'heartPulse', 'violet')}
   </div>
   <section class="card">
     <header class="card__header"><div><h2 class="card__title">Family members</h2></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
@@ -42614,8 +42614,9 @@
       now.getMonth();
       now.getDate();
       const appointments = getAppointments();
-      const upcomingCount = appointments.filter(a => a.status === 'Upcoming').length;
-      const completedCount = appointments.filter(a => a.status === 'Completed').length;
+      // Status comes from the date (computeAppointmentStatus), so past visits count as completed.
+      const upcomingCount = appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming').length;
+      const completedCount = appointments.filter(a => computeAppointmentStatus(a) === 'Completed').length;
 
       // All appointments list sorted by date
       const allApptsHTML = appointments.length === 0

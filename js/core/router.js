@@ -1173,8 +1173,9 @@ export function appointmentsPage() {
   const month = now.getMonth();
   const today = now.getDate();
   const appointments = getAppointments();
-  const upcomingCount = appointments.filter(a => a.status === 'Upcoming').length;
-  const completedCount = appointments.filter(a => a.status === 'Completed').length;
+  // Status comes from the date (computeAppointmentStatus), so past visits count as completed.
+  const upcomingCount = appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming').length;
+  const completedCount = appointments.filter(a => computeAppointmentStatus(a) === 'Completed').length;
 
   // All appointments list sorted by date
   const allApptsHTML = appointments.length === 0
