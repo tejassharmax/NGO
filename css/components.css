@@ -562,3 +562,4 @@ tr.drag-flash {
 .who-growth__point { fill: var(--color-primary); stroke: var(--color-surface); stroke-width: 2; }
 .brand-icon { stroke: none !important; stroke-width: 0 !important; width: 14px; height: auto; flex: none; }
 svg.brand-icon path { stroke: none !important; }
+.toast--error .toast__icon { color: #b42318; background: #fbeceb; }

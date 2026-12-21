@@ -34699,14 +34699,14 @@
       }, 250);
     }
 
-    function toast(title, message = 'Your changes have been saved.') {
+    function toast(title, message = 'Your changes have been saved.', type = '') {
       const root = document.querySelector('#toast-root');
       if (!root) return;
       const safeTitle = escapeHTML$1(title);
       const safeMsg = escapeHTML$1(message);
       const element = document.createElement('div');
-      element.className = 'toast';
-      element.innerHTML = `<span class="toast__icon">${icon('check')}</span><div><div class="toast__title">${safeTitle}</div><div class="toast__message">${safeMsg}</div></div><button class="icon-button icon-button--small" type="button" aria-label="Dismiss notification">${icon('x')}</button>`;
+      element.className = type === 'error' ? 'toast toast--error' : 'toast';
+      element.innerHTML = `<span class="toast__icon">${icon(type === 'error' ? 'alertCircle' : 'check')}</span><div><div class="toast__title">${safeTitle}</div><div class="toast__message">${safeMsg}</div></div><button class="icon-button icon-button--small" type="button" aria-label="Dismiss notification">${icon('x')}</button>`;
       root.append(element);
       const remove = () => element.remove();
       element.querySelector('button').addEventListener('click', remove);
@@ -35614,11 +35614,7 @@
       return JSON.parse(records.getItem(DOCS_KEY) || '[]');
     }
 
-    /** The server cannot store a longer file inside a record (Firestore's 1 MB limit); it has to go to Drive. */
-    const MAX_INLINE_FILE = 900000;
-
     function addUploadedDoc(docName, childName, fileData, status = 'Verified', docType = 'Medical report', childId = null, driveFileId = null, driveUrl = null) {
-      if (fileData && fileData.length > MAX_INLINE_FILE) throw new Error('File too large to keep in the record');
       const docs = getUploadedDocs();
       const newDoc = {
         id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -35628,7 +35624,7 @@
         childId: childId,
         docType: docType,
         category: docType,
-        meta: fileData ? `File · ${Math.round(fileData.length * 0.75 / 1024)} KB` : 'No file',
+        meta: 'No file',
         status: status,
         image: fileData,
         fileData: fileData,
@@ -43593,7 +43589,7 @@
     function done(name, kind, signInAgain) {
       forgetCode();
       closeModal();
-      toast(kind === 'join' ? `You joined ${name}` : 'Your space is ready', 'Signing you in…');
+      toast(kind === 'join' ? `You joined ${name}` : 'Your space is ready', 'Signing you in…', 'success');
       window.setTimeout(signInAgain, 600);
     }
 
@@ -45687,7 +45683,7 @@
       let failed = 0;
 
       if (showToasts) {
-        toast('Google Drive Auto-Sync', `Syncing ${unsynced.length} pending document(s) to Drive...`);
+        toast('Google Drive Auto-Sync', `Syncing ${unsynced.length} pending document(s) to Drive...`, 'info');
       }
 
       for (const doc of unsynced) {
@@ -45708,7 +45704,7 @@
 
       if (synced > 0) {
         if (showToasts) {
-          toast('Google Drive Synced', `Successfully backed up ${synced} document(s) to Google Drive.`);
+          toast('Google Drive Synced', `Successfully backed up ${synced} document(s) to Google Drive.`, 'success');
         }
         window.dispatchEvent(new CustomEvent('chm-docs-synced', { detail: { synced, failed } }));
       }
@@ -47235,7 +47231,7 @@
         busy = false;
         closeModal();
         const added = created.size ? ` ${created.size} new family member${created.size === 1 ? '' : 's'} added.` : '';
-        if (saved === rows.length) toast('Reports saved', `${saved} report${saved === 1 ? '' : 's'} saved.${added}`);
+        if (saved === rows.length) toast('Reports saved', `${saved} report${saved === 1 ? '' : 's'} saved.${added}`, 'success');
         else toast('Some reports were not saved', `${saved} of ${rows.length} saved.${added} Try the others again in a moment.`);
         window.setTimeout(onDone, 600);
       }
@@ -48378,10 +48374,10 @@
         if (doc) {
           btn.disabled = true;
           btn.innerHTML = `${icon('refresh')} Syncing...`;
-          toast('Syncing document...', `Uploading ${doc.name} to Google Drive...`);
+          toast('Syncing document...', `Uploading ${doc.name} to Google Drive...`, 'info');
           syncSingleDocToDrive(doc)
             .then(() => {
-              toast('Google Drive Synced', `${doc.name} backed up in Google Drive.`);
+              toast('Google Drive Synced', `${doc.name} backed up in Google Drive.`, 'success');
               window.setTimeout(refreshPage, 250);
             })
             .catch(err => {
@@ -48940,68 +48936,12 @@
       if (event.target.matches('#select-all')) document.querySelectorAll('[data-select-row]').forEach((input) => { input.checked = event.target.checked; });
     });
 
-    /** The file's contents as a data: URL. */
-    function readFileAsDataURL(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-    }
-
     /**
      * Save a document uploaded from a person's profile, then reload: to the
      * person's blood test form when values were read from the report.
      */
     function saveProfileUpload(file, { title, childName, childId, docType }) {
-      if (isFamilySpace()) {
-        saveFamilyReport(file, { title, childName, childId, docType });
-        return;
-      }
-      toast('Saving document...', 'Saving and syncing to Google Drive...');
-      const reader = new FileReader();
-      reader.onload = async function(e) {
-        // Too large for the record: only Drive can keep it, so without Drive it is not saved.
-        const tooLarge = e.target.result.length > MAX_INLINE_FILE;
-        const notKept = () => {
-          deleteUploadedDoc(newDoc.id);
-          toast('Could not save this document', 'It did not reach Google Drive, and it is too large to keep without it. Check the Google connection in Settings, then upload it again.');
-        };
-        let newDoc;
-        try {
-          newDoc = addUploadedDoc(title, childName, tooLarge ? null : e.target.result, 'Verified', docType, childId);
-        } catch (storageErr) {
-          console.warn('[Upload] Could not keep the file:', storageErr);
-          toast('Not enough space for this file', 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-          return;
-        }
-        logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-
-        try {
-          const driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
-          if (driveRes && driveRes.success && driveRes.driveUrl) {
-            updateUploadedDoc(newDoc.id, {
-              driveFileId: driveRes.driveFileId,
-              driveUrl: driveRes.driveUrl,
-              childFolderId: driveRes.childFolderId,
-              childFolderUrl: driveRes.childFolderUrl
-            });
-            toast('Google Drive Synced', `${title} backed up in ${childName}'s Google Drive folder.`, 'success');
-          } else if (tooLarge) {
-            notKept();
-          } else {
-            toast('Document saved', `${title} saved.`);
-          }
-        } catch (uploadErr) {
-          console.warn('[Drive Upload]', uploadErr);
-          if (tooLarge) notKept();
-          else toast('Document saved', `${title} saved.`);
-        } finally {
-          window.setTimeout(reloadAfterUpload, 300);
-        }
-      };
-      reader.readAsDataURL(file);
+      saveFamilyReport(file, { title, childName, childId, docType });
     }
 
     /**
@@ -49012,6 +48952,11 @@
      */
     async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
       const say = (...args) => { if (!quiet) toast(...args); };
+      // Files live only in the family's own Google Drive, never in the app or the browser.
+      if (getSheetsConfig()?.connected === false) {
+        say('Connect Google first', 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
+        return false;
+      }
       say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
       let driveRes = null;
       try {
@@ -49026,18 +48971,8 @@
         logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
         say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
       } else {
-        const connected = !!getSheetsConfig()?.connected;
-        try {
-          addUploadedDoc(title, childName, await readFileAsDataURL(file), 'Verified', docType, childId);
-          logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-          say('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
-        } catch (storageErr) {
-          console.warn('[Upload] Could not keep the file:', storageErr);
-          say('Could not upload this report', connected
-            ? 'Google Drive did not accept it just now. Please try again in a moment.'
-            : 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-          return false;
-        }
+        say('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
+        return false;
       }
       if (reload) window.setTimeout(reloadAfterUpload, 300);
       return true;

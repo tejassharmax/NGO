@@ -1,5 +1,5 @@
 import { renderPage } from './core/router.js';
-import { deleteChild, getGrowthRecords, getChildren, getChild, logActivity, addUploadedDoc, MAX_INLINE_FILE, updateUploadedDoc, getUploadedDocs, deleteUploadedDoc, addGrowthRecord, saveGrowthRecord, deleteGrowthRecord, addMedicine, addAppointment, deleteAppointment, getAppointments, updateAppointment, healthStatus, saveHealthRecord, deleteHealthRecord, getAlerts, dismissAlert, syncWithServer, hydrateFromServer, reorderChildren, exportBackup, signInExpired, records, clearLocalRecords } from './core/storage.js';
+import { deleteChild, getGrowthRecords, getChildren, getChild, logActivity, addUploadedDoc, updateUploadedDoc, getUploadedDocs, deleteUploadedDoc, addGrowthRecord, saveGrowthRecord, deleteGrowthRecord, addMedicine, addAppointment, deleteAppointment, getAppointments, updateAppointment, healthStatus, saveHealthRecord, deleteHealthRecord, getAlerts, dismissAlert, syncWithServer, hydrateFromServer, reorderChildren, exportBackup, signInExpired, records, clearLocalRecords } from './core/storage.js';
 import { updateChildTable, setColumnOrder } from './ui/table.js';
 import { searchChildren, globalSearchMarkup, getAllSpotlightItems, renderSpotlightItemsHTML, renderSpotlightPreviewHTML } from './ui/search.js';
 import { toast } from './ui/toast.js';
@@ -1619,68 +1619,12 @@ document.addEventListener('change', (event) => {
   if (event.target.matches('#select-all')) document.querySelectorAll('[data-select-row]').forEach((input) => { input.checked = event.target.checked; });
 });
 
-/** The file's contents as a data: URL. */
-function readFileAsDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
 /**
  * Save a document uploaded from a person's profile, then reload: to the
  * person's blood test form when values were read from the report.
  */
 function saveProfileUpload(file, { title, childName, childId, docType }) {
-  if (isFamilySpace()) {
-    saveFamilyReport(file, { title, childName, childId, docType });
-    return;
-  }
-  toast('Saving document...', 'Saving and syncing to Google Drive...', 'info');
-  const reader = new FileReader();
-  reader.onload = async function(e) {
-    // Too large for the record: only Drive can keep it, so without Drive it is not saved.
-    const tooLarge = e.target.result.length > MAX_INLINE_FILE;
-    const notKept = () => {
-      deleteUploadedDoc(newDoc.id);
-      toast('Could not save this document', 'It did not reach Google Drive, and it is too large to keep without it. Check the Google connection in Settings, then upload it again.');
-    };
-    let newDoc;
-    try {
-      newDoc = addUploadedDoc(title, childName, tooLarge ? null : e.target.result, 'Verified', docType, childId);
-    } catch (storageErr) {
-      console.warn('[Upload] Could not keep the file:', storageErr);
-      toast('Not enough space for this file', 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-      return;
-    }
-    logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-
-    try {
-      const driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
-      if (driveRes && driveRes.success && driveRes.driveUrl) {
-        updateUploadedDoc(newDoc.id, {
-          driveFileId: driveRes.driveFileId,
-          driveUrl: driveRes.driveUrl,
-          childFolderId: driveRes.childFolderId,
-          childFolderUrl: driveRes.childFolderUrl
-        });
-        toast('Google Drive Synced', `${title} backed up in ${childName}'s Google Drive folder.`, 'success');
-      } else if (tooLarge) {
-        notKept();
-      } else {
-        toast('Document saved', `${title} saved.`);
-      }
-    } catch (uploadErr) {
-      console.warn('[Drive Upload]', uploadErr);
-      if (tooLarge) notKept();
-      else toast('Document saved', `${title} saved.`);
-    } finally {
-      window.setTimeout(reloadAfterUpload, 300);
-    }
-  };
-  reader.readAsDataURL(file);
+  saveFamilyReport(file, { title, childName, childId, docType });
 }
 
 /**
@@ -1691,6 +1635,11 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
  */
 async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
   const say = (...args) => { if (!quiet) toast(...args); };
+  // Files live only in the family's own Google Drive, never in the app or the browser.
+  if (getSheetsConfig()?.connected === false) {
+    say('Connect Google first', 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
+    return false;
+  }
   say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
   let driveRes = null;
   try {
@@ -1705,18 +1654,8 @@ async function saveFamilyReport(file, { title, childName, childId = null, docTyp
     logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
     say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
   } else {
-    const connected = !!getSheetsConfig()?.connected;
-    try {
-      addUploadedDoc(title, childName, await readFileAsDataURL(file), 'Verified', docType, childId);
-      logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-      say('Report saved', connected ? `${title} is saved and will be sent to Google Drive shortly.` : `${title} is saved. Connect Google in Settings to keep it in your Google Drive.`);
-    } catch (storageErr) {
-      console.warn('[Upload] Could not keep the file:', storageErr);
-      say('Could not upload this report', connected
-        ? 'Google Drive did not accept it just now. Please try again in a moment.'
-        : 'Connect Google in Settings so reports are saved to your Google Drive, then upload it again.');
-      return false;
-    }
+    say('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
+    return false;
   }
   if (reload) window.setTimeout(reloadAfterUpload, 300);
   return true;
