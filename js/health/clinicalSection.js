@@ -88,7 +88,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
           <div>
             <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
-            <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
+            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             ${icon('check')}

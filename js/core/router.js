@@ -1,4 +1,3 @@
-import { invitesCardHTML } from '../account/invites.js';
 import { yourDataCardHTML } from '../account/yourData.js';
 import { icon, initials, pagePath, statusBadge, escapeHTML, formatDate, todayLocal } from './utils.js';
 import { getChildren, getChild, getActivities, timeAgo, getUploadedDocs, getAppointments, getMedicines, getGrowthRecords, getHealthRecords, getAlerts, healthStatus, calculateAge } from './storage.js';
@@ -8,13 +7,13 @@ import { getSession } from './session.js';
 import { getGoogleSheetUrl, getClinicalSheetUrl, getMonthlySheetUrl, getDateRangeReportUrl, getBloodTestSheetUrl, getSheetsConfig, getNgoSlug } from '../google/googleSheetsSync.js';
 import { calendarCard, computeAppointmentStatus, formatSingleDisplayTime } from '../google/googleCalendar.js';
 import { heading, statCard, field, formatDateForInput, getURLParam, getDynamicGreeting } from '../ui/ui.js';
-import { isFamilySpace, term, personLabel } from './space.js';
+import { isFamilySpace, term, personLabel, spaceName } from './space.js';
 import { familyOverviewContent, familyMembersContent, familyMemberContent, familyMemberFormContent, familyDocumentsContent } from '../people/family.js';
 import { clinicalSectionHTML } from '../health/clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from '../people/insurance.js';
 import { vaccinationPanelHTML } from '../health/vaccinePanel.js';
 import { checkupPlanCardHTML } from '../health/checkupPanel.js';
-import { maskedValueHTML, isMaskedValue } from '../ui/reveal.js';
+import { maskedValueHTML, isMaskedValue, isAdmin } from '../ui/reveal.js';
 import { growthStandardsCardHTML } from '../health/whoGrowth.js';
 import { campEntryContent } from '../health/campEntry.js';
 
@@ -44,7 +43,7 @@ const pageTitles = {
 /** A family space has its own menu; the routes are the same, so links work in both. */
 const familyNav = [
   { section: 'Overview', items: [['dashboard', 'Overview', 'grid']] },
-  { section: 'Family & Health', items: [['children', 'Family members', 'users'], ['documents', 'Reports & documents', 'file'], ['appointments', 'Appointments', 'calendar']] }
+  { section: 'Family & Health', items: [['children', 'Family members', 'users'], ['documents', 'Medical reports', 'file'], ['appointments', 'Appointments', 'calendar']] }
 ];
 
 const familyPageTitles = {
@@ -53,7 +52,7 @@ const familyPageTitles = {
   appointments: 'Appointments',
   'child-profile': 'Health profile',
   'register-child': 'Add family member',
-  documents: 'Reports & documents',
+  documents: 'Medical reports',
   settings: 'Settings'
 };
 
@@ -66,12 +65,14 @@ function navItem(item, active) {
    APP SHELL
    ═══════════════════════════════════════════════════════ */
 
+/** A family calls everyone but its Admin a family member. */
+const roleLabel = () => (isFamilySpace() && !isAdmin() ? 'Family member' : getSession()?.role || 'Admin');
+
 export function shell(page, content) {
   const session = getSession() || {};
   const displayName = session.displayName || 'Authorized User';
   const email = session.email || localStorage.getItem('sample-org-email') || 'admin@organisation.org';
-  const ngoName = session.ngo || localStorage.getItem('sample-org-name') || 'Ayusha Nilayam';
-  const role = session.role || 'Admin';
+  const ngoName = spaceName();
   const photoURL = session.photoURL;
   const userInitials = displayName.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase() || 'AD';
 
@@ -119,16 +120,16 @@ export function shell(page, content) {
 
   return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
+      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon(family ? 'chevronLeft' : 'menu')}</button></div>
       <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
-      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(role)}</span></span></div></div>
+      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(roleLabel())}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
       <header class="topbar">
         <button class="icon-button u-mobile-only" type="button" data-open-sidebar aria-label="Open navigation">${icon('menu')}</button>
         ${page === 'dashboard' ? '' : `<button class="icon-button" data-topbar-back aria-label="Go back">${icon('chevronLeft')}</button>`}
         <div class="topbar__crumbs"><span>${escapeHTML(ngoName)}</span><span aria-hidden="true"> / </span><b>${titles[page] || 'Workspace'}</b></div>
-        <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search><kbd>⌘ K</kbd></label>
+        <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search>${family ? '' : '<kbd>⌘ K</kbd>'}</label>
         <div class="topbar__actions">
           <button class="assistant-trigger" data-assistant-open type="button" aria-label="Ask Ayusha" aria-controls="assistant-panel">${icon('sparkles')}<span>Ask Ayusha</span></button>
           <div class="topbar-notif" style="position: relative;">
@@ -249,7 +250,7 @@ export function loginPage() {
           <img src="/google-logo.png" alt="" width="20" height="20" />
           Continue with Google
         </button>
-        <p class="signin__note">New here? Signing in starts your own family space. Invited by someone? <button class="signin__code" data-invite-code type="button">Enter your invite code</button></p>
+        <p class="signin__note">New here? Signing in starts your own family space. Someone in your family added you? Use the Google account they typed in.</p>
       </div>
       <nav class="signin__links" aria-label="About Ayusha Health">
         <a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
@@ -1072,7 +1073,7 @@ export function settingsPage() {
             <p style="font-size: 13px; color: var(--color-text); margin: 0 0 16px 0; line-height: 1.5;">
               ${isConnected 
                 ? (isFamilySpace() ? `Sync is on for your Google account (${escapeHTML(adminEmail)}). Every health record you add or change is copied to your Google Sheets, and reports you upload are saved in your Google Drive.` : `Real-time automated sync is active for your NGO's Google Account (${escapeHTML(adminEmail)}). Every child health record registered or updated is automatically synchronized directly to your Google Spreadsheets.`)
-                : (isFamilySpace() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Connect your Google account once. Each child’s records are then copied to your own Google Sheets, and uploaded reports to your Google Drive.`)
+                : (isFamilySpace() ? (isAdmin() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Reports can be uploaded once the person who started this family space connects their Google account here.`) : `Connect your Google account once. Each child’s records are then copied to your own Google Sheets, and uploaded reports to your Google Drive.`)
               }
             </p>
           `}
@@ -1145,15 +1146,13 @@ export function settingsPage() {
           { label: 'Blood Test Reports', url: bloodTestSheetUrl }
         ])}
 
-        ${invitesCardHTML()}
-
         <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg); grid-column: 1 / -1;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>
-            <span class="badge badge--success">${escapeHTML(session.role || 'Admin')}</span>
+            <span class="badge badge--success">${escapeHTML(roleLabel())}</span>
           </div>
           <p style="font-size: 12px; color: var(--color-text-muted); margin: 0;">
-            ${escapeHTML(session.email || 'Unknown account')} · ${escapeHTML(session.ngo || 'No NGO assigned')}
+            ${escapeHTML(session.email || 'Unknown account')} · ${escapeHTML(spaceName())}
             ${session.loginTimestamp ? `<br>Signed in ${escapeHTML(formatDate(session.loginTimestamp))}` : ''}
           </p>
         </div>

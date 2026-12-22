@@ -61,7 +61,7 @@ Express server (server.js)
 | `js/reports/` | Reading lab reports: PDF and OCR, values and checks, form prefill |
 | `js/health/` | Checkups, vaccinations, growth, camp entry |
 | `js/google/` | Google Sheets, Docs, Drive and Calendar in the browser |
-| `js/assistant/`, `js/account/`, `js/print/` | Ask Ayusha; sign-up, invites and feedback; printing |
+| `js/assistant/`, `js/account/`, `js/print/` | Ask Ayusha; sign-up and feedback; printing |
 | `js/server/` | Server modules: auth and tenancy, storage, encryption, Google sync |
 | `css/`, `assets/`, `public/` | Styles; images, icons and fonts; public pages (home, about, privacy, terms) |
 | `tests/`, `scripts/`, `docs/` | Tests; build and maintenance tools; deployment and key recovery |

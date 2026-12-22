@@ -484,8 +484,9 @@ export function getAlerts() {
   const now = Date.now();
   const dynamicAlerts = [];
 
-  // 1. Check for overdue appointments
-  appointments.forEach(appt => {
+  // 1. Check for overdue appointments. A family's past visit counts as completed (computeAppointmentStatus).
+  if (isFamilySpace()) alerts = alerts.filter(a => !String(a.id).startsWith('ALR-OVERDUE-'));
+  else appointments.forEach(appt => {
     if (appt.status === 'Upcoming' && new Date(appt.date).getTime() < now - 24 * 3600 * 1000) {
       const alertId = `ALR-OVERDUE-${appt.id}`;
       if (!alerts.some(a => a.id === alertId)) {

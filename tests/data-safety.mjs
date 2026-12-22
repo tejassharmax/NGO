@@ -30,6 +30,17 @@ pass('only logs are capped at 100');
 const tomb = { 'chm-deleted': J([{ id: 'chm-children:A', key: 'chm-children', recordId: 'A' }]) };
 assert.equal(ids(mergeNamespace(tomb, server)), 'B');
 assert.equal(ids(mergeNamespace(tomb, server, { canDeletePeople: false })), 'A,B');
+
+// A family member who is not the Admin: edits are kept, deletions and emails (who may sign in) are not.
+const fam = { 'chm-children': J([{ id: 'A', email: 'a@x.com', weight: '50' }]), 'chm-documents': J([{ id: 'D1' }]), 'chm-deleted': J([]) };
+const asMember = mergeNamespace({
+  'chm-children': J([{ id: 'A', email: 'evil@x.com', weight: '51' }, { id: 'N', email: 'evil@x.com' }]),
+  'chm-documents': '[]',
+  'chm-deleted': J([{ id: 'chm-documents:D1', key: 'chm-documents', recordId: 'D1' }, { id: 'chm-children:A', key: 'chm-children', recordId: 'A' }])
+}, fam, { canDeletePeople: false, familyMember: true });
+const byId = Object.fromEntries(P(asMember['chm-children']).map(p => [p.id, p]));
+assert.deepEqual([byId.A.weight, byId.A.email, byId.N.email], ['51', 'a@x.com', '']);
+assert.deepEqual([P(asMember['chm-documents']).length, P(asMember['chm-deleted']).length], [1, 0]);
 pass('only an Admin can delete a person');
 
 // A failed database read must stop the action, not look like "no records".

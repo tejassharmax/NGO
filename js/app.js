@@ -12,8 +12,9 @@ import { isSessionActive, clearSession, signedInAt } from './core/session.js';
 import { startSessionTimeout, stopSessionTimeout } from './core/sessionTimeout.js';
 import { initFeedback } from './account/feedback.js';
 import { initUpdateCheck } from './core/appUpdate.js';
-import { isFamilySpace, term, forgetSpaceType, familyCategoryOptions } from './core/space.js';
+import { isFamilySpace, term, forgetSpaceType, FAMILY_DOCUMENT_CATEGORIES } from './core/space.js';
 import { readingChoiceHTML, initReadingChoiceToggle, wantsReading, uploadWithReading, reloadAfterUpload, applyReportPrefill } from './reports/reportReading.js';
+import { freeName, initReportName } from './reports/reportName.js';
 import { initLabResultsForm, setLabRows } from './reports/labResultsForm.js';
 import { filePickerHTML, initFilePickers, chosenFile } from './ui/filePicker.js';
 import { initGeminiCard, initGeminiConnectActions } from './assistant/geminiConnect.js';
@@ -21,7 +22,7 @@ import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig,
 import { fetchDocsConfig } from './google/googleDocsSync.js';
 import { uploadDocumentToDrive, syncSingleDocToDrive, autoSyncPendingDocuments } from './google/googleDriveSync.js';
 import { bookAppointment, updateCalendarView, renderBookingModalMarkup, renderEventDetailsModalMarkup, renderEditAppointmentModalMarkup, renderClinicalDataModalMarkup, buildGoogleCalendarUrl, formatSingleDisplayTime } from './google/googleCalendar.js';
-import { initCombobox } from './ui/combobox.js';
+import { initCombobox, comboboxHTML } from './ui/combobox.js';
 import { apiFetch } from './core/apiClient.js';
 import { initInsuranceListeners } from './people/insurance.js';
 import { initVaccinePanelListeners } from './health/vaccinePanel.js';
@@ -30,16 +31,9 @@ import { initCampEntry } from './health/campEntry.js';
 import { initPrintActions } from './print/printActions.js';
 import { initRevealListeners, isAdmin } from './ui/reveal.js';
 import { initAssistant } from './assistant/assistant.js';
-import { showAccessDenied, rememberInviteFromUrl, askForCode } from './account/signup.js';
-import { initInvitesCard } from './account/invites.js';
+import { showAccessDenied, rememberInviteFromUrl, renameSpace } from './account/signup.js';
 import { initYourDataCard } from './account/yourData.js';
-import { openBatchUpload } from './reports/batchUpload.js';
 import { maybeShowSetupWizard } from './account/setupWizard.js';
-
-/** Several reports at once, for a family (batchUpload.js). */
-function openFamilyBatchUpload() {
-  openBatchUpload({ saveReport: saveFamilyReport });
-}
 
 let assistantStarted = false;
 /** Column the children table is sorted by; null keeps the saved (drag-and-drop) order. */
@@ -101,10 +95,15 @@ const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-red
 function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
   const sidebarNav = app.querySelector('.sidebar__nav');
   const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
+  const collapsed = !!app.querySelector('.sidebar-collapsed');
   const pageScroll = window.scrollY;
   const update = () => {
     app.classList.add('no-enter');
     app.innerHTML = html;
+    if (collapsed) {
+      app.querySelector('.app-shell')?.classList.add('sidebar-collapsed');
+      app.querySelector('[data-collapse-sidebar]')?.setAttribute('aria-label', 'Expand sidebar');
+    }
     const nav = app.querySelector('.sidebar__nav');
     if (nav) nav.scrollTop = navScroll;
     if (keepScroll) window.scrollTo(0, pageScroll);
@@ -131,13 +130,14 @@ function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
 async function drawPage(page, { animate = false, keepScroll = false } = {}) {
     const app = document.querySelector('#app');
   if (app) {
+    document.body.classList.toggle('is-family-member', isFamilySpace() && !isAdmin());
     await swapPage(app, renderPage(page), { animate, keepScroll });
     applyColumnVisibility();
     initFormListeners();
     if (page === 'child-profile') applyReportPrefill();
-    if (page === 'settings') { initGeminiCard(); initInvitesCard(); initYourDataCard(); }
+    if (page === 'settings') { initGeminiCard(); initYourDataCard(); }
     if (page === 'dashboard' && isFamilySpace()) {
-      maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
+      maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length });
     }
     if (page === 'children') {
       // The page is drawn at page 1 in the saved order; match the table state to it.
@@ -425,7 +425,11 @@ document.addEventListener('click', (event) => {
     window.location.href = pagePath(prev);
   }
 
-  if (target.closest('[data-collapse-sidebar]')) document.querySelector('.app-shell')?.classList.toggle('sidebar-collapsed');
+  const collapseBtn = target.closest('[data-collapse-sidebar]');
+  if (collapseBtn) {
+    const collapsed = document.querySelector('.app-shell').classList.toggle('sidebar-collapsed');
+    collapseBtn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+  }
   if (target.closest('[data-open-sidebar]')) { document.querySelector('.app-shell')?.classList.add('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = false; }
   if (target.closest('[data-close-sidebar]')) { document.querySelector('.app-shell')?.classList.remove('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = true; }
 
@@ -537,8 +541,8 @@ document.addEventListener('click', (event) => {
     return;
   }
 
-  if (target.closest('[data-invite-code]')) {
-    askForCode(() => document.querySelector('[data-google-login]')?.click());
+  if (target.closest('[data-rename-space]')) {
+    renameSpace(refreshPage);
     return;
   }
 
@@ -546,7 +550,7 @@ document.addEventListener('click', (event) => {
     toast('Opening Google Authentication', 'Please complete sign-in using the Google popup window...');
     loginWithGoogle().then(async (res) => {
       if (res.success) {
-        toast('Firebase Authentication Success', `Logged in as ${res.user.displayName} (${res.user.ngo})`);
+        toast('Signed in', `Welcome, ${res.user.displayName}`);
         await hydrateFromServer().catch(() => {});
         await fetchSheetsConfig().catch(() => {});
         window.location.hash = '#/';
@@ -1015,22 +1019,22 @@ document.addEventListener('click', (event) => {
         <form id="profile-doc-upload-form" class="upload-form">
           <label class="field">
             <span class="field__label">Document Title *</span>
-            <input class="input" type="text" name="title" placeholder="${term('uploadTitlePlaceholder')}" required />
+            <input class="input" type="text" name="title" placeholder="e.g. Aadhaar Card, Vaccination Certificate, Blood Report" required />
           </label>
           <label class="field">
             <span class="field__label">Category / Document Type *</span>
             <select class="select" name="docType">
-              ${isFamilySpace() ? familyCategoryOptions() : `<option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
+              <option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
               <option value="Medical Report">Medical Report / Lab Test</option>
               <option value="Aadhaar Card">Aadhaar Card / Govt ID</option>
               <option value="Birth Certificate">Birth Certificate</option>
               <option value="Vaccination Record">Immunization / Vaccination Record</option>
               <option value="Prescription">Doctor Prescription</option>
-              <option value="School Certificate">School / Admission Certificate</option>`}
+              <option value="School Certificate">School / Admission Certificate</option>
             </select>
           </label>
           ${filePickerHTML({ label: 'File' })}
-          ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
+          ${readingChoiceHTML('Bi-Annual CBC')}
         </form>
       `,
       confirmText: 'Upload Document',
@@ -1417,62 +1421,71 @@ document.addEventListener('click', (event) => {
     window.setTimeout(refreshPage, 250);
   }
 
-  if (target.closest('[data-open-batch-upload]')) {
-    openFamilyBatchUpload();
-    return;
-  }
-
   // Open Direct Document Upload Modal
   if (target.closest('[data-open-upload-modal]')) {
-    const children = getChildren();
-    // A family's per-person "Upload" buttons name the person to preselect.
-    const selectedFilter = (target.closest('[data-open-upload-modal]').dataset.personName || document.querySelector('[data-child-document-filter]')?.value || '').toLowerCase();
-    const childOptions = children.map(c => `<option value="${escapeHTML(c.name)}" ${c.name.toLowerCase() === selectedFilter ? 'selected' : ''}>${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`).join('');
+    const family = isFamilySpace();
+    // A family's "Upload" buttons beside a person say who to preselect; a home's page has a filter.
+    const { personId } = target.closest('[data-open-upload-modal]').dataset;
+    const selectedFilter = (document.querySelector('[data-child-document-filter]')?.value || '').toLowerCase();
+    const childOptions = getChildren().map(c => `<option value="${escapeHTML(c.id)}" ${c.id === personId || c.name.toLowerCase() === selectedFilter ? 'selected' : ''}>${escapeHTML(c.name)}${family ? '' : ` (${c.id})`}</option>`).join('');
+    const details = family ? `
+            <div class="form-grid--two">
+              <div class="field">
+                <label class="field__label" for="report-category">Category *</label>
+                ${comboboxHTML({ name: 'docType', id: 'report-category', options: FAMILY_DOCUMENT_CATEGORIES, placeholder: 'Type or choose' })}
+              </div>
+              <label class="field">
+                <span class="field__label">Date on the report *</span>
+                <input class="input" type="date" name="docDate" max="${todayLocal()}" required>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field__label">Report name *</span>
+              <input class="input" name="docName" placeholder="Fills in by itself, and you can change it" required data-report-name>
+            </label>` : `
+            <label class="field">
+              <span class="field__label">Document Title / Name *</span>
+              <input class="input" name="docName" placeholder="e.g. Aadhaar Card, Blood Test Report" required>
+            </label>
+            <label class="field">
+              <span class="field__label">Category *</span>
+              <select class="select" name="docType" required>
+                <option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
+                <option value="Aadhaar Card">Aadhaar Card</option>
+                <option value="Medical Report">Medical Report / Lab Test</option>
+                <option value="Birth Certificate">Birth Certificate</option>
+                <option value="Vaccination Record">Vaccination Record</option>
+                <option value="Prescription">Prescription</option>
+                <option value="School Record">School / NGO Document</option>
+              </select>
+            </label>`;
 
     modal({
       title: term('uploadForPerson'),
       body: `
           <form id="direct-doc-form" class="upload-form">
             <label class="field">
-              <span class="field__label">${isFamilySpace() ? 'Family member' : 'Select Child'} *</span>
-              <select class="select" name="childName" required>
+              <span class="field__label">${family ? 'Family member' : 'Select Child'} *</span>
+              <select class="select" name="childId" required>
                 <option value="">${term('choosePerson')}</option>
                 ${childOptions}
               </select>
             </label>
-            <label class="field">
-              <span class="field__label">Document Title / Name *</span>
-              <input class="input" name="docName" placeholder="${term('uploadDocPlaceholder')}" required>
-            </label>
-            <label class="field">
-              <span class="field__label">Category *</span>
-              <select class="select" name="docType" required>
-                ${isFamilySpace() ? familyCategoryOptions() : `<option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
-                <option value="Aadhaar Card">Aadhaar Card</option>
-                <option value="Medical Report">Medical Report / Lab Test</option>
-                <option value="Birth Certificate">Birth Certificate</option>
-                <option value="Vaccination Record">Vaccination Record</option>
-                <option value="Prescription">Prescription</option>
-                <option value="School Record">School / NGO Document</option>`}
-              </select>
-            </label>
+            ${details}
             ${filePickerHTML({ label: 'File', id: 'modal-upload-input' })}
-            ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
+            ${readingChoiceHTML(family ? '' : 'Bi-Annual CBC')}
           </form>
         `,
-      confirmText: 'Upload Document',
+      confirmText: family ? 'Upload report' : 'Upload Document',
       onConfirm: () => {
         const form = document.querySelector('#direct-doc-form');
         if (!form || !form.reportValidity()) return false;
-        const formData = new FormData(form);
-        const childName = formData.get('childName');
-        const docName = formData.get('docName');
-        const docType = formData.get('docType');
         const file = chosenFile(form);
         if (!file) return false;
-        const childId = getChildren().find(c => c.name === childName)?.id || null;
-        const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
-        if (wantsReading(form) && childId) return uploadWithReading(form, file, { childId, childName, title: docName }, save);
+        const { childId, docName, docType, docDate } = Object.fromEntries(new FormData(form));
+        const upload = { title: docName, childName: getChild(childId).name, childId, docType, date: docDate };
+        const save = () => saveFamilyReport(file, upload);
+        if (wantsReading(form)) return uploadWithReading(form, file, upload, save);
         save();
       }
     });
@@ -1633,11 +1646,15 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
  * copy. Only when Drive cannot take it is the file kept in the record, to be
  * sent once Google is connected.
  */
-async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
+async function saveFamilyReport(file, { title, childName, childId = null, docType, date }, { reload = true, quiet = false } = {}) {
   const say = (...args) => { if (!quiet) toast(...args); };
+  // Drive replaces a file of the same name in the person's folder. A home sends the same document again on purpose.
+  if (isFamilySpace()) title = freeName(title, getUploadedDocs().filter(d => (d.childName || d.child) === childName).map(d => d.name));
   // Files live only in the family's own Google Drive, never in the app or the browser.
   if (getSheetsConfig()?.connected === false) {
-    say('Connect Google first', 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
+    say('Connect Google first', isFamilySpace() && !isAdmin()
+      ? 'Reports are kept in your family\'s Google Drive. Ask the person who started this family space to connect Google in Settings.'
+      : 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
     return false;
   }
   say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
@@ -1650,7 +1667,7 @@ async function saveFamilyReport(file, { title, childName, childId = null, docTyp
 
   if (driveRes && driveRes.success && driveRes.driveUrl) {
     const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
-    updateUploadedDoc(doc.id, { childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
+    updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
     logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
     say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
   } else {
@@ -1902,6 +1919,7 @@ function initFormListeners() {
   if (formListenersInitialized) return;
   formListenersInitialized = true;
   initReadingChoiceToggle();
+  initReportName();
   initFilePickers();
   initLabResultsForm();
   initGeminiConnectActions();
@@ -2171,6 +2189,18 @@ function initFormListeners() {
     const childName = values.childName || 'Child';
     const checkupDate = values.checkup_date;
     const bloodDate = values.blood_date || checkupDate;
+    const rawGrowthId = (values.existingGrowthId || '').trim();
+    const rawBloodId = (values.existingBloodId || '').trim();
+    const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
+    let labResults = [];
+    try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
+    if (!Array.isArray(labResults)) labResults = [];
+    const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
+
+    if (isFamilySpace() && !hasGrowthData && !hasBloodData && !rawGrowthId) {
+      toast('Nothing to save yet', 'Enter at least one checkup or blood test value.', 'error');
+      return;
+    }
 
     const saveBtns = form.querySelectorAll('button[type="submit"]');
     saveBtns.forEach(btn => {
@@ -2180,10 +2210,6 @@ function initFormListeners() {
 
     try {
       // 1. Routine Clinical Checkup (Row 3 in Google Sheets)
-      const rawGrowthId = (values.existingGrowthId || '').trim();
-      const rawBloodId = (values.existingBloodId || '').trim();
-
-      const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
       // The checkup date is always filled in, and clinic and doctor are carried
       // over from the last visit, so on their own they are no checkup: saving
       // only blood test values must not add an empty checkup entry.
@@ -2208,10 +2234,6 @@ function initFormListeners() {
       }
 
       // 2. Blood Test Report (Row 19 in Google Sheets)
-      let labResults = [];
-      try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
-      if (!Array.isArray(labResults)) labResults = [];
-      const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
       if (hasBloodData) {
         const bloodRecord = {
           id: rawBloodId || undefined,
@@ -2501,6 +2523,7 @@ function updateSpotlightState(root, query, tab = currentSpotlightTab, newIndex =
     previewContainer.innerHTML = renderSpotlightPreviewHTML(currentSpotlightItems[currentSpotlightIndex]);
   }
 
+  root.querySelector('#spotlight-search-input')?.setAttribute('aria-activedescendant', currentSpotlightItems.length ? `search-result-${currentSpotlightIndex}` : '');
   root.querySelectorAll('[data-spotlight-tab]').forEach(btn => {
     btn.classList.toggle('spotlight-tab--active', btn.getAttribute('data-spotlight-tab') === tab);
   });

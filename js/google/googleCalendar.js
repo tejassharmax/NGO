@@ -12,10 +12,32 @@ import { toast } from '../ui/toast.js';
 import { labResultsSectionHTML } from '../reports/labResultsForm.js';
 import { bloodCountLoincHTML } from '../reports/bloodCountLoinc.js';
 import { icon, todayLocal } from '../core/utils.js';
+import { comboboxHTML } from '../ui/combobox.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+const APPOINTMENT_TYPES = [
+  ['Doctor visit', 'Doctor Visit'],
+  ['Follow-up', 'Follow-up'],
+  ['Dental checkup', 'Dental Checkup'],
+  ['Deworming', 'Deworming'],
+  ['Vaccination', 'Vaccination'],
+  ['Monthly checkup', 'Monthly Checkup'],
+  ['Oral checkup', 'Oral Checkup']
+];
+
+/** The appointment type: a family can type its own, a children's home chooses from the list. */
+function typeFieldHTML(type) {
+  if (isFamilySpace()) {
+    return comboboxHTML({ name: 'type', id: 'appointment-type', options: APPOINTMENT_TYPES, value: type, placeholder: 'Appointment type', inputClass: 'gcal-popup-text-input' });
+  }
+  return `<select class="gcal-popup-select" name="type" required>
+              ${type === undefined ? '<option value="">Appointment type</option>' : ''}
+              ${APPOINTMENT_TYPES.map(([value, label]) => `<option value="${value}" ${value.toLowerCase() === (type || '').toLowerCase() ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>`;
+}
 
 const HOURLY_SLOTS = [
   { label: '08:00 AM', value: '08:00' },
@@ -456,16 +478,7 @@ export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
             ${icon('activity')}
           </div>
           <div class="gcal-popup-row-content">
-            <select class="gcal-popup-select" name="type" required>
-              <option value="">Appointment type</option>
-              <option value="Doctor visit">Doctor Visit</option>
-              <option value="Follow-up">Follow-up</option>
-              <option value="Dental checkup">Dental Checkup</option>
-              <option value="Deworming">Deworming</option>
-              <option value="Vaccination">Vaccination</option>
-              <option value="Monthly checkup">Monthly Checkup</option>
-              <option value="Oral checkup">Oral Checkup</option>
-            </select>
+            ${typeFieldHTML()}
           </div>
         </div>
 
@@ -712,6 +725,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
   const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
   const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
   const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
+  const family = isFamilySpace();
   return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
     <div class="clinical-section-card clinical-section-card--checkup">
@@ -723,7 +737,7 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
 
       <div class="clinical-grid-3">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-date">Date</label>
+          <label class="clinical-field-label" for="${prefix}checkup-date">Date${family ? ' *' : ''}</label>
           <input class="clinical-input" id="${prefix}checkup-date" type="date" name="checkup_date" value="${existingGrowth.date || dateVal}" required />
         </div>
 
@@ -802,8 +816,8 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
 
       <div class="clinical-grid-4">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-date">Date</label>
-          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" />
+          <label class="clinical-field-label" for="${prefix}blood-date">Date${family ? ' *' : ''}</label>
+          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" ${family ? 'required' : ''} />
         </div>
 
         <div class="clinical-field-group">
@@ -1007,16 +1021,6 @@ export function renderEditAppointmentModalMarkup(eventId) {
     `<option value="${c.id}" ${c.id === appt.childId ? 'selected' : ''}>${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`
   ).join('');
 
-  const typeOptions = [
-    { value: 'Doctor visit', label: 'Doctor Visit' },
-    { value: 'Follow-up', label: 'Follow-up' },
-    { value: 'Dental checkup', label: 'Dental Checkup' },
-    { value: 'Deworming', label: 'Deworming' },
-    { value: 'Vaccination', label: 'Vaccination' },
-    { value: 'Monthly checkup', label: 'Monthly Checkup' },
-    { value: 'Oral checkup', label: 'Oral Checkup' }
-  ].map(t => `<option value="${t.value}" ${t.value.toLowerCase() === (appt.type || '').toLowerCase() ? 'selected' : ''}>${t.label}</option>`).join('');
-
   const statusOptions = [
     { value: 'Upcoming', label: 'Upcoming' },
     { value: 'Completed', label: 'Completed' },
@@ -1083,9 +1087,7 @@ export function renderEditAppointmentModalMarkup(eventId) {
                 ${icon('activity')}
               </div>
               <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="type" required>
-                  ${typeOptions}
-                </select>
+                ${typeFieldHTML(appt.type || '')}
               </div>
             </div>
 

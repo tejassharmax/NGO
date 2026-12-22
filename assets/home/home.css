@@ -265,7 +265,6 @@ p { margin: 0; }
 .ui-btn--ghost { background: #fff; color: #111827; box-shadow: inset 0 0 0 1px #d1d5db; }
 .ui-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: #6b7280; }
 .ui-note { font-size: 13.5px; color: #4b5563; line-height: 1.5; }
-.ui-actions { display: flex; gap: 10px; }
 
 .drop { height: 92px; flex: none; border: 1.5px dashed #c7d2fe; background: #f8faff; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: #4b5563; }
 .drop svg { width: 22px; height: 22px; fill: none; stroke: var(--blue); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -278,7 +277,6 @@ p { margin: 0; }
 .av--c { background: #5e6ad2; }
 .tag { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
 .tag--ok { color: #15803d; background: #dcfce7; }
-.tag--new { color: #92400e; background: #fef3c7; }
 
 .review { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; flex: 1; min-height: 0; }
 .paper { background: #fffdf8; border: 1px solid #ece6d8; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 4%); }
@@ -327,7 +325,7 @@ p { margin: 0; }
 
 .invite { display: flex; align-items: center; justify-content: space-between; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; }
 .invite div { display: grid; gap: 2px; }
-.invite__code { font-size: 20px; font-weight: 800; letter-spacing: .04em; color: #111827; font-variant-numeric: tabular-nums; }
+.invite__email { font-size: 16px; font-weight: 700; color: #111827; }
 .invite small { font-size: 12px; color: #6b7280; }
 .bubble { align-self: flex-end; max-width: 330px; background: #d9fdd3; border-radius: 14px 14px 4px 14px; padding: 12px 14px 8px; font-size: 13px; line-height: 1.45; color: #111b21; box-shadow: 0 1px 1px rgb(0 0 0 / 8%); display: grid; gap: 4px; }
 .bubble small { justify-self: end; font-size: 10.5px; color: #667781; }

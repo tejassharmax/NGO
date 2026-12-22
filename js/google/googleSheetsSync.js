@@ -56,7 +56,7 @@ export async function fetchSheetsConfig(ngoSlug) {
     const res = await apiFetch(`/api/sheets/config?ngo=${encodeURIComponent(slug)}`);
     if (res.ok) {
       cachedSheetsConfig = await res.json();
-      rememberSpaceType(cachedSheetsConfig?.spaceType);
+      rememberSpaceType(cachedSheetsConfig?.spaceType, cachedSheetsConfig?.spaceName);
       if (cachedSheetsConfig?.tokenExpired) {
         cachedSheetsConfig.connected = false;
       }

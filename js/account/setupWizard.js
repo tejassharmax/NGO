@@ -3,10 +3,10 @@
  * The first thing a new family sees on the dashboard (US-ONB-602): a short tour
  * of three steps, each a small screen where a cursor does the step, so it is
  * clear what to do first. Shown while the space has no members and no reports,
- * once per device, or whenever the address has ?tour. Its last step opens the upload or the add-member form.
+ * once per device, or whenever the address has ?tour. Its last step opens the add-member form.
  */
 
-import { modal, closeModal } from '../ui/modal.js';
+import { modal } from '../ui/modal.js';
 import { pagePath } from '../core/utils.js';
 
 const KEY = 'ayusha_setup_wizard_closed';
@@ -28,7 +28,7 @@ const STEPS = [
     title: 'Upload a report',
     text: 'Add a PDF or a phone photo of a lab report. Ayusha reads the values, you check them, and they are saved.',
     screen: win(`
-      <div class="t2-drop"><span>Drop reports here</span><div class="t2-bar"><i></i></div></div>
+      <div class="t2-drop"><span>Drop the report here</span><div class="t2-bar"><i></i></div></div>
       <span class="t2-file">CBC_report.pdf</span>
       <div class="t2-values"><b>Read from the report</b><p>Haemoglobin <em>11.2 g/dL</em></p><p>WBC <em>7,400 /µL</em></p><p>Platelets <em>1.45 lakh</em></p><span class="t2-save">Save</span></div>
       <span class="tour__toast t2-toast">Saved to Meera's record</span>`, 2)
@@ -61,9 +61,9 @@ function remember() {
 }
 
 /**
- * @param {{members: number, reports: number, openUpload: () => void}} state
+ * @param {{members: number, reports: number}} state
  */
-export function maybeShowSetupWizard({ members, reports, openUpload }) {
+export function maybeShowSetupWizard({ members, reports }) {
   // ?tour in the address shows it again, for demos.
   const asked = /[?&]tour\b/.test(window.location.search);
   // Shown once: the ?tour is taken out of the address so a later dashboard visit does not reopen it.
@@ -78,9 +78,7 @@ export function maybeShowSetupWizard({ members, reports, openUpload }) {
     confirmText: 'Next',
     onConfirm: () => {
       if (step < STEPS.length - 1) { show(step + 1); return false; }
-      closeModal();
-      openUpload();
-      return false;
+      window.location.href = pagePath('register-child');
     }
   });
   const dialog = document.querySelector('[data-tour]').closest('.modal');
@@ -91,11 +89,9 @@ export function maybeShowSetupWizard({ members, reports, openUpload }) {
     step = n;
     const s = STEPS[n];
     dialog.querySelector('[data-tour]').innerHTML = `${s.screen}
-      <div class="tour__copy"><span class="tour__count">Step ${n + 1} of ${STEPS.length}</span><h3>${s.title}</h3><p>${s.text}</p>
-      ${n === STEPS.length - 1 ? `<a class="tour__alt" href="${pagePath('register-child')}">Or add a family member first</a>` : ''}</div>
+      <div class="tour__copy"><span class="tour__count">Step ${n + 1} of ${STEPS.length}</span><h3>${s.title}</h3><p>${s.text}</p></div>
       <div class="tour__dots">${STEPS.map((_, i) => `<i class="${i === n ? 'is-on' : ''}"></i>`).join('')}</div>`;
-    dialog.querySelector('.tour__alt')?.addEventListener('click', () => closeModal());
-    next.textContent = n === STEPS.length - 1 ? 'Upload reports' : 'Next';
+    next.textContent = n === STEPS.length - 1 ? 'Add a family member' : 'Next';
     skip.textContent = n === STEPS.length - 1 ? 'Later' : 'Skip';
   }
   show(0);

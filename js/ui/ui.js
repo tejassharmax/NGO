@@ -42,11 +42,7 @@ export function getURLParam(key) {
   return val;
 }
 
-export function getDynamicGreeting() {
+export function getDynamicGreeting(who = String(getSession()?.displayName || '').trim().split(/\s+/)[0] || 'there') {
   const hour = new Date().getHours();
-  const session = getSession() || {};
-  const firstName = escapeHTML(String(session.displayName || '').trim().split(/\s+/)[0] || 'there');
-  if (hour < 12) return `Good morning, ${firstName}`;
-  if (hour < 17) return `Good afternoon, ${firstName}`;
-  return `Good evening, ${firstName}`;
+  return `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${escapeHTML(who)}`;
 }

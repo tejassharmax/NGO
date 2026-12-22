@@ -3,8 +3,18 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const docs = new Map();
-const ref = path => ({ path, get: async () => snap(path), listCollections: async () => [...docs.keys()].filter(k => k.startsWith(`${path}/`)) });
-const snap = path => ({ exists: docs.has(path), data: () => docs.get(path) });
+const ref = path => ({ path, get: async () => snap(path), listCollections: async () => [...docs.keys()].filter(k => k.startsWith(`${path}/`)), collection: name => col(`${path}/${name}`), update: async data => docs.set(path, { ...docs.get(path), ...data }) });
+const snap = path => ({ exists: docs.has(path), data: () => docs.get(path), ref: ref(path) });
+const col = path => ({
+  doc: id => ref(`${path}/${id}`),
+  where: (field, op, value) => {
+    const query = { limit: () => query, get: async () => {
+      const found = [...docs.keys()].filter(k => k.startsWith(`${path}/`) && !k.slice(path.length + 1).includes('/') && docs.get(k)[field] === value).map(snap);
+      return { docs: found, empty: !found.length };
+    } };
+    return query;
+  }
+});
 let db = { collection: () => ({ doc: () => ({}) }) };
 require.cache[require.resolve('../js/server/firebaseAdmin.js')] = { exports: { getDb: () => db, getAuth: () => null }, loaded: true };
 const signup = require('../js/server/signup.js');
@@ -35,7 +45,7 @@ assert.equal(signup.newSlug('Rao Family'), 'rao-family');
 
 // Without a code, a new Google account gets its own family space, named after them.
 db = {
-  collection: name => ({ doc: id => ref(`${name}/${id}`) }),
+  collection: col,
   runTransaction: async work => work({ get: async r => snap(r.path), set: (r, data) => docs.set(r.path, data) })
 };
 docs.set('ngos/ayusha-nilayam/children/CH-1', {}); // a home, with no root document
@@ -58,4 +68,35 @@ for (const email of ['staff@home.org', 'left@home.org', 'a1@x.com']) {
 }
 r = await signup.createFamilySpace({ email: 'z@x.com', name: 'Z', emailVerified: false }, {});
 assert.equal(r.status, 403, 'unverified email gets nothing');
+
+// Someone on a family's list chooses: open that family, or start their own.
+docs.set('ngos/pandya-family', { name: 'Pandya Family', displayName: 'The Pandyas', type: 'family' });
+docs.set('ngos/pandya-family/children/FM-1', { email: 'asha@x.com' });
+docs.set('ngos/pandya-family/children/FM-2', { email: 'staff@home.org' });
+docs.set('ngos/ayusha-nilayam/children/CH-2', { email: 'kid@x.com' });
+const first = (email, body = {}) => signup.createFamilySpace({ email, name: 'Asha', emailVerified: true }, body);
+r = await first('asha@x.com');
+assert.deepEqual([r.status, r.body.code, r.body.families], [409, 'listed', [{ name: 'Pandya Family', label: 'The Pandyas' }]]);
+assert.equal(docs.has('authorized_users/asha_x_com'), false, 'nothing happens before they choose');
+assert.equal((await signup.createFamilySpace({ email: 'asha@x.com', emailVerified: false }, { join: 'Pandya Family' })).status, 403, 'only the verified owner of the email');
+assert.equal((await first('stranger@x.com', { join: 'Pandya Family' })).body.code, 'not-listed', 'a name alone opens nothing');
+assert.equal((await first('staff@home.org', { join: 'Pandya Family' })).body.code, 'exists', 'home staff stay in their home');
+assert.equal((await first('kid@x.com')).body.kind, 'family', "a children's home is never offered");
+r = await first('asha@x.com', { join: 'Pandya Family' });
+assert.deepEqual([r.status, r.body.slug], [201, 'pandya-family'], 'found by its first name, not the one on screen');
+assert.deepEqual([docs.get('authorized_users/asha_x_com').ngo, docs.get('authorized_users/asha_x_com').role], ['Pandya Family', 'Staff']);
+
+// Off the list, out of the family. The Admin and everyone still listed stay.
+const family = { slug: 'pandya-family', name: 'Pandya Family' };
+docs.set('authorized_users/owner_x_com', { email: 'owner@x.com', ngo: 'Pandya Family', role: 'Admin', active: true, addedBy: 'auto' });
+assert.deepEqual(await signup.endUnlistedAccess(family, [{ email: 'Asha@x.com ' }]), []);
+assert.deepEqual(await signup.endUnlistedAccess(family, [{ email: '' }, null]), ['asha@x.com']);
+assert.deepEqual([docs.get('authorized_users/asha_x_com').active, docs.get('authorized_users/owner_x_com').active], [false, true]);
+assert.ok(docs.has('authorized_users/asha_x_com'), 'switched off, not deleted: no entry would mean the default home');
+docs.delete('ngos/pandya-family/children/FM-1');
+assert.equal((await first('asha@x.com')).body.kind, 'family');
+assert.deepEqual([docs.get('authorized_users/asha_x_com').active, docs.get('authorized_users/asha_x_com').role], [true, 'Admin'], 'and free to start their own space');
+
+docs.set('ngos/pandya-family/children/FM-3', { email: 'ravi@x.com' });
+assert.equal((await first('ravi@x.com', { own: true })).body.kind, 'family', 'or to choose their own from the start');
 console.log('signup: checks passed');

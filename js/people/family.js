@@ -9,15 +9,16 @@
  * content; renderPage in router.js wraps it in the app shell.
  */
 
-import { icon, initials, pagePath, escapeHTML, formatDate } from '../core/utils.js';
+import { icon, initials, pagePath, escapeHTML, formatDate, todayLocal } from '../core/utils.js';
 import { getChildren, getChild, getUploadedDocs, getAppointments, getGrowthRecords, getHealthRecords, calculateAge } from '../core/storage.js';
-import { growthStandardsCardHTML, growthChartApplies } from '../health/whoGrowth.js';
+import { growthStandardsCardHTML, ageInMonths } from '../health/whoGrowth.js';
 import { heading, statCard, formatDateForInput, getURLParam, getDynamicGreeting } from '../ui/ui.js';
 import { clinicalSectionHTML } from '../health/clinicalSection.js';
 import { insuranceCardHTML, insuranceFormSection } from './insurance.js';
 import { vaccinationPanelHTML } from '../health/vaccinePanel.js';
 import { computeAppointmentStatus, formatSingleDisplayTime } from '../google/googleCalendar.js';
-import { personLabel, RELATIONS } from '../core/space.js';
+import { personLabel, spaceName, RELATIONS } from '../core/space.js';
+import { isAdmin } from '../ui/reveal.js';
 import { activePartners } from '../account/partners.js';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -40,6 +41,14 @@ function memberSubtitle(member) {
   return [member.relation, age ? `${age}` : ''].filter(Boolean).join(' · ') || 'Family member';
 }
 
+const ADULT_RELATIONS = ['Self', 'Father', 'Mother', 'Spouse', 'Grandfather', 'Grandmother'];
+
+/** 18 or over: no vaccination schedule and no growth chart. Without a birth date, the relation says so. */
+export function isAdult(member, today = todayLocal()) {
+  if (ageInMonths(member.dob, today) === null) return ADULT_RELATIONS.includes(member.relation);
+  return String(member.dob).slice(0, 10) <= `${today.slice(0, 4) - 18}${today.slice(4)}`;
+}
+
 /** Appointments that have not happened yet, soonest first. */
 function upcomingAppointments() {
   return getAppointments()
@@ -56,6 +65,7 @@ function emptyState(glyph, title, text, action = '') {
 }
 
 const addMemberButton = (label = 'Add family member') => `<a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}${label}</a>`;
+const uploadButton = `<button class="button" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>`;
 
 /** One report or document, with its Google Drive link and a delete button. */
 function documentCard(doc) {
@@ -68,6 +78,7 @@ function documentCard(doc) {
       </div>
       <div class="detail-list detail-list--single">
         <div class="detail-row"><span>Type</span><b>${escapeHTML(doc.docType || doc.category || 'Report')}</b></div>
+        ${doc.date ? `<div class="detail-row"><span>Report date</span><b>${escapeHTML(formatDate(doc.date))}</b></div>` : ''}
         <div class="detail-row"><span>Added</span><b>${escapeHTML(doc.uploadDate || formatDate(doc.timestamp) || 'Recently')}</b></div>
       </div>
       <div class="doc-card__foot">
@@ -119,11 +130,10 @@ export function familyOverviewContent() {
   const members = getChildren();
   const docs = getUploadedDocs();
   const upcoming = upcomingAppointments();
-  const checkups = getGrowthRecords().length + getHealthRecords().length;
   const recentDocs = [...docs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 6);
 
   const membersHTML = members.length === 0
-    ? emptyState('users', 'Add the people in your family', 'Upload reports and the app adds the people named on them, or add each person yourself.', `<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;"><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>${addMemberButton().replace('button--primary', '')}</div>`)
+    ? emptyState('users', 'Add the people in your family', 'Start with yourself, then your parents, spouse or children. Reports are kept per person.', addMemberButton())
     : `<ul class="member-list">${members.map(m => {
         const reports = documentsFor(m);
         const last = reports.map(d => d.timestamp || Date.parse(d.date || '') || 0).sort((x, y) => y - x)[0];
@@ -135,12 +145,13 @@ export function familyOverviewContent() {
         </a></li>`;
       }).join('')}</ul>`;
 
-  return `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Add member</a>`)}
+  const rename = isAdmin() ? `<button class="icon-button icon-button--small tooltip" type="button" data-rename-space data-tooltip="Rename your family space" aria-label="Rename your family space">${icon('pencil')}</button>` : '';
+
+  return `${heading(`${getDynamicGreeting(spaceName())}${rename}`, new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `${members.length ? uploadButton : ''}${addMemberButton('Add member')}`)}
   <div class="stat-grid">
     ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
     ${statCard('Upcoming appointments', upcoming.length.toLocaleString(), 'calendar', 'amber')}
-    ${statCard('Checkups & tests done', checkups.toLocaleString(), 'heartPulse', 'violet')}
   </div>
   <section class="card">
     <header class="card__header"><div><h2 class="card__title">Family members</h2></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
@@ -150,7 +161,7 @@ export function familyOverviewContent() {
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
-        ? emptyState('file', 'No reports yet', 'Upload lab reports, prescriptions or scans, several at once. They are saved to your Google Drive.', `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)
+        ? emptyState('file', 'No reports yet', 'Lab reports, prescriptions and scans are saved to your Google Drive.', members.length ? uploadButton : '')
         : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">
@@ -194,7 +205,7 @@ export function familyMembersContent() {
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
-              <button class="icon-button icon-button--small tooltip" data-tooltip="Upload a report" type="button" aria-label="Upload a report for ${escapeHTML(m.name)}" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}</button>
+              <button class="icon-button icon-button--small tooltip" data-tooltip="Upload a report" type="button" aria-label="Upload a report for ${escapeHTML(m.name)}" data-open-upload-modal data-person-id="${escapeHTML(m.id)}">${icon('upload')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Edit" type="button" aria-label="Edit ${escapeHTML(m.name)}" data-edit="${escapeHTML(m.id)}">${icon('pencil')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Remove" type="button" aria-label="Remove ${escapeHTML(m.name)}" data-delete="${escapeHTML(m.id)}">${icon('trash')}</button>
             </div>
@@ -209,7 +220,7 @@ export function familyMembersContent() {
   <section class="card">
     <div class="card__body">${members.length === 0
       ? emptyState('users', 'No family members yet', 'Add yourself and the people in your family to keep their health records together.', addMemberButton())
-      : `<div class="document-grid">${cards}</div>`}</div>
+      : `<div class="document-grid member-grid">${cards}</div>`}</div>
   </section>`;
 }
 
@@ -230,15 +241,16 @@ export function familyMemberContent() {
   const latestCheckup = growth[0] || {};
   const latestBlood = healthRecs[0] || {};
   const saved = sessionStorage.getItem('chm_active_profile_tab');
-  const activeTab = PROFILE_TABS.includes(saved) ? saved : 'documents';
+  const adult = isAdult(member);
+  const activeTab = PROFILE_TABS.includes(saved) && !(adult && saved === 'vaccines') ? saved : 'documents';
   const show = tab => (activeTab === tab ? 'display: block;' : 'display: none;');
   const row = (label, value) => (value && String(value).trim() ? `<div class="detail-row"><span>${label}</span><b>${escapeHTML(value)}</b></div>` : '');
 
   const documentsPanel = `
     <section class="card">
       <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-        <div><h2 class="card__title">Reports &amp; documents</h2><p class="card__caption">Lab reports, prescriptions and scans for ${escapeHTML(member.name)}, saved to your Google Drive</p></div>
-        <button class="button button--primary button--sm" type="button" data-upload-profile-doc="${escapeHTML(member.id)}" data-child-name="${escapeHTML(member.name)}">${icon('upload')} Upload a report</button>
+        <div><h2 class="card__title">Medical reports</h2><p class="card__caption">Lab reports, prescriptions and scans for ${escapeHTML(member.name)}, saved to your Google Drive</p></div>
+        <button class="button button--primary button--sm" type="button" data-open-upload-modal data-person-id="${escapeHTML(member.id)}">${icon('upload')} Upload a report</button>
       </header>
       <div class="card__body">${docs.length === 0
         ? emptyState('file', 'No reports yet', `Upload ${escapeHTML(member.name)}’s lab reports, prescriptions or scans to keep them in one place.`)
@@ -298,17 +310,17 @@ export function familyMemberContent() {
     </div>
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
-        <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Reports &amp; documents (${docs.length})</button>
+        <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Medical reports (${docs.length})</button>
         <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Checkups &amp; tests</button>
-        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
+        ${adult ? '' : `<button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>`}
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Details</button>
       </div>
     </div>
   </section>
   <div class="profile-tab-content-container" style="margin-top: 20px;">
     <div data-tab-panel="documents" style="${show('documents')}">${documentsPanel}</div>
-    <div data-tab-panel="clinical" style="${show('clinical')}">${growthChartApplies(member) ?`<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>` : ''}${clinicalSectionHTML(member, growth, healthRecs)}</div>
-    <div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>
+    <div data-tab-panel="clinical" style="${show('clinical')}">${adult ? '' : `<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>`}${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    ${adult ? '' : `<div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>`}
     <div data-tab-panel="overview" style="${show('overview')}">${overviewPanel}</div>
   </div>`;
 }
@@ -337,11 +349,11 @@ export function familyMemberFormContent() {
         ${input('First name *', 'firstName', escapeHTML(parts[0] || ''), 'text', 'required placeholder="e.g. Asha"')}
         ${input('Last name', 'lastName', escapeHTML(parts.slice(1).join(' ')), 'text', 'placeholder="e.g. Pandya"')}
         ${select('Relation *', 'relation', RELATIONS, member?.relation || '', true)}
-        ${input('Date of birth', 'birthDate', member ? formatDateForInput(member.dob) : '', 'date')}
+        ${input('Date of birth', 'birthDate', member ? formatDateForInput(member.dob) : '', 'date', `max="${todayLocal()}"`)}
         ${select('Gender *', 'gender', ['Male', 'Female', 'Other'], member?.gender || '', true)}
         ${select('Blood group', 'blood', BLOOD_GROUPS, member?.blood || '')}
         ${input('Phone', 'phone', value('phone'), 'tel', 'placeholder="+91 00000 00000"')}
-        ${input('Email', 'email', value('email'), 'email', 'placeholder="name@example.com"')}
+        <label class="field"><span class="field__label">Email</span><input class="input" name="email" type="email" value="${value('email')}" ${isAdmin() ? 'placeholder="name@gmail.com"' : 'readonly'} aria-describedby="email-hint"><span class="field__hint" id="email-hint">${isAdmin() ? 'They can sign in with this Google account and see your whole family\'s records.' : 'Only the person who started this family space can change this.'}</span></label>
       </div>
     </section>
     <section class="form-section"><div class="form-section__heading"><h2 class="card__title">Health</h2><p>Anything a doctor should know.</p></div>
@@ -371,7 +383,7 @@ export function familyDocumentsContent() {
       <section class="card" style="margin-bottom:20px;">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div style="display:flex; gap:12px; align-items:center;">${avatar(m.name, 36)}<div><h2 class="card__title">${escapeHTML(m.name)}</h2><p class="card__caption">${escapeHTML(memberSubtitle(m))} · ${own.length} report${own.length === 1 ? '' : 's'}</p></div></div>
-          <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML(m.name)}">${icon('upload')}Upload</button>
+          <button class="button button--sm" type="button" data-open-upload-modal data-person-id="${escapeHTML(m.id)}">${icon('upload')}Upload</button>
         </header>
         <div class="card__body">${own.length === 0 ? `<p style="margin:0; font-size:13px; color:var(--color-text-muted);">No reports for ${escapeHTML(m.name)} yet.</p>` : documentGrid(own)}</div>
       </section>`;
@@ -387,8 +399,8 @@ export function familyDocumentsContent() {
   const actions = `<button class="button button--primary" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>${unsynced > 0 ? `<button class="button button--ghost" type="button" data-auto-sync-drive style="display:inline-flex; align-items:center; gap:6px;">${icon('refresh')}Save ${unsynced} to Drive</button>` : ''}`;
 
   if (members.length === 0 && docs.length === 0) {
-    return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}
+    return `${heading('Medical reports', 'Reports for everyone in your family, saved to your Google Drive.', actions)}
     <section class="card"><div class="card__body">${emptyState('file', 'Add a family member first', 'Reports are kept per person, so start by adding someone.', addMemberButton())}</div></section>`;
   }
-  return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
+  return `${heading('Medical reports', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
 }

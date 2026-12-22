@@ -8,7 +8,8 @@ const stubs = {
   'firebase/auth': 'export const signInWithPopup=async()=>({user:{uid:"u",email:t.email,displayName:"Asha Rao",getIdToken:async()=>"tok"}}),signOut=async()=>{t.signedOut++}',
   'firestore.js': 'export const getAuthorizedUser=async e=>t.users[e]?.active?t.users[e]:null',
   'session.js': 'export const saveSession=s=>{t.session=s},clearSession=()=>{t.session=null}',
-  'modal.js': 'export const modal=()=>{},closeModal=()=>{}', 'toast.js': 'export const toast=()=>{}', 'utils.js': 'export const escapeHTML=s=>s'
+  'modal.js': 'export const modal=()=>{},closeModal=()=>{}', 'toast.js': 'export const toast=()=>{}', 'utils.js': 'export const escapeHTML=s=>s,icon=()=>""',
+  'apiClient.js': 'export const apiFetch=()=>{}', 'space.js': 'export const rememberSpaceType=()=>{},spaceName=()=>""'
 };
 const name = spec => spec.startsWith('.') ? spec.split('/').pop() : spec;
 registerHooks({ resolve: (spec, ctx, next) => stubs[name(spec)] ? { url: `data:text/javascript,${encodeURIComponent(stubs[name(spec)])}`, shortCircuit: true } : next(spec, ctx) });
@@ -35,6 +36,12 @@ t.reply = () => ({ status: 409, body: { error: 'This Google account already has 
 let r = await signIn('left@home.org');
 assert.deepEqual([r.success, r.signupError, t.session, t.signedOut], [false, 'This Google account already has a space.', null, 1]);
 console.log('PASS a switched-off account stays out');
+
+const families = [{ name: 'Asha Rao Family', label: 'The Raos' }];
+t.reply = () => ({ status: 409, body: { error: 'You are on a list.', code: 'listed', families } });
+r = await signIn('son@x.com');
+assert.deepEqual([r.success, r.families, r.signupToken, t.session], [false, families, 'tok', null]);
+console.log('PASS someone on a family\'s list is asked where to go, with no space made first');
 
 kept.set('ayusha_invite_code', 'K7QM-3XPA');
 r = await signIn('invited@x.com');

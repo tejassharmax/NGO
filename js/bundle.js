@@ -34714,160 +34714,6 @@
     }
 
     /**
-     * space.js
-     * Which kind of space the signed-in account works in, and the words each kind
-     * uses on screen.
-     *
-     * A "home" is a children's home such as Ayusha Nilayam; it is the default and
-     * its wording is exactly what the app has always shown. A "family" keeps one
-     * family's personal health records. Both store records the same way (a family
-     * member is saved like a child record), so only the screens differ.
-     *
-     * The server sends the type with the Google Sheets config before every render
-     * (see fetchSheetsConfig). It is kept for the tab so that anything drawn before
-     * that request returns still uses the right words.
-     */
-
-    const SPACE_TYPE_KEY = 'space-type';
-
-    /** @param {string|undefined} type the type sent by the server */
-    function rememberSpaceType(type) {
-      const t = type === 'family' ? 'family' : 'home';
-      try {
-        sessionStorage.setItem(SPACE_TYPE_KEY, t);
-        localStorage.setItem('ayusha-space-type', t);
-      } catch (e) { }
-      // js/ui-loader.js picks the family or home interface before the app starts, from the
-      // type remembered last time. If this tab loaded the other one, reload once.
-      try {
-        const ui = window.__AYUSHA_UI;
-        if (ui && ui !== t && !sessionStorage.getItem('ayusha-ui-switched')) {
-          sessionStorage.setItem('ayusha-ui-switched', '1');
-          location.reload();
-        }
-      } catch (e) { }
-    }
-
-    function forgetSpaceType() {
-      try {
-        sessionStorage.removeItem(SPACE_TYPE_KEY);
-      } catch (e) { }
-    }
-
-    /** @returns {'home'|'family'} */
-    function spaceType() {
-      try {
-        return sessionStorage.getItem(SPACE_TYPE_KEY) === 'family' ? 'family' : 'home';
-      } catch (e) {
-        return 'home';
-      }
-    }
-
-    function isFamilySpace() {
-      return spaceType() === 'family';
-    }
-
-    /**
-     * Screen wording that differs between the two kinds of space, as
-     * [home, family]. The home text must stay exactly as it was.
-     */
-    const TERMS = {
-      // Navigation and page titles
-      navHealthSection: ['Children & Health', 'Family & Health'],
-      navPeople: ['Children', 'Family members'],
-      pageProfile: ['Child Health Profile', 'Health profile'],
-      pageRegister: ['Register child', 'Add family member'],
-      searchLabel: ['Search child records', 'Search family records'],
-      searchPlaceholder: ['Search children, health records…', 'Search family, health records…'],
-      workspaceBadge: ['Connected NGO', 'Family space'],
-
-      // One person, several people, everyone
-      person: ['Child', 'Family member'],
-      personLower: ['child', 'family member'],
-      everyone: ['All Children', 'Whole family'],
-      selectPerson: ['Select child', 'Select family member'],
-      viewPeople: ['View Children', 'View Family'],
-
-      // Global search
-      searchCmdRegister: ['Register New Student', 'Add Family Member'],
-      searchCmdRegisterHint: ['Enroll child with Aadhaar, parent details & vitals', 'Add someone in the family with their health details'],
-      searchCmdCalendar: ['Google Calendar & Health Camps', 'Google Calendar & Appointments'],
-      searchEmptyHint: [
-        'Try searching by student name, guardian, ID (CH-XXXX), blood group, checkup type, or command.',
-        'Try searching by name, relation, blood group, checkup type, or command.'
-      ],
-      searchIntro: [
-        'Type to search students, schedule camps, inspect clinical health records, or run instant commands.',
-        'Type to search family members, appointments and health records, or run quick commands.'
-      ],
-      searchInputPlaceholder: [
-        'Search students, health records, appointments, or commands…',
-        'Search family members, health records, appointments, or commands…'
-      ],
-      searchTabPeople: ['Students', 'Family'],
-      searchTabAppointments: ['Camps & Appts', 'Appointments'],
-      searchBadge: ['Student', 'Member'],
-      searchBadgeCaps: ['STUDENT', 'MEMBER'],
-      searchProfileLabel: ['Student Profile', 'Health profile'],
-      searchContactLabel: ['Guardian Contact', 'Relation'],
-      searchTitle: ['Child Health Management Spotlight', 'Family Health Search'],
-
-      // Google Sheets and Calendar
-      medicalWorkbook: ['Student Medical Records', 'Medical Records'],
-      calendarName: ['Child Health Calendar', 'Family Health Calendar'],
-      doctorPlaceholder: ['Doctor who examined the child', 'Doctor who examined them'],
-      liveSheetLabel: ['Synced to Live NGO Sheet', 'Synced to your Google Sheet'],
-      connectingSheet: ['Connecting to your NGO Google Sheet...', 'Connecting to your Google Sheet...'],
-      validatingStage: ['1. Validating child details...', '1. Checking the details...'],
-      activeSheetLabel: ['Active NGO Sheet', 'Your Google Sheet'],
-      calendarFooter: ['Created from Child Health Management App', 'Created from Ayusha Health'],
-
-      // Messages
-      savedToast: ['Record saved & synced', 'Saved & synced'],
-      removeConfirm: ['Remove child', 'Remove member'],
-      removedToast: ['Record removed', 'Family member removed'],
-      removeBody: [
-        'This removes the child record from this workspace and automatically updates your connected Google Sheet. This action cannot be undone.',
-        'This removes this person from your family space and updates your connected Google Sheet. This action cannot be undone.'
-      ],
-      uploadForPerson: ['Upload Document for Child', 'Upload a report'],
-      uploadDocPlaceholder: ['e.g. Aadhaar Card, Blood Test Report', 'e.g. Blood test report, MRI scan'],
-      uploadTitlePlaceholder: ['e.g. Aadhaar Card, Vaccination Certificate, Blood Report', 'e.g. Blood test report, MRI scan, Prescription'],
-      choosePerson: ['Choose child', 'Choose family member']
-    };
-
-    /** @param {keyof typeof TERMS} key */
-    function term(key) {
-      const pair = TERMS[key];
-      if (!pair) return key;
-      return pair[isFamilySpace() ? 1 : 0];
-    }
-
-    /** How a stored person name is shown; group appointments keep the "All Children" marker. */
-    function personLabel(name) {
-      return name === 'All Children' ? term('everyone') : name;
-    }
-
-    /** Document categories a family picks from when uploading, as [value, label]. */
-    const FAMILY_DOCUMENT_CATEGORIES = [
-      ['Lab Report', 'Lab report / Blood test'],
-      ['Prescription', 'Prescription'],
-      ['Scan', 'Scan / X-ray / MRI'],
-      ['Discharge Summary', 'Discharge summary'],
-      ['Vaccination Record', 'Vaccination record'],
-      ['Insurance', 'Insurance / Policy'],
-      ['Other', 'Other']
-    ];
-
-    /** The family categories as <option> elements. */
-    function familyCategoryOptions() {
-      return FAMILY_DOCUMENT_CATEGORIES.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
-    }
-
-    /** Ways someone can be related to the account holder, for the family member form. */
-    const RELATIONS = ['Self', 'Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandfather', 'Grandmother', 'Other'];
-
-    /**
      * sessionTimeout.js
      * Signs a person out when the session has run its course (Anirudh, 24 Nov 2026):
      *   - Idle: 30 minutes with no click, key press, scroll or touch in any tab of
@@ -35190,121 +35036,6 @@
     }
 
     /**
-     * invites.js
-     * Settings → "Invite people", for a family's Admin. Two kinds of invite:
-     *   Add someone to my family   one person joins this space (Admin or Staff)
-     *   Invite another family      up to 10 families each start their own space
-     * Each invite is a short code and a link (/app?invite=CODE), valid 7 days,
-     * and can be cancelled. The server (js/server/invites.js) makes and checks them.
-     */
-
-
-    function invitesCardHTML() {
-      if (!isFamilySpace() || !isAdmin$1()) return '';
-      return `<div class="card gemini-card invites-card" id="invite-people" data-invites-card>
-    <div class="gemini-card__head"><b>${icon('users')}Invite people</b></div>
-    <p class="gemini-card__text">Add someone to this family, so they see the same records, or invite another family to start their own space. Each invite works for 7 days.</p>
-    <div class="invites-card__actions">
-      <label class="invites-card__role"><span class="sr-only">Their role</span>
-        <select class="select" data-invite-role>
-          <option value="Staff">Can view and add records</option>
-          <option value="Admin">Admin: can also invite and delete</option>
-        </select>
-      </label>
-      <button type="button" class="button button--primary button--sm" data-invite-create="join">${icon('plus')}Add someone to my family</button>
-      <button type="button" class="button button--sm" data-invite-create="family">${icon('send')}Invite another family</button>
-    </div>
-    <div data-invites-list><p class="invites-card__empty">Loading invites…</p></div>
-  </div>`;
-    }
-
-    function inviteLink(code) {
-      return `${window.location.origin}/app?invite=${encodeURIComponent(code)}`;
-    }
-
-    function rowHTML$2(inv) {
-      const what = inv.kind === 'join'
-        ? `Joins this family as ${inv.role === 'Admin' ? 'Admin' : 'a member'}`
-        : `Another family starts their own space · ${inv.uses} of ${inv.maxUses} used`;
-      return `<li class="invites-card__row">
-    <div class="invites-card__code"><b>${escapeHTML$1(inv.code)}</b><small>${escapeHTML$1(what)} · until ${escapeHTML$1(formatDate(inv.expiresAt) || '')}</small></div>
-    <div class="invites-card__row-actions">
-      <button type="button" class="button button--sm" data-invite-share="${escapeHTML$1(inv.code)}" data-invite-kind="${inv.kind}">${icon('send')}Share</button>
-      <button type="button" class="icon-button icon-button--small tooltip" data-tooltip="Cancel invite" aria-label="Cancel invite ${escapeHTML$1(inv.code)}" data-invite-revoke="${escapeHTML$1(inv.code)}">${icon('x')}</button>
-    </div>
-  </li>`;
-    }
-
-    async function load$1(card) {
-      const list = card.querySelector('[data-invites-list]');
-      try {
-        const r = await apiFetch('/api/invites');
-        const body = await r.json();
-        if (!r.ok) throw new Error(body.error);
-        list.innerHTML = body.invites.length
-          ? `<ul class="invites-card__list">${body.invites.map(rowHTML$2).join('')}</ul>`
-          : '<p class="invites-card__empty">No open invites.</p>';
-      } catch (e) {
-        list.innerHTML = '<p class="invites-card__empty">Invites could not be loaded. Refresh to try again.</p>';
-      }
-    }
-
-    function shareText(code, kind) {
-      return kind === 'join'
-        ? `Join our family on Ayusha Health, where we keep our health records and reports. Open ${inviteLink(code)} and sign in with Google. Code: ${code}`
-        : `Keep your family's health records and lab reports in one place with Ayusha Health. Open ${inviteLink(code)}, sign in with Google and create your family's space. Code: ${code}`;
-    }
-
-    /** Share sheet on phones, copy to clipboard elsewhere. */
-    async function share(code, kind) {
-      const text = shareText(code, kind);
-      if (navigator.share) {
-        try { await navigator.share({ title: 'Ayusha Health invite', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-      }
-      try {
-        await navigator.clipboard.writeText(text);
-        toast('Invite copied', 'Paste it into WhatsApp, SMS or email.', 'success');
-      } catch (e) {
-        toast('Your invite code', code);
-      }
-    }
-
-    function initInvitesCard() {
-      const card = document.querySelector('[data-invites-card]');
-      if (!card) return;
-      load$1(card);
-      card.addEventListener('click', async e => {
-        const create = e.target.closest('[data-invite-create]');
-        const shareBtn = e.target.closest('[data-invite-share]');
-        const revoke = e.target.closest('[data-invite-revoke]');
-        if (create) {
-          create.disabled = true;
-          try {
-            const kind = create.dataset.inviteCreate;
-            const role = card.querySelector('[data-invite-role]').value;
-            const r = await apiFetch('/api/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, role }) });
-            const body = await r.json();
-            if (!r.ok) throw new Error(body.error || 'The invite could not be made.');
-            await load$1(card);
-            await share(body.code, kind);
-          } catch (err) {
-            toast('Invite not made', err.message || 'Please try again.');
-          } finally {
-            create.disabled = false;
-          }
-        } else if (shareBtn) {
-          share(shareBtn.dataset.inviteShare, shareBtn.dataset.inviteKind);
-        } else if (revoke) {
-          revoke.disabled = true;
-          const r = await apiFetch(`/api/invites/${encodeURIComponent(revoke.dataset.inviteRevoke)}`, { method: 'DELETE' }).catch(() => null);
-          if (r && r.ok) toast('Invite cancelled', 'That code no longer works.');
-          else toast('Not cancelled', 'Please try again.');
-          load$1(card);
-        }
-      });
-    }
-
-    /**
      * yourData.js
      * Settings → "Your data": where this space's records live in its own Google
      * account (Sheets, Drive folder) and the daily full backup saved to that Drive.
@@ -35328,7 +35059,7 @@
     <p class="gemini-card__text">Your records stay in your own Google account. Each day a full copy is also saved as a file in your Google Drive, so you always have everything, even if you stop using Ayusha. Aadhaar and insurance numbers in that copy show only the last four digits; the full numbers are in your sheets.</p>
     ${links ? `<ul class="your-data-card__links">${links}<li data-your-data-folder hidden></li></ul>` : '<ul class="your-data-card__links"><li data-your-data-folder hidden></li></ul>'}
     <p class="your-data-card__status" data-your-data-status>Checking the last backup…</p>
-    <div class="invites-card__actions" data-your-data-actions hidden>
+    <div class="your-data-card__actions" data-your-data-actions hidden>
       <button type="button" class="button button--sm" data-your-data-backup>${icon('download')}Back up now</button>
     </div>
   </div>`;
@@ -35431,6 +35162,159 @@
       });
       return { format: BACKUP_FORMAT, version: 1, source, exportedAt: new Date().toISOString(), data };
     }
+
+    /**
+     * space.js
+     * Which kind of space the signed-in account works in, and the words each kind
+     * uses on screen.
+     *
+     * A "home" is a children's home such as Ayusha Nilayam; it is the default and
+     * its wording is exactly what the app has always shown. A "family" keeps one
+     * family's personal health records. Both store records the same way (a family
+     * member is saved like a child record), so only the screens differ.
+     *
+     * The server sends the type with the Google Sheets config before every render
+     * (see fetchSheetsConfig). It is kept for the tab so that anything drawn before
+     * that request returns still uses the right words.
+     */
+
+
+    const SPACE_TYPE_KEY = 'space-type';
+    const SPACE_NAME_KEY = 'space-name';
+
+    /**
+     * @param {string|undefined} type the type sent by the server
+     * @param {string} [name] the family's name on screen, which its admin can change
+     */
+    function rememberSpaceType(type, name = '') {
+      const t = type === 'family' ? 'family' : 'home';
+      try {
+        sessionStorage.setItem(SPACE_TYPE_KEY, t);
+        sessionStorage.setItem(SPACE_NAME_KEY, t === 'family' ? name || '' : '');
+        localStorage.setItem('ayusha-space-type', t);
+      } catch (e) { }
+      // js/ui-loader.js picks the family or home interface before the app starts, from the
+      // type remembered last time. If this tab loaded the other one, reload once.
+      try {
+        const ui = window.__AYUSHA_UI;
+        if (ui && ui !== t && !sessionStorage.getItem('ayusha-ui-switched')) {
+          sessionStorage.setItem('ayusha-ui-switched', '1');
+          location.reload();
+        }
+      } catch (e) { }
+    }
+
+    function forgetSpaceType() {
+      try {
+        sessionStorage.removeItem(SPACE_TYPE_KEY);
+        sessionStorage.removeItem(SPACE_NAME_KEY);
+      } catch (e) { }
+    }
+
+    /** @returns {'home'|'family'} */
+    function spaceType() {
+      try {
+        return sessionStorage.getItem(SPACE_TYPE_KEY) === 'family' ? 'family' : 'home';
+      } catch (e) {
+        return 'home';
+      }
+    }
+
+    function isFamilySpace() {
+      return spaceType() === 'family';
+    }
+
+    /**
+     * The name shown for this space. session.ngo is the name the records are found by and
+     * never changes; a renamed family shows the new name from the server instead.
+     */
+    function spaceName() {
+      let name = '';
+      try { name = sessionStorage.getItem(SPACE_NAME_KEY) || ''; } catch (e) { }
+      return name || getSession()?.ngo || localStorage.getItem('sample-org-name') || 'Ayusha Nilayam';
+    }
+
+    /**
+     * Screen wording that differs between the two kinds of space, as
+     * [home, family]. The home text must stay exactly as it was.
+     */
+    const TERMS = {
+      // Navigation and page titles
+      navHealthSection: ['Children & Health', 'Family & Health'],
+      navPeople: ['Children', 'Family members'],
+      pageProfile: ['Child Health Profile', 'Health profile'],
+      pageRegister: ['Register child', 'Add family member'],
+      searchLabel: ['Search child records', 'Search family records'],
+      searchPlaceholder: ['Search children, health records…', 'Search family, appointments…'],
+      workspaceBadge: ['Connected NGO', 'Family space'],
+
+      // One person, several people, everyone
+      person: ['Child', 'Family member'],
+      personLower: ['child', 'family member'],
+      everyone: ['All Children', 'Whole family'],
+      selectPerson: ['Select child', 'Select family member'],
+      viewPeople: ['View Children', 'View Family'],
+
+      // Global search
+      searchCmdRegister: ['Register New Student', 'Add a family member'],
+      searchCmdRegisterHint: ['Enroll child with Aadhaar, parent details & vitals', 'Add someone in the family with their health details'],
+      searchCmdCalendar: ['Google Calendar & Health Camps', 'Appointments'],
+      searchEmptyHint: [
+        'Try searching by student name, guardian, ID (CH-XXXX), blood group, checkup type, or command.',
+        'Try a name, an appointment type or a doctor.'
+      ],
+      searchInputPlaceholder: [
+        'Search students, health records, appointments, or commands…',
+        'Search family members and appointments'
+      ],
+
+      // Google Sheets and Calendar
+      medicalWorkbook: ['Student Medical Records', 'Medical Records'],
+      calendarName: ['Child Health Calendar', 'Family Health Calendar'],
+      doctorPlaceholder: ['Doctor who examined the child', 'Doctor who examined them'],
+      liveSheetLabel: ['Synced to Live NGO Sheet', 'Synced to your Google Sheet'],
+      connectingSheet: ['Connecting to your NGO Google Sheet...', 'Connecting to your Google Sheet...'],
+      validatingStage: ['1. Validating child details...', '1. Checking the details...'],
+      activeSheetLabel: ['Active NGO Sheet', 'Your Google Sheet'],
+      calendarFooter: ['Created from Child Health Management App', 'Created from Ayusha Health'],
+
+      // Messages
+      savedToast: ['Record saved & synced', 'Saved & synced'],
+      removeConfirm: ['Remove child', 'Remove member'],
+      removedToast: ['Record removed', 'Family member removed'],
+      removeBody: [
+        'This removes the child record from this workspace and automatically updates your connected Google Sheet. This action cannot be undone.',
+        'This removes this person from your family space and updates your connected Google Sheet. This action cannot be undone.'
+      ],
+      uploadForPerson: ['Upload Document for Child', 'Upload a report'],
+      choosePerson: ['Choose child', 'Choose family member']
+    };
+
+    /** @param {keyof typeof TERMS} key */
+    function term(key) {
+      const pair = TERMS[key];
+      if (!pair) return key;
+      return pair[isFamilySpace() ? 1 : 0];
+    }
+
+    /** How a stored person name is shown; group appointments keep the "All Children" marker. */
+    function personLabel(name) {
+      return name === 'All Children' ? term('everyone') : name;
+    }
+
+    /** Document categories a family picks from when uploading, as [value, label]. */
+    const FAMILY_DOCUMENT_CATEGORIES = [
+      ['Lab Report', 'Lab report / Blood test'],
+      ['Prescription', 'Prescription'],
+      ['Scan', 'Scan / X-ray / MRI'],
+      ['Discharge Summary', 'Discharge summary'],
+      ['Vaccination Record', 'Vaccination record'],
+      ['Insurance', 'Insurance / Policy'],
+      ['Other', 'Other']
+    ];
+
+    /** Ways someone can be related to the account holder, for the family member form. */
+    const RELATIONS = ['Self', 'Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandfather', 'Grandmother', 'Other'];
 
     /* ═══════════════════════════════════════════════════════
        CHILD HEALTH MANAGEMENT — DATA LAYER
@@ -35909,8 +35793,9 @@
       const now = Date.now();
       const dynamicAlerts = [];
 
-      // 1. Check for overdue appointments
-      appointments.forEach(appt => {
+      // 1. Check for overdue appointments. A family's past visit counts as completed (computeAppointmentStatus).
+      if (isFamilySpace()) alerts = alerts.filter(a => !String(a.id).startsWith('ALR-OVERDUE-'));
+      else appointments.forEach(appt => {
         if (appt.status === 'Upcoming' && new Date(appt.date).getTime() < now - 24 * 3600 * 1000) {
           const alertId = `ALR-OVERDUE-${appt.id}`;
           if (!alerts.some(a => a.id === alertId)) {
@@ -36629,7 +36514,7 @@
         const res = await apiFetch(`/api/sheets/config?ngo=${encodeURIComponent(slug)}`);
         if (res.ok) {
           cachedSheetsConfig = await res.json();
-          rememberSpaceType(cachedSheetsConfig?.spaceType);
+          rememberSpaceType(cachedSheetsConfig?.spaceType, cachedSheetsConfig?.spaceName);
           if (cachedSheetsConfig?.tokenExpired) {
             cachedSheetsConfig.connected = false;
           }
@@ -37655,7 +37540,7 @@
     }
 
     /** "*Glucose", "#Iron": marks some labs put before a test's name. */
-    function cleanName$1(name) {
+    function cleanName(name) {
       return String(name || '').replace(/^[*#•\s]+/, '').replace(/[:\-–]+$/, '').trim();
     }
 
@@ -37672,8 +37557,8 @@
       if ((t.match(/,/g) || []).length >= 2) return false;
       if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) return false; // "Children (0-4 days)" cut inside the bracket
       if (/^[a-z]/.test(t) && t.split(/\s+/).length >= 3) return false;
-      if (CATEGORY_NAME.test(cleanName$1(t))) return false;
-      return !NOT_A_TEST.test(cleanName$1(t));
+      if (CATEGORY_NAME.test(cleanName(t))) return false;
+      return !NOT_A_TEST.test(cleanName(t));
     }
 
     /** Rows of a category table ("Desirable  <200", "High  >240"), which are not results. */
@@ -37798,7 +37683,7 @@
           && (key.startsWith(`${r.key} `) || r.key.startsWith(`${key} `))
           && Math.min(r.key.split(' ').length, key.split(' ').length) >= 2);
         if (wrapped) {
-          if (key.length > wrapped.key.length) { wrapped.name = cleanName$1(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
+          if (key.length > wrapped.key.length) { wrapped.name = cleanName(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
           if (!wrapped.rangeText && row.rangeText) wrapped.rangeText = row.rangeText;
           open = !wrapped.rangeText ? wrapped : null;
           continue;
@@ -37811,7 +37696,7 @@
           if (open && row.rangeText) open.rangeText = row.rangeText;
           continue;
         }
-        const entry = { key, name: cleanName$1(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
+        const entry = { key, name: cleanName(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
         byKey.set(key, entry);
         rows.push(entry);
         open = entry;
@@ -38150,6 +38035,178 @@
     }
 
     /**
+     * combobox.js
+     * A text field with a list below it: pick from the list, or type.
+     *
+     * data-combobox="suggest" (comboboxHTML) is for short lists where the typed text usually
+     * means one of the options: "la" becomes "Lab Report" on Enter or on leaving the field.
+     * Anything not in the list is kept as typed.
+     */
+
+
+    /**
+     * A required "suggest" field. Its form value and its 'change' event are those of a <select>.
+     * @param {{name: string, id: string, options: [string, string][], value?: string, placeholder?: string, inputClass?: string}} field
+     *   options: [value, label]
+     */
+    function comboboxHTML({ name, id, options, value = '', placeholder = '', inputClass = 'input' }) {
+      return `
+    <div class="combobox" data-combobox="suggest">
+      <input class="${inputClass}" type="text" name="${name}" id="${id}" value="${escapeHTML$1(value)}" placeholder="${escapeHTML$1(placeholder)}" maxlength="60" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" data-combobox-input>
+      <span class="combobox__chevron" aria-hidden="true">${icon('chevronDown')}</span>
+      <div class="combobox__panel" role="listbox" id="${id}-list" data-combobox-panel>
+        ${options.map(([v, label], i) => `<div class="combobox__option" role="option" id="${id}-${i}" data-combobox-option="${escapeHTML$1(v)}">${escapeHTML$1(label)}<span class="combobox__option-check">${icon('check')}</span></div>`).join('')}
+        <div class="combobox__empty" data-combobox-empty style="display:none;"><b>Not in the list</b>It is saved the way you typed it</div>
+      </div>
+    </div>`;
+    }
+
+    function initCombobox() {
+      const suggests = cb => cb.dataset.combobox === 'suggest';
+      const optionsOf = cb => [...cb.querySelectorAll('[data-combobox-option]')];
+      const setExpanded = (cb, expanded) => cb.querySelector('[role="combobox"]')?.setAttribute('aria-expanded', expanded);
+      /** The option whose value or label starts with the typed text, or one part of its label ("mri" in "Scan / X-ray / MRI"). */
+      const meant = (cb, typed) => (typed && suggests(cb)
+        ? optionsOf(cb).find(o => [o.dataset.comboboxOption, ...o.textContent.split('/')].some(t => t.trim().toLowerCase().startsWith(typed.toLowerCase())))
+        : undefined);
+
+      // The list is not focusable: a press on it must not take the focus, which would close it.
+      document.addEventListener('mousedown', (e) => {
+        if (e.target.closest?.('[data-combobox-panel]')) e.preventDefault();
+      });
+
+      document.addEventListener('focusout', (e) => {
+        if (e.target.matches?.('[data-combobox-input]')) closeAllComboboxes();
+      });
+
+      document.addEventListener('click', (e) => {
+        const combobox = e.target.closest('[data-combobox]');
+        if (combobox && (e.target.closest('[data-combobox-input]') || e.target.closest('.combobox__chevron'))) {
+          const isOpen = combobox.classList.contains('combobox--open');
+          closeAllComboboxes();
+          if (!isOpen) {
+            const input = combobox.querySelector('[data-combobox-input]');
+            input?.focus();
+            if (suggests(combobox)) input.select();
+            open(combobox);
+          }
+          return;
+        }
+        const option = e.target.closest('[data-combobox-option]');
+        if (option) {
+          const cb = option.closest('[data-combobox]');
+          const value = option.getAttribute('data-combobox-option');
+          const input = cb.querySelector('[data-combobox-input]');
+          const hidden = cb.querySelector('input[type="hidden"]');
+          if (input) input.value = value;
+          if (hidden) hidden.value = value;
+          closeAllComboboxes();
+          if (suggests(cb)) input.dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        if (!e.target.closest('[data-combobox]')) {
+          closeAllComboboxes();
+        }
+      });
+
+      document.addEventListener('input', (e) => {
+        if (!e.target.matches?.('[data-combobox-input]')) return;
+        const cb = e.target.closest('[data-combobox]');
+        if (!cb) return;
+        const query = e.target.value.toLowerCase().trim();
+        const hidden = cb.querySelector('input[type="hidden"]');
+        if (hidden) hidden.value = e.target.value;
+        open(cb, query);
+        highlight(cb, meant(cb, query));
+      });
+
+      // Leaving the field. In the capture phase, so whatever else listens for the change reads the final value.
+      document.addEventListener('change', (e) => {
+        const cb = e.target.matches?.('[data-combobox-input]') && e.target.closest('[data-combobox="suggest"]');
+        if (!cb) return;
+        const typed = e.target.value.trim();
+        e.target.value = meant(cb, typed)?.dataset.comboboxOption ?? typed;
+      }, true);
+
+      // In the capture phase, so Escape closes the list and not also the dialog around it.
+      document.addEventListener('keydown', (e) => {
+        if (!e.target.matches?.('[data-combobox-input]')) return;
+        const cb = e.target.closest('[data-combobox]');
+        if (!cb) return;
+        if (e.key === 'Escape' && cb.classList.contains('combobox--open')) {
+          e.stopImmediatePropagation();
+          closeAllComboboxes();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const focused = cb.querySelector('.combobox__option--focused');
+          if (focused) {
+            focused.click();
+          } else {
+            const hidden = cb.querySelector('input[type="hidden"]');
+            if (hidden) hidden.value = e.target.value;
+            closeAllComboboxes();
+          }
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!cb.classList.contains('combobox--open')) open(cb);
+          const options = optionsOf(cb).filter(o => o.style.display !== 'none');
+          const idx = options.indexOf(cb.querySelector('.combobox__option--focused'));
+          const next = options[e.key === 'ArrowDown' ? Math.min(idx + 1, options.length - 1) : Math.max(idx - 1, 0)];
+          highlight(cb, next);
+          next?.scrollIntoView({ block: 'nearest' });
+        }
+      }, true);
+
+      /** Show the list: every option, or those that contain what was typed. */
+      function open(cb, query = '') {
+        cb.classList.add('combobox--open');
+        setExpanded(cb, true);
+        let visibleCount = 0;
+        optionsOf(cb).forEach(opt => {
+          const match = !query || opt.textContent.toLowerCase().includes(query);
+          opt.style.display = match ? '' : 'none';
+          if (match) visibleCount++;
+        });
+        const empty = cb.querySelector('[data-combobox-empty]');
+        if (empty) empty.style.display = visibleCount === 0 && query ? '' : 'none';
+        const hint = cb.querySelector('.combobox__hint');
+        if (hint) hint.style.display = query ? 'none' : '';
+        const divider = cb.querySelector('.combobox__divider');
+        if (divider) divider.style.display = query ? 'none' : '';
+        syncComboboxSelected(cb);
+      }
+
+      /** The option Enter would pick. */
+      function highlight(cb, option) {
+        optionsOf(cb).forEach(o => o.classList.toggle('combobox__option--focused', o === option));
+        const input = cb.querySelector('[data-combobox-input]');
+        if (option?.id) input.setAttribute('aria-activedescendant', option.id);
+        else input.removeAttribute('aria-activedescendant');
+      }
+
+      function closeAllComboboxes() {
+        document.querySelectorAll('[data-combobox].combobox--open').forEach(cb => {
+          cb.classList.remove('combobox--open');
+          setExpanded(cb, false);
+          highlight(cb, null);
+        });
+      }
+
+      function syncComboboxSelected(cb) {
+        const val = (cb.querySelector('input[type="hidden"]') || cb.querySelector('[data-combobox-input]')).value;
+        optionsOf(cb).forEach(opt => {
+          const selected = opt.getAttribute('data-combobox-option') === val;
+          opt.classList.toggle('combobox__option--selected', selected);
+          if (opt.getAttribute('role')) opt.setAttribute('aria-selected', String(selected));
+        });
+      }
+    }
+
+    /**
      * googleCalendar.js
      * Google Calendar-grade interactive appointment management.
      * Features full-width Month View with event chips, Day View timeline grid,
@@ -38160,6 +38217,27 @@
     const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const DAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+    const APPOINTMENT_TYPES = [
+      ['Doctor visit', 'Doctor Visit'],
+      ['Follow-up', 'Follow-up'],
+      ['Dental checkup', 'Dental Checkup'],
+      ['Deworming', 'Deworming'],
+      ['Vaccination', 'Vaccination'],
+      ['Monthly checkup', 'Monthly Checkup'],
+      ['Oral checkup', 'Oral Checkup']
+    ];
+
+    /** The appointment type: a family can type its own, a children's home chooses from the list. */
+    function typeFieldHTML(type) {
+      if (isFamilySpace()) {
+        return comboboxHTML({ name: 'type', id: 'appointment-type', options: APPOINTMENT_TYPES, value: type, placeholder: 'Appointment type', inputClass: 'gcal-popup-text-input' });
+      }
+      return `<select class="gcal-popup-select" name="type" required>
+              ${type === undefined ? '<option value="">Appointment type</option>' : ''}
+              ${APPOINTMENT_TYPES.map(([value, label]) => `<option value="${value}" ${value.toLowerCase() === (type || '').toLowerCase() ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>`;
+    }
 
     const HOURLY_SLOTS = [
       { label: '08:00 AM', value: '08:00' },
@@ -38599,16 +38677,7 @@
             ${icon('activity')}
           </div>
           <div class="gcal-popup-row-content">
-            <select class="gcal-popup-select" name="type" required>
-              <option value="">Appointment type</option>
-              <option value="Doctor visit">Doctor Visit</option>
-              <option value="Follow-up">Follow-up</option>
-              <option value="Dental checkup">Dental Checkup</option>
-              <option value="Deworming">Deworming</option>
-              <option value="Vaccination">Vaccination</option>
-              <option value="Monthly checkup">Monthly Checkup</option>
-              <option value="Oral checkup">Oral Checkup</option>
-            </select>
+            ${typeFieldHTML()}
           </div>
         </div>
 
@@ -38855,6 +38924,7 @@
       const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
       const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
       const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
+      const family = isFamilySpace();
       return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
     <div class="clinical-section-card clinical-section-card--checkup">
@@ -38866,7 +38936,7 @@
 
       <div class="clinical-grid-3">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-date">Date</label>
+          <label class="clinical-field-label" for="${prefix}checkup-date">Date${family ? ' *' : ''}</label>
           <input class="clinical-input" id="${prefix}checkup-date" type="date" name="checkup_date" value="${existingGrowth.date || dateVal}" required />
         </div>
 
@@ -38945,8 +39015,8 @@
 
       <div class="clinical-grid-4">
         <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-date">Date</label>
-          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" />
+          <label class="clinical-field-label" for="${prefix}blood-date">Date${family ? ' *' : ''}</label>
+          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" ${family ? 'required' : ''} />
         </div>
 
         <div class="clinical-field-group">
@@ -39150,16 +39220,6 @@
         `<option value="${c.id}" ${c.id === appt.childId ? 'selected' : ''}>${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`
       ).join('');
 
-      const typeOptions = [
-        { value: 'Doctor visit', label: 'Doctor Visit' },
-        { value: 'Follow-up', label: 'Follow-up' },
-        { value: 'Dental checkup', label: 'Dental Checkup' },
-        { value: 'Deworming', label: 'Deworming' },
-        { value: 'Vaccination', label: 'Vaccination' },
-        { value: 'Monthly checkup', label: 'Monthly Checkup' },
-        { value: 'Oral checkup', label: 'Oral Checkup' }
-      ].map(t => `<option value="${t.value}" ${t.value.toLowerCase() === (appt.type || '').toLowerCase() ? 'selected' : ''}>${t.label}</option>`).join('');
-
       const statusOptions = [
         { value: 'Upcoming', label: 'Upcoming' },
         { value: 'Completed', label: 'Completed' },
@@ -39226,9 +39286,7 @@
                 ${icon('activity')}
               </div>
               <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="type" required>
-                  ${typeOptions}
-                </select>
+                ${typeFieldHTML(appt.type || '')}
               </div>
             </div>
 
@@ -39431,13 +39489,9 @@
       return val;
     }
 
-    function getDynamicGreeting() {
+    function getDynamicGreeting(who = String(getSession()?.displayName || '').trim().split(/\s+/)[0] || 'there') {
       const hour = new Date().getHours();
-      const session = getSession() || {};
-      const firstName = escapeHTML$1(String(session.displayName || '').trim().split(/\s+/)[0] || 'there');
-      if (hour < 12) return `Good morning, ${firstName}`;
-      if (hour < 17) return `Good afternoon, ${firstName}`;
-      return `Good evening, ${firstName}`;
+      return `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${escapeHTML$1(who)}`;
     }
 
     /* ═══════════════════════════════════════════════════════
@@ -39623,12 +39677,6 @@
     /** True for under-19s, and for anyone whose DOB is missing (so the card can ask for it). */
     const fmtDate$1 = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 
-    function growthChartApplies(person, today = todayLocal()) {
-      if (!person?.dob) return true;
-      const m = ageInMonths(person.dob, today);
-      return m != null && m < 228;
-    }
-
     /**
      * Card for a person's growth section. Needs DOB and sex and age under 19;
      * otherwise returns a quiet note.
@@ -39754,7 +39802,7 @@
           <div>
             <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
-            <p class="card__caption" style="margin: 0;">${family ? 'Enter the vitals from a doctor visit, or the values from a blood test report. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
+            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             ${icon('check')}
@@ -40207,7 +40255,7 @@
       done: ['success', 'Given']
     };
 
-    function rowHTML$1(row, person) {
+    function rowHTML(row, person) {
       const { dose, status } = row;
       const [tone, text] = STATUS_BADGE[status];
       const id = escapeHTML$1(person.id);
@@ -40228,7 +40276,7 @@
 
     function groupHTML(title, rows, person, open = true) {
       if (!rows.length) return '';
-      return `<details class="vax-group" ${open ? 'open' : ''}><summary><h3>${title}</h3><span>${rows.length}</span></summary><ul class="vax-list">${rows.map(r => rowHTML$1(r, person)).join('')}</ul></details>`;
+      return `<details class="vax-group" ${open ? 'open' : ''}><summary><h3>${title}</h3><span>${rows.length}</span></summary><ul class="vax-list">${rows.map(r => rowHTML(r, person)).join('')}</ul></details>`;
     }
 
     /** The whole "Vaccinations" card for a profile. person needs id, name and dob. */
@@ -40393,6 +40441,14 @@
       return [member.relation, age ? `${age}` : ''].filter(Boolean).join(' · ') || 'Family member';
     }
 
+    const ADULT_RELATIONS = ['Self', 'Father', 'Mother', 'Spouse', 'Grandfather', 'Grandmother'];
+
+    /** 18 or over: no vaccination schedule and no growth chart. Without a birth date, the relation says so. */
+    function isAdult(member, today = todayLocal()) {
+      if (ageInMonths(member.dob, today) === null) return ADULT_RELATIONS.includes(member.relation);
+      return String(member.dob).slice(0, 10) <= `${today.slice(0, 4) - 18}${today.slice(4)}`;
+    }
+
     /** Appointments that have not happened yet, soonest first. */
     function upcomingAppointments() {
       return getAppointments()
@@ -40409,6 +40465,7 @@
     }
 
     const addMemberButton = (label = 'Add family member') => `<a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}${label}</a>`;
+    const uploadButton = `<button class="button" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>`;
 
     /** One report or document, with its Google Drive link and a delete button. */
     function documentCard(doc) {
@@ -40421,6 +40478,7 @@
       </div>
       <div class="detail-list detail-list--single">
         <div class="detail-row"><span>Type</span><b>${escapeHTML$1(doc.docType || doc.category || 'Report')}</b></div>
+        ${doc.date ? `<div class="detail-row"><span>Report date</span><b>${escapeHTML$1(formatDate(doc.date))}</b></div>` : ''}
         <div class="detail-row"><span>Added</span><b>${escapeHTML$1(doc.uploadDate || formatDate(doc.timestamp) || 'Recently')}</b></div>
       </div>
       <div class="doc-card__foot">
@@ -40472,11 +40530,10 @@
       const members = getChildren();
       const docs = getUploadedDocs();
       const upcoming = upcomingAppointments();
-      const checkups = getGrowthRecords().length + getHealthRecords().length;
       const recentDocs = [...docs].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 6);
 
       const membersHTML = members.length === 0
-        ? emptyState('users', 'Add the people in your family', 'Upload reports and the app adds the people named on them, or add each person yourself.', `<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;"><button class="button button--primary" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>${addMemberButton().replace('button--primary', '')}</div>`)
+        ? emptyState('users', 'Add the people in your family', 'Start with yourself, then your parents, spouse or children. Reports are kept per person.', addMemberButton())
         : `<ul class="member-list">${members.map(m => {
         const reports = documentsFor(m);
         const last = reports.map(d => d.timestamp || Date.parse(d.date || '') || 0).sort((x, y) => y - x)[0];
@@ -40488,12 +40545,13 @@
         </a></li>`;
       }).join('')}</ul>`;
 
-      return `${heading(getDynamicGreeting(), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button><a class="button button--primary" href="${pagePath('register-child')}">${icon('plus')}Add member</a>`)}
+      const rename = isAdmin$1() ? `<button class="icon-button icon-button--small tooltip" type="button" data-rename-space data-tooltip="Rename your family space" aria-label="Rename your family space">${icon('pencil')}</button>` : '';
+
+      return `${heading(`${getDynamicGreeting(spaceName())}${rename}`, new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }), `${members.length ? uploadButton : ''}${addMemberButton('Add member')}`)}
   <div class="stat-grid">
     ${statCard('Members', members.length.toLocaleString(), 'users', 'blue')}
     ${statCard('Reports', docs.length.toLocaleString(), 'file', 'cyan')}
     ${statCard('Upcoming appointments', upcoming.length.toLocaleString(), 'calendar', 'amber')}
-    ${statCard('Checkups & tests done', checkups.toLocaleString(), 'heartPulse', 'violet')}
   </div>
   <section class="card">
     <header class="card__header"><div><h2 class="card__title">Family members</h2></div>${members.length ? `<a class="button button--sm" href="${pagePath('children')}">Manage</a>` : ''}</header>
@@ -40503,7 +40561,7 @@
     <section class="card">
       <header class="card__header"><div><h2 class="card__title">Recent reports</h2></div><a class="button button--sm" href="${pagePath('documents')}">All reports</a></header>
       <div class="card__body">${recentDocs.length === 0
-        ? emptyState('file', 'No reports yet', 'Upload lab reports, prescriptions or scans, several at once. They are saved to your Google Drive.', `<button class="button" type="button" data-open-batch-upload>${icon('upload')}Upload reports</button>`)
+        ? emptyState('file', 'No reports yet', 'Lab reports, prescriptions and scans are saved to your Google Drive.', members.length ? uploadButton : '')
         : `<ul class="report-list">${recentDocs.map(recentReportRow).join('')}</ul>`}</div>
     </section>
     <section class="card">
@@ -40547,7 +40605,7 @@
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML$1(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
-              <button class="icon-button icon-button--small tooltip" data-tooltip="Upload a report" type="button" aria-label="Upload a report for ${escapeHTML$1(m.name)}" data-open-upload-modal data-person-name="${escapeHTML$1(m.name)}">${icon('upload')}</button>
+              <button class="icon-button icon-button--small tooltip" data-tooltip="Upload a report" type="button" aria-label="Upload a report for ${escapeHTML$1(m.name)}" data-open-upload-modal data-person-id="${escapeHTML$1(m.id)}">${icon('upload')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Edit" type="button" aria-label="Edit ${escapeHTML$1(m.name)}" data-edit="${escapeHTML$1(m.id)}">${icon('pencil')}</button>
             <button class="icon-button icon-button--small tooltip" data-tooltip="Remove" type="button" aria-label="Remove ${escapeHTML$1(m.name)}" data-delete="${escapeHTML$1(m.id)}">${icon('trash')}</button>
             </div>
@@ -40562,7 +40620,7 @@
   <section class="card">
     <div class="card__body">${members.length === 0
       ? emptyState('users', 'No family members yet', 'Add yourself and the people in your family to keep their health records together.', addMemberButton())
-      : `<div class="document-grid">${cards}</div>`}</div>
+      : `<div class="document-grid member-grid">${cards}</div>`}</div>
   </section>`;
     }
 
@@ -40583,15 +40641,16 @@
       const latestCheckup = growth[0] || {};
       const latestBlood = healthRecs[0] || {};
       const saved = sessionStorage.getItem('chm_active_profile_tab');
-      const activeTab = PROFILE_TABS.includes(saved) ? saved : 'documents';
+      const adult = isAdult(member);
+      const activeTab = PROFILE_TABS.includes(saved) && !(adult && saved === 'vaccines') ? saved : 'documents';
       const show = tab => (activeTab === tab ? 'display: block;' : 'display: none;');
       const row = (label, value) => (value && String(value).trim() ? `<div class="detail-row"><span>${label}</span><b>${escapeHTML$1(value)}</b></div>` : '');
 
       const documentsPanel = `
     <section class="card">
       <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-        <div><h2 class="card__title">Reports &amp; documents</h2><p class="card__caption">Lab reports, prescriptions and scans for ${escapeHTML$1(member.name)}, saved to your Google Drive</p></div>
-        <button class="button button--primary button--sm" type="button" data-upload-profile-doc="${escapeHTML$1(member.id)}" data-child-name="${escapeHTML$1(member.name)}">${icon('upload')} Upload a report</button>
+        <div><h2 class="card__title">Medical reports</h2><p class="card__caption">Lab reports, prescriptions and scans for ${escapeHTML$1(member.name)}, saved to your Google Drive</p></div>
+        <button class="button button--primary button--sm" type="button" data-open-upload-modal data-person-id="${escapeHTML$1(member.id)}">${icon('upload')} Upload a report</button>
       </header>
       <div class="card__body">${docs.length === 0
         ? emptyState('file', 'No reports yet', `Upload ${escapeHTML$1(member.name)}’s lab reports, prescriptions or scans to keep them in one place.`)
@@ -40651,17 +40710,17 @@
     </div>
     <div class="profile-tabs">
       <div class="tabs" role="tablist">
-        <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Reports &amp; documents (${docs.length})</button>
+        <button class="tab ${activeTab === 'documents' ? 'tab--active' : ''}" type="button" data-profile-tab="documents">Medical reports (${docs.length})</button>
         <button class="tab ${activeTab === 'clinical' ? 'tab--active' : ''}" type="button" data-profile-tab="clinical">Checkups &amp; tests</button>
-        <button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>
+        ${adult ? '' : `<button class="tab ${activeTab === 'vaccines' ? 'tab--active' : ''}" type="button" data-profile-tab="vaccines">Vaccinations</button>`}
         <button class="tab ${activeTab === 'overview' ? 'tab--active' : ''}" type="button" data-profile-tab="overview">Details</button>
       </div>
     </div>
   </section>
   <div class="profile-tab-content-container" style="margin-top: 20px;">
     <div data-tab-panel="documents" style="${show('documents')}">${documentsPanel}</div>
-    <div data-tab-panel="clinical" style="${show('clinical')}">${growthChartApplies(member) ?`<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>` : ''}${clinicalSectionHTML(member, growth, healthRecs)}</div>
-    <div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>
+    <div data-tab-panel="clinical" style="${show('clinical')}">${adult ? '' : `<div style="margin-bottom:20px;">${growthStandardsCardHTML(member, growth)}</div>`}${clinicalSectionHTML(member, growth, healthRecs)}</div>
+    ${adult ? '' : `<div data-tab-panel="vaccines" style="${show('vaccines')}">${vaccinationPanelHTML(member)}</div>`}
     <div data-tab-panel="overview" style="${show('overview')}">${overviewPanel}</div>
   </div>`;
     }
@@ -40690,11 +40749,11 @@
         ${input('First name *', 'firstName', escapeHTML$1(parts[0] || ''), 'text', 'required placeholder="e.g. Asha"')}
         ${input('Last name', 'lastName', escapeHTML$1(parts.slice(1).join(' ')), 'text', 'placeholder="e.g. Pandya"')}
         ${select('Relation *', 'relation', RELATIONS, member?.relation || '', true)}
-        ${input('Date of birth', 'birthDate', member ? formatDateForInput(member.dob) : '', 'date')}
+        ${input('Date of birth', 'birthDate', member ? formatDateForInput(member.dob) : '', 'date', `max="${todayLocal()}"`)}
         ${select('Gender *', 'gender', ['Male', 'Female', 'Other'], member?.gender || '', true)}
         ${select('Blood group', 'blood', BLOOD_GROUPS, member?.blood || '')}
         ${input('Phone', 'phone', value('phone'), 'tel', 'placeholder="+91 00000 00000"')}
-        ${input('Email', 'email', value('email'), 'email', 'placeholder="name@example.com"')}
+        <label class="field"><span class="field__label">Email</span><input class="input" name="email" type="email" value="${value('email')}" ${isAdmin$1() ? 'placeholder="name@gmail.com"' : 'readonly'} aria-describedby="email-hint"><span class="field__hint" id="email-hint">${isAdmin$1() ? 'They can sign in with this Google account and see your whole family\'s records.' : 'Only the person who started this family space can change this.'}</span></label>
       </div>
     </section>
     <section class="form-section"><div class="form-section__heading"><h2 class="card__title">Health</h2><p>Anything a doctor should know.</p></div>
@@ -40724,7 +40783,7 @@
       <section class="card" style="margin-bottom:20px;">
         <header class="card__header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div style="display:flex; gap:12px; align-items:center;">${avatar$1(m.name, 36)}<div><h2 class="card__title">${escapeHTML$1(m.name)}</h2><p class="card__caption">${escapeHTML$1(memberSubtitle(m))} · ${own.length} report${own.length === 1 ? '' : 's'}</p></div></div>
-          <button class="button button--sm" type="button" data-open-upload-modal data-person-name="${escapeHTML$1(m.name)}">${icon('upload')}Upload</button>
+          <button class="button button--sm" type="button" data-open-upload-modal data-person-id="${escapeHTML$1(m.id)}">${icon('upload')}Upload</button>
         </header>
         <div class="card__body">${own.length === 0 ? `<p style="margin:0; font-size:13px; color:var(--color-text-muted);">No reports for ${escapeHTML$1(m.name)} yet.</p>` : documentGrid(own)}</div>
       </section>`;
@@ -40740,10 +40799,10 @@
       const actions = `<button class="button button--primary" type="button" data-open-upload-modal>${icon('upload')}Upload a report</button>${unsynced > 0 ? `<button class="button button--ghost" type="button" data-auto-sync-drive style="display:inline-flex; align-items:center; gap:6px;">${icon('refresh')}Save ${unsynced} to Drive</button>` : ''}`;
 
       if (members.length === 0 && docs.length === 0) {
-        return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}
+        return `${heading('Medical reports', 'Reports for everyone in your family, saved to your Google Drive.', actions)}
     <section class="card"><div class="card__body">${emptyState('file', 'Add a family member first', 'Reports are kept per person, so start by adding someone.', addMemberButton())}</div></section>`;
       }
-      return `${heading('Reports & documents', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
+      return `${heading('Medical reports', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
     }
 
     /**
@@ -41509,7 +41568,7 @@
     /** A family space has its own menu; the routes are the same, so links work in both. */
     const familyNav = [
       { section: 'Overview', items: [['dashboard', 'Overview', 'grid']] },
-      { section: 'Family & Health', items: [['children', 'Family members', 'users'], ['documents', 'Reports & documents', 'file'], ['appointments', 'Appointments', 'calendar']] }
+      { section: 'Family & Health', items: [['children', 'Family members', 'users'], ['documents', 'Medical reports', 'file'], ['appointments', 'Appointments', 'calendar']] }
     ];
 
     const familyPageTitles = {
@@ -41518,7 +41577,7 @@
       appointments: 'Appointments',
       'child-profile': 'Health profile',
       'register-child': 'Add family member',
-      documents: 'Reports & documents',
+      documents: 'Medical reports',
       settings: 'Settings'
     };
 
@@ -41531,12 +41590,14 @@
        APP SHELL
        ═══════════════════════════════════════════════════════ */
 
+    /** A family calls everyone but its Admin a family member. */
+    const roleLabel = () => (isFamilySpace() && !isAdmin$1() ? 'Family member' : getSession()?.role || 'Admin');
+
     function shell(page, content) {
       const session = getSession() || {};
       const displayName = session.displayName || 'Authorized User';
       const email = session.email || localStorage.getItem('sample-org-email') || 'admin@organisation.org';
-      const ngoName = session.ngo || localStorage.getItem('sample-org-name') || 'Ayusha Nilayam';
-      const role = session.role || 'Admin';
+      const ngoName = spaceName();
       const photoURL = session.photoURL;
       const userInitials = displayName.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase() || 'AD';
 
@@ -41584,16 +41645,16 @@
 
       return `<div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon('menu')}</button></div>
+      <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon(family ? 'chevronLeft' : 'menu')}</button></div>
       <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
-      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(role)}</span></span></div></div>
+      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(roleLabel())}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
       <header class="topbar">
         <button class="icon-button u-mobile-only" type="button" data-open-sidebar aria-label="Open navigation">${icon('menu')}</button>
         ${page === 'dashboard' ? '' : `<button class="icon-button" data-topbar-back aria-label="Go back">${icon('chevronLeft')}</button>`}
         <div class="topbar__crumbs"><span>${escapeHTML$1(ngoName)}</span><span aria-hidden="true"> / </span><b>${titles[page] || 'Workspace'}</b></div>
-        <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search><kbd>⌘ K</kbd></label>
+        <label class="topbar-search"><span class="sr-only">${term('searchLabel')}</span>${icon('search')}<input type="search" placeholder="${term('searchPlaceholder')}" data-global-search>${family ? '' : '<kbd>⌘ K</kbd>'}</label>
         <div class="topbar__actions">
           <button class="assistant-trigger" data-assistant-open type="button" aria-label="Ask Ayusha" aria-controls="assistant-panel">${icon('sparkles')}<span>Ask Ayusha</span></button>
           <div class="topbar-notif" style="position: relative;">
@@ -41709,7 +41770,7 @@
           <img src="/google-logo.png" alt="" width="20" height="20" />
           Continue with Google
         </button>
-        <p class="signin__note">New here? Signing in starts your own family space. Invited by someone? <button class="signin__code" data-invite-code type="button">Enter your invite code</button></p>
+        <p class="signin__note">New here? Signing in starts your own family space. Someone in your family added you? Use the Google account they typed in.</p>
       </div>
       <nav class="signin__links" aria-label="About Ayusha Health">
         <a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
@@ -42513,7 +42574,7 @@
             <p style="font-size: 13px; color: var(--color-text); margin: 0 0 16px 0; line-height: 1.5;">
               ${isConnected 
                 ? (isFamilySpace() ? `Sync is on for your Google account (${escapeHTML$1(adminEmail)}). Every health record you add or change is copied to your Google Sheets, and reports you upload are saved in your Google Drive.` : `Real-time automated sync is active for your NGO's Google Account (${escapeHTML$1(adminEmail)}). Every child health record registered or updated is automatically synchronized directly to your Google Spreadsheets.`)
-                : (isFamilySpace() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Connect your Google account once. Each child’s records are then copied to your own Google Sheets, and uploaded reports to your Google Drive.`)
+                : (isFamilySpace() ? (isAdmin$1() ? `Connect your Google account once to keep a copy of every health record in your own Google Sheets, and every report you upload in your Google Drive.` : `Reports can be uploaded once the person who started this family space connects their Google account here.`) : `Connect your Google account once. Each child’s records are then copied to your own Google Sheets, and uploaded reports to your Google Drive.`)
               }
             </p>
           `}
@@ -42586,15 +42647,13 @@
           { label: 'Blood Test Reports', url: bloodTestSheetUrl }
         ])}
 
-        ${invitesCardHTML()}
-
         <div class="card" style="padding: 16px; border: 1px solid var(--color-border); background: var(--color-bg); grid-column: 1 / -1;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <b style="font-size: 14px; font-weight: 600;">Signed-in account</b>
-            <span class="badge badge--success">${escapeHTML$1(session.role || 'Admin')}</span>
+            <span class="badge badge--success">${escapeHTML$1(roleLabel())}</span>
           </div>
           <p style="font-size: 12px; color: var(--color-text-muted); margin: 0;">
-            ${escapeHTML$1(session.email || 'Unknown account')} · ${escapeHTML$1(session.ngo || 'No NGO assigned')}
+            ${escapeHTML$1(session.email || 'Unknown account')} · ${escapeHTML$1(spaceName())}
             ${session.loginTimestamp ? `<br>Signed in ${escapeHTML$1(formatDate(session.loginTimestamp))}` : ''}
           </p>
         </div>
@@ -42779,7 +42838,7 @@
     function searchAppointments(query = '') {
       const term = query.trim().toLowerCase();
       const appointments = getAppointments();
-      if (!term) return appointments.slice(0, 4);
+      if (!term) return (isFamilySpace() ? appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming') : appointments).slice(0, 4);
       return appointments.filter(a => 
         (a.childName && a.childName.toLowerCase().includes(term)) ||
         (a.type && a.type.toLowerCase().includes(term)) ||
@@ -42833,9 +42892,9 @@
         },
         {
           id: 'cmd-documents',
-          title: 'Upload Health Documents',
+          title: isFamilySpace() ? 'Medical reports' : 'Upload Health Documents',
           subtitle: 'Store reports, certificates & ID documents in Google Drive',
-          iconSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+          iconSvg: isFamilySpace() ? icon('file') : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
           badge: 'Drive',
           url: `${pagePath('documents')}`,
           actionType: 'navigate'
@@ -42908,11 +42967,36 @@
         appointments,
         alerts,
         commands,
-        all: [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
+        // A family's search has no tabs to find the rest under, so its one list leaves nothing out.
+        all: isFamilySpace() ? [...students, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
       };
     }
 
+    const FAMILY_GROUPS = { student: 'Family members', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
+
+    /** A family's results: one list, with a heading where the kind of result changes. */
+    function familyResultsHTML(items, activeIndex) {
+      if (!items.length) return `<div class="search-empty"><b>No results</b><p>${term('searchEmptyHint')}</p></div>`;
+      return items.map((item, i) => {
+        const kind = item.spotlightType;
+        const [mark, title, detail] = {
+          student: () => [initials(item.name), item.name, [item.relation, calculateAge(item.dob), item.blood && `Blood group ${item.blood}`]],
+          appointment: () => [icon('calendar'), item.type || 'Appointment', [item.childName, `${formatDate(item.date)}${item.time ? `, ${item.time}` : ''}`, item.doctor]],
+          alert: () => [icon('bell'), item.childName || 'Reminder', [item.message]],
+          command: () => [item.iconSvg, item.title, []]
+        }[kind]();
+        const text = detail.filter(Boolean).join(' · ');
+        return `${items[i - 1]?.spotlightType === kind ? '' : `<div class="search-group" role="presentation">${FAMILY_GROUPS[kind]}</div>`}
+      <div class="search-result ${i === activeIndex ? 'spotlight-result-item--active' : ''}" role="option" id="search-result-${i}" aria-selected="${i === activeIndex}" data-spotlight-index="${i}">
+        <span class="search-result__mark" aria-hidden="true">${mark}</span>
+        <span class="search-result__text"><span class="search-result__title">${escapeHTML$1(title)}</span>${text ? `<span class="search-result__detail">${escapeHTML$1(text)}</span>` : ''}</span>
+        ${kind === 'appointment' ? `<span class="search-result__side">${escapeHTML$1(computeAppointmentStatus(item))}</span>` : ''}
+      </div>`;
+      }).join('');
+    }
+
     function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'all') {
+      if (isFamilySpace()) return familyResultsHTML(items || [], activeIndex);
       if (!items || items.length === 0) {
         return `
       <div class="spotlight-empty-state">
@@ -42933,10 +43017,10 @@
 
         if (itemType === 'student') {
           iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
-          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${term('searchBadge')}</span>`;
+          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Student</span>`;
         } else if (itemType === 'appointment') {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
-          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
+          badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Camp / Appt</span>`;
         } else if (itemType === 'alert') {
           iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
           badgeHtml = `<span class="badge badge--danger" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Attention</span>`;
@@ -42969,7 +43053,7 @@
       <div class="spotlight-preview-empty">
         
         <div style="font-size:15px; font-weight:700; color:var(--color-text); margin-bottom:4px;">Spotlight Command Center</div>
-        <div style="font-size:12.5px; color:var(--color-text-muted); line-height:1.5;">${term('searchIntro')}</div>
+        <div style="font-size:12.5px; color:var(--color-text-muted); line-height:1.5;">Type to search students, schedule camps, inspect clinical health records, or run instant commands.</div>
       </div>
     `;
       }
@@ -42987,12 +43071,12 @@
           <div class="spotlight-preview-avatar">${initials(item.name)}</div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${term('searchBadgeCaps')}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">STUDENT</span>
               <span class="badge ${statusClass}" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
               <span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
             </div>
             <h3 style="margin:0; font-size:18px; font-weight:700; color:var(--color-text); line-height:1.2;">${escapeHTML$1(item.name)}</h3>
-            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${term('searchProfileLabel')}</div>
+            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">Student Profile</div>
           </div>
         </div>
 
@@ -43011,8 +43095,8 @@
             <span class="spotlight-cell-val" style="color:#ef4444; font-weight:700;">${escapeHTML$1(item.blood || '—')}</span>
           </div>
           <div class="spotlight-preview-cell">
-            <span class="spotlight-cell-label">${term('searchContactLabel')}</span>
-            <span class="spotlight-cell-val">${isFamilySpace() ? escapeHTML$1(item.relation || '—') : escapeHTML$1(item.father || item.guardian || 'Guardian')}${item.phone ? ` • <a href="tel:${escapeHTML$1(item.phone)}" style="color:var(--color-primary); text-decoration:none;">${escapeHTML$1(item.phone)}</a>` : ''}</span>
+            <span class="spotlight-cell-label">Guardian Contact</span>
+            <span class="spotlight-cell-val">${escapeHTML$1(item.father || item.guardian || 'Guardian')}${item.phone ? ` • <a href="tel:${escapeHTML$1(item.phone)}" style="color:var(--color-primary); text-decoration:none;">${escapeHTML$1(item.phone)}</a>` : ''}</span>
           </div>
         </div>
 
@@ -43024,7 +43108,7 @@
           </a>
           <a class="button button--secondary button--sm" href="${pagePath('appointments')}" style="flex:1; justify-content:center; gap:6px; font-size:12px; padding:7px 12px; text-decoration:none;">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            ${isFamilySpace() ? 'Book appointment' : 'Book Camp'}
+            Book Camp
           </a>
         </div>
       </div>
@@ -43040,8 +43124,8 @@
           </div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
-              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${escapeHTML$1(item.type || 'Appointment')}</span>
+              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${escapeHTML$1(computeAppointmentStatus(item))}</span>
             </div>
             <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML$1(item.childName)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${item.date} • ${item.time || '10:00 AM'}</div>
@@ -43091,7 +43175,21 @@
   `;
     }
 
+    /** A family's search box. openGlobalSearch (app.js) fills in the results. */
+    const familySearchMarkup = query => `
+  <div class="search-backdrop" id="spotlight-modal" role="presentation">
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search">
+      <div class="search-dialog__bar">
+        ${icon('search')}
+        <input id="spotlight-search-input" class="search-dialog__input" type="search" role="combobox" aria-expanded="true" aria-controls="spotlight-results-container" aria-label="${term('searchLabel')}" placeholder="${term('searchInputPlaceholder')}" value="${escapeHTML$1(query)}" autocomplete="off" spellcheck="false" />
+        <button class="icon-button" type="button" data-close-spotlight aria-label="Close search">${icon('x')}</button>
+      </div>
+      <div class="search-dialog__results" id="spotlight-results-container" role="listbox" aria-label="Results"></div>
+    </div>
+  </div>`;
+
     function globalSearchMarkup(query = '') {
+      if (isFamilySpace()) return familySearchMarkup(query);
       const data = getAllSpotlightItems(query);
       const items = data.all;
       const activeItem = items[0] || null;
@@ -43115,9 +43213,7 @@
             spellcheck="false" 
             autofocus 
           />
-          <div class="spotlight-esc-chip" data-close-spotlight>
-            <span>Esc</span>
-          </div>
+          <div class="spotlight-esc-chip" data-close-spotlight><span>Esc</span></div>
         </div>
 
         <!-- Filter Category Tabs -->
@@ -43126,10 +43222,10 @@
             All <span class="spotlight-tab-count">${data.all.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="students">
-            ${term('searchTabPeople')} <span class="spotlight-tab-count">${data.students.length}</span>
+            Students <span class="spotlight-tab-count">${data.students.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="appointments">
-            ${term('searchTabAppointments')} <span class="spotlight-tab-count">${data.appointments.length}</span>
+            Camps & Appts <span class="spotlight-tab-count">${data.appointments.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="commands">
             Quick Actions <span class="spotlight-tab-count">${data.commands.length}</span>
@@ -43162,7 +43258,7 @@
             <span class="spotlight-key-item"><kbd>Esc</kbd> Close</span>
           </div>
           <div class="spotlight-footer-brand">
-            ${term('searchTitle')}
+            Child Health Management Spotlight
           </div>
         </div>
 
@@ -43358,7 +43454,8 @@
       return {
         id,
         name: fullName,
-        email: values.email || '',
+        // A family member's email is also how they sign in (server: signup.js), so keep it in the form Google sends.
+        email: isFamilySpace() ? (values.email || '').trim().toLowerCase() : values.email || '',
         gender: values.gender || '',
         blood: values.blood || '',
         father: values.father || '',
@@ -43510,10 +43607,10 @@
     /**
      * signup.js
      * A Google account with no space yet gets its own family space while signing in
-     * (startFamilySpace, called by auth.js). Someone with an invite code, typed on the
-     * sign-in page or from an invite link /app?invite=CODE, is asked instead:
-     *   join    "Join the Pandya Family", one button
-     *   family  "Name your family" and their own new space
+     * (startFamilySpace, called by auth.js). Two kinds of people are asked first:
+     *   on a family's list    open that family, or start their own space
+     *   an old invite link    /app?invite=CODE: join that family, or name a new one
+     * Also the name a family sees for its space (renameSpace).
      * The server (js/server/signup.js) does every check; this only collects input.
      */
 
@@ -43549,10 +43646,17 @@
       return { status: r.status, body: await r.json().catch(() => ({})) };
     }
 
-    /** Give this account its own family space. Returns '' when done, otherwise the reason to show. */
-    async function startFamilySpace(token) {
-      const r = await post('/api/signup', token, {});
-      return r.status === 201 ? '' : r.body.error || 'Your family space could not be created. Please try again.';
+    /**
+     * Give this account a family space: its own, unless a choice says which family to open.
+     * @param {{join?: string, own?: boolean}} [choice]
+     * @returns {Promise<{error?: string, families?: {name: string, label: string}[]}>} {} when done;
+     *   families when this person is on a list and has to choose first
+     */
+    async function startFamilySpace(token, choice = {}) {
+      const r = await post('/api/signup', token, choice);
+      if (r.status === 201) return {};
+      if (r.body.code === 'listed') return { families: r.body.families };
+      return { error: r.body.error || 'Your family space could not be created. Please try again.' };
     }
 
     function errorLine() {
@@ -43600,28 +43704,76 @@
     <input class="input" name="code" maxlength="32" value="${escapeHTML$1(rememberedCode())}" placeholder="For example K7QM-3XPA" autocomplete="off" autocapitalize="characters" spellcheck="false">
   </label>`;
 
-    /** "Have an invite code?" on the sign-in page: asked first, so signing in does not start a new space. */
-    function askForCode(signIn) {
+    const nameField = () => `
+  <label class="field">
+    <span class="field__label">Family name</span>
+    <input class="input" name="familyName" maxlength="60" placeholder="For example: Sharma Family, Pune" required autocomplete="off">
+  </label>`;
+
+    /** The pencil beside the greeting: the name becomes a box right there. Enter or the tick saves, Esc or the X puts it back. */
+    function renameSpace(refresh) {
+      const title = document.querySelector('[data-rename-space]').closest('h1');
+      const form = document.createElement('form');
+      form.className = 'space-rename';
+      form.innerHTML = `<span>${escapeHTML$1(title.textContent.split(',')[0])},</span>
+    <input name="familyName" maxlength="60" value="${escapeHTML$1(spaceName())}" aria-label="Family name" autocomplete="off" spellcheck="false">
+    <span class="space-rename__buttons">
+      <button class="icon-button icon-button--small" type="submit" aria-label="Save name">${icon('check')}</button>
+      <button class="icon-button icon-button--small" type="button" aria-label="Keep the old name">${icon('x')}</button>
+    </span>
+    <p role="alert"></p>`;
+      const [input, save, cancel] = form.elements;
+      const error = form.querySelector('p');
+      const putBack = () => { form.replaceWith(title); title.querySelector('button').focus(); };
+      cancel.addEventListener('click', putBack);
+      form.addEventListener('keydown', e => { if (e.key === 'Escape') putBack(); });
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (input.value.trim() === spaceName()) return putBack();
+        save.disabled = true;
+        error.textContent = '';
+        const r = await apiFetch('/api/space/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.value }) }).catch(() => null);
+        const body = await r?.json().catch(() => null);
+        if (r?.ok) { rememberSpaceType('family', body.name); return refresh(); }
+        error.textContent = body?.error || (r ? 'The name could not be changed. Please try again.' : 'No connection. Please try again.');
+        save.disabled = false;
+        input.focus();
+      });
+      title.replaceWith(form);
+      input.select();
+    }
+
+    /** Someone on a family's list: open that family, or start their own space. */
+    function chooseSpaceStep(token, families, signInAgain) {
+      const option = (value, title, text, checked = '') => `
+    <label class="report-reading__option">
+      <input type="radio" name="join" value="${escapeHTML$1(value)}" ${checked}>
+      <span><b>${escapeHTML$1(title)}</b><small>${text}</small></span>
+    </label>`;
       stepDialog({
-        title: 'Have an invite code?',
-        confirmText: 'Sign in with Google',
-        body: codeField(),
-        run: (form, showError) => {
-          const code = String(new FormData(form).get('code') || '').trim();
-          if (!code) return showError('Please enter your invite code.');
-          sessionStorage.setItem(INVITE_KEY, code);
-          closeModal();
-          signIn();
+        title: 'You are part of a family here',
+        confirmText: 'Continue',
+        body: `<fieldset class="report-reading">
+      <legend class="field__label">Your Google account is on a family's list. Where do you want to go?</legend>
+      ${families.map((f, i) => option(f.name, `Open ${f.label}`, 'See and add to the records your family keeps.', i ? '' : 'checked')).join('')}
+      ${option('', 'Start my own family space', 'New and separate. Nobody in that family sees it.')}
+    </fieldset>`,
+        run: async (form, showError) => {
+          const join = new FormData(form).get('join');
+          const { error } = await startFamilySpace(token, join ? { join } : { own: true });
+          if (error) return showError(error);
+          done(families.find(f => f.name === join)?.label, join ? 'join' : 'family', signInAgain);
         }
       });
     }
 
     /**
      * Show the right dialog after a sign-in was refused.
-     * @param {{email?: string, signupToken?: string|null, signupError?: string}} res from loginWithGoogle
+     * @param {{email?: string, signupToken?: string|null, signupError?: string, families?: object[]}} res from loginWithGoogle
      * @param {() => void} signInAgain runs the Google sign-in again
      */
     async function showAccessDenied(res, signInAgain) {
+      if (res.signupToken && res.families) return chooseSpaceStep(res.signupToken, res.families, signInAgain);
       if (!res.signupToken || res.signupError) {
         modal({
           title: 'Sign-in not finished',
@@ -43645,8 +43797,9 @@
         run: async (form, showError) => {
           const code = String(new FormData(form).get('code') || '').trim();
           if (!code) {
-            const problem = await startFamilySpace(token);
-            return problem ? showError(problem) : done('', 'family', signInAgain);
+            const { error, families } = await startFamilySpace(token);
+            if (families) return chooseSpaceStep(token, families, signInAgain);
+            return error ? showError(error) : done('', 'family', signInAgain);
           }
           const r = await post('/api/signup/check', token, { code });
           if (r.status !== 200) return showError(r.body.error || 'That invite code is not right.');
@@ -43675,10 +43828,7 @@
         confirmText: 'Create space',
         body: `
       <p style="font-size:13.5px; color:var(--color-text-muted); margin:0 0 14px;">This creates your own family space. You will be its admin, and can add family members and reports straight away.</p>
-      <label class="field">
-        <span class="field__label">Family name</span>
-        <input class="input" name="familyName" maxlength="60" placeholder="For example: Sharma Family, Pune" required autocomplete="off">
-      </label>`,
+      ${nameField()}`,
         run: async (form, showError) => {
           const familyName = String(new FormData(form).get('familyName') || '').trim();
           if (familyName.length < 2) return showError('Please enter a name for your family space.');
@@ -43720,10 +43870,10 @@
         let userDoc = await getAuthorizedUser(email);
 
         // In no space yet and not invited to one: start this person's own family space.
-        let signupError = '';
+        let refused = {};
         if (!userDoc && !rememberedCode()) {
-          signupError = await startFamilySpace(await fbUser.getIdToken());
-          if (!signupError) userDoc = await getAuthorizedUser(email);
+          refused = await startFamilySpace(await fbUser.getIdToken());
+          if (!refused.error && !refused.families) userDoc = await getAuthorizedUser(email);
         }
 
         // 3. Validate existence and active status against Cloud Firestore
@@ -43742,7 +43892,8 @@
             message: `Access Denied\n\nThe Google account (${email}) is not authorized to access this workspace.\nOnly approved NGO admin accounts listed in Cloud Firestore are permitted.`,
             email: email,
             signupToken,
-            signupError
+            signupError: refused.error || '',
+            families: refused.families
           };
         }
 
@@ -44762,7 +44913,7 @@
 
     const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 
-    function isoDate$1(y, mo, d) {
+    function isoDate(y, mo, d) {
       y = Number(y); mo = Number(mo); d = Number(d);
       if (y < 100) y += 2000;
       if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1990 && y <= 2100)) return null;
@@ -44777,10 +44928,10 @@
       let m;
       while ((m = re.exec(text))) {
         let iso = null;
-        if (m[1]) iso = isoDate$1(m[1], m[2], m[3]);
-        else if (m[4]) iso = isoDate$1(m[6], m[5], m[4]);
-        else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate$1(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
-        else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate$1(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
+        if (m[1]) iso = isoDate(m[1], m[2], m[3]);
+        else if (m[4]) iso = isoDate(m[6], m[5], m[4]);
+        else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
+        else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
         if (iso) out.push(iso);
       }
       return out;
@@ -45010,11 +45161,13 @@
      * Never throws.
      * @returns {Promise<{ok: true} | {ok: false, title: string, message: string}>}
      */
-    async function readReportForForm(file, { childId, childName, title }) {
+    async function readReportForForm(file, { childId, childName, title, date: typedDate }) {
       const progress = progressWindow(file && file.name);
       try {
         const { text, source } = await readReportText(file, p => progress.update(p));
-        const { values, found, date, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
+        const { values, found, date: printedDate, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
+        // A family has already typed the day on the report.
+        const date = typedDate || printedDate;
         const person = getChildren().find(c => c.id === childId) || {};
         const labResults = await matchTests(parseLabResults(text, {
           sex: person.gender || '',
@@ -45047,7 +45200,7 @@
      * an upload without reading.
      * @param {HTMLFormElement} form the dialog's form
      * @param {File} file
-     * @param {{childId: string, childName: string, title: string}} who
+     * @param {{childId: string, childName: string, title: string, date?: string}} who
      * @param {() => void} save saves the file (the normal upload)
      * @returns {false} keeps the dialog open until this finishes
      */
@@ -45197,6 +45350,39 @@
       form.addEventListener('submit', () => { forget(); clearMarks(); }, { once: true });
 
       if (!pending.shownAt) (filled[0] || banner).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    /**
+     * reportName.js
+     * The name a family's report gets by itself: what it is, the day on the report and
+     * whose it is, for example "BT 3 Nov 2026 AP" (BT is a blood test).
+     */
+
+
+    /** '' until both the category and the day are known. No dots: Drive would read them as a file extension. */
+    function reportName(docType, date, person) {
+      if (!docType || !date) return '';
+      const day = new Date(`${date}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      return [isBloodReportType(docType) ? 'BT' : docType, day, person && initials(person)].filter(Boolean).join(' ');
+    }
+
+    /** "BT 3 Nov 2026 AP (2)" when the person has that name already: Drive replaces a file of the same name. */
+    function freeName(name, taken) {
+      const used = new Set(taken.map(t => String(t || '').trim().toLowerCase()));
+      let free = name.trim();
+      for (let n = 2; used.has(free.toLowerCase()); n++) free = `${name.trim()} (${n})`;
+      return free;
+    }
+
+    /** In the upload dialog, keep the name in step with the other fields until the person types their own. */
+    function initReportName() {
+      document.addEventListener('change', event => {
+        const form = event.target.closest?.('#direct-doc-form');
+        const name = form?.querySelector('[data-report-name]');
+        if (!name || (name.value && name.value !== name.dataset.reportName)) return;
+        const { docType, docDate, childId } = form.elements;
+        name.value = name.dataset.reportName = reportName(docType.value, docDate.value, childId.value && childId.selectedOptions[0].text);
+      });
     }
 
     /**
@@ -45711,118 +45897,6 @@
       }
 
       return { total: unsynced.length, synced, failed };
-    }
-
-    /**
-     * combobox.js
-     * Custom accessible combobox component logic.
-     */
-
-    function initCombobox() {
-      document.addEventListener('click', (e) => {
-        const combobox = e.target.closest('[data-combobox]');
-        if (combobox && (e.target.closest('[data-combobox-input]') || e.target.closest('.combobox__chevron'))) {
-          const isOpen = combobox.classList.contains('combobox--open');
-          closeAllComboboxes();
-          if (!isOpen) {
-            combobox.classList.add('combobox--open');
-            const input = combobox.querySelector('[data-combobox-input]');
-            input?.focus();
-            syncComboboxSelected(combobox);
-          }
-          return;
-        }
-        const option = e.target.closest('[data-combobox-option]');
-        if (option) {
-          const cb = option.closest('[data-combobox]');
-          const value = option.getAttribute('data-combobox-option');
-          const input = cb.querySelector('[data-combobox-input]');
-          const hidden = cb.querySelector('input[type="hidden"]');
-          if (input) input.value = value;
-          if (hidden) hidden.value = value;
-          closeAllComboboxes();
-          return;
-        }
-        if (!e.target.closest('[data-combobox]')) {
-          closeAllComboboxes();
-        }
-      });
-
-      document.addEventListener('input', (e) => {
-        if (!e.target.matches?.('[data-combobox-input]')) return;
-        const cb = e.target.closest('[data-combobox]');
-        if (!cb) return;
-        if (!cb.classList.contains('combobox--open')) cb.classList.add('combobox--open');
-        const query = e.target.value.toLowerCase().trim();
-        const hidden = cb.querySelector('input[type="hidden"]');
-        if (hidden) hidden.value = e.target.value;
-        const options = cb.querySelectorAll('[data-combobox-option]');
-        let visibleCount = 0;
-        options.forEach(opt => {
-          const label = opt.getAttribute('data-combobox-option').toLowerCase();
-          const match = !query || label.includes(query);
-          opt.style.display = match ? '' : 'none';
-          if (match) visibleCount++;
-        });
-        const empty = cb.querySelector('[data-combobox-empty]');
-        if (empty) empty.style.display = visibleCount === 0 && query ? '' : 'none';
-        const hint = cb.querySelector('.combobox__hint');
-        if (hint) hint.style.display = query ? 'none' : '';
-        const divider = cb.querySelector('.combobox__divider');
-        if (divider) divider.style.display = query ? 'none' : '';
-        syncComboboxSelected(cb);
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (!e.target.matches?.('[data-combobox-input]')) return;
-        const cb = e.target.closest('[data-combobox]');
-        if (!cb) return;
-        const options = [...cb.querySelectorAll('[data-combobox-option]')].filter(o => o.style.display !== 'none');
-        if (e.key === 'Escape') {
-          closeAllComboboxes();
-          e.target.blur();
-          return;
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const focused = cb.querySelector('.combobox__option--focused');
-          if (focused) {
-            focused.click();
-          } else {
-            const hidden = cb.querySelector('input[type="hidden"]');
-            if (hidden) hidden.value = e.target.value;
-            closeAllComboboxes();
-          }
-          return;
-        }
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          if (!cb.classList.contains('combobox--open')) cb.classList.add('combobox--open');
-          const focused = cb.querySelector('.combobox__option--focused');
-          let idx = focused ? options.indexOf(focused) : -1;
-          if (focused) focused.classList.remove('combobox__option--focused');
-          idx = e.key === 'ArrowDown' ? Math.min(idx + 1, options.length - 1) : Math.max(idx - 1, 0);
-          if (options[idx]) {
-            options[idx].classList.add('combobox__option--focused');
-            options[idx].scrollIntoView({ block: 'nearest' });
-          }
-        }
-      });
-
-      function closeAllComboboxes() {
-        document.querySelectorAll('[data-combobox].combobox--open').forEach(cb => {
-          cb.classList.remove('combobox--open');
-          cb.querySelectorAll('.combobox__option--focused').forEach(o => o.classList.remove('combobox__option--focused'));
-        });
-      }
-
-      function syncComboboxSelected(cb) {
-        const hidden = cb.querySelector('input[type="hidden"]');
-        const val = hidden ? hidden.value : '';
-        cb.querySelectorAll('[data-combobox-option]').forEach(opt => {
-          opt.classList.toggle('combobox__option--selected', opt.getAttribute('data-combobox-option') === val);
-        });
-      }
     }
 
     /**
@@ -46852,413 +46926,11 @@
     }
 
     /**
-     * reportPerson.js
-     * Who a lab report is for: the name, age, sex and (rarely) date of birth
-     * printed in its header, and which family member that is (US-ONB-605).
-     *
-     * Most Indian lab reports print age, not date of birth ("Age/Sex : 42 Y / M"),
-     * so a new member made from a report usually has an age only, and the person
-     * is asked for the date of birth. Nothing here saves anything: the upload
-     * dialog shows what was read and the person confirms each match.
-     */
-
-    const HONORIFIC = /^(?:mr|mrs|ms|miss|master|mstr|baby|b\/o|dr|smt|shri|sri|kum|kumari|km|md|mx)\.?\s+/i;
-
-    /** Words that end a name on the same line: the next label in the header. */
-    const NEXT_LABEL = /\s{2,}|\s+(?=(?:age|sex|gender|ref(?:erred)?\.?(?:\s+by)?|lab\s*no|uhid|reg(?:istration)?\.?\s*(?:no|id|date)?|sample|d\.?o\.?b|date|collected|received|reported|id\b|patient\s*id|mobile|phone|visit|client|centre|center|bill)\b\s*[:\-./])/i;
-
-    const NAME_LABEL = /(?:^|\s)(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient|name)\s*[:\-]\s*(.+)$/i;
-
-    function titleCase(text) {
-      return text.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
-    }
-
-    /** A name as printed, cleaned; '' when it does not look like a person's name. */
-    function cleanName(raw) {
-      let name = String(raw || '').split(NEXT_LABEL)[0];
-      name = name.replace(/\(.*$/, '').replace(/[,;|]+.*$/, '').trim();
-      while (HONORIFIC.test(name)) name = name.replace(HONORIFIC, '');
-      name = name.replace(/\.+$/, '').replace(/\s+/g, ' ').trim();
-      if (!/^[\p{L}][\p{L} .'-]*$/u.test(name)) return '';
-      const words = name.split(' ').filter(Boolean);
-      if (words.length > 5 || name.replace(/[^\p{L}]/gu, '').length < 3 || name.length > 60) return '';
-      if (/^(?:self|na|n\/a|unknown|test|report|sample)$/i.test(name)) return '';
-      return name === name.toUpperCase() || name === name.toLowerCase() ? titleCase(name) : name;
-    }
-
-    function sexFrom(token) {
-      const t = String(token || '').trim().toLowerCase();
-      if (/^(?:m|male)\b/.test(t)) return 'Male';
-      if (/^(?:f|female)\b/.test(t)) return 'Female';
-      return '';
-    }
-
-    /** "12/03/1980", "12-03-1980", "1980-03-12" → "1980-03-12", or ''. */
-    function isoDate(text) {
-      let m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
-      if (m) return valid(+m[1], +m[2], +m[3]);
-      m = /(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(text);
-      if (m) return valid(+m[3], +m[2], +m[1]);
-      return '';
-    }
-
-    function valid(y, mo, d) {
-      if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
-      const date = new Date(Date.UTC(y, mo - 1, d));
-      if (date.getUTCDate() !== d || date > new Date()) return '';
-      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    }
-
-    /**
-     * Read the patient's details from a report's text. Only the top of the report
-     * is searched, where the header is.
-     * @param {string} text the report text, one printed line per line
-     * @returns {{name: string, age: number|null, sex: string, dob: string}}
-     */
-    function readPerson(text) {
-      const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\t/g, '  ').trim()).filter(Boolean).slice(0, 40);
-      const person = { name: '', age: null, sex: '', dob: '' };
-
-      for (const line of lines) {
-        if (!person.name) {
-          const m = NAME_LABEL.exec(line);
-          if (m && !/^(?:of|id|no)\b/i.test(m[1])) person.name = cleanName(m[1]);
-        }
-        if (person.age === null) {
-          // "Age/Sex : 42 Y / M", "Age : 42 Years", "Age/Gender: 42Y/Female", "(35Y/M)"
-          const m = /\bage\b[^:\d]{0,12}[:\-]?\s*(\d{1,3})\s*(?:y(?:ea)?r?s?|yrs?)?\b(?:\s*\d{1,2}\s*m(?:onths?)?)?(?:\s*[\/,]\s*(male|female|m|f)\b)?/i.exec(line)
-            || /\((\d{1,3})\s*y(?:rs?|ears?)?\s*\/\s*(male|female|m|f)\)/i.exec(line);
-          if (m && +m[1] > 0 && +m[1] < 120) {
-            person.age = +m[1];
-            if (!person.sex && m[2]) person.sex = sexFrom(m[2]);
-          }
-        }
-        if (!person.sex) {
-          const m = /\b(?:sex|gender)\b[^:]{0,6}[:\-]\s*(?:\d{1,3}\s*y\w*\s*\/\s*)?(male|female|m|f)\b/i.exec(line);
-          if (m) person.sex = sexFrom(m[1]);
-        }
-        if (!person.dob) {
-          const m = /\b(?:d\.?o\.?b\.?|date\s+of\s+birth|birth\s*date)\b\s*[:\-]?\s*(.{6,12})/i.exec(line);
-          if (m) person.dob = isoDate(m[1]);
-        }
-      }
-      return person;
-    }
-
-    /** A name reduced for comparing: lower case, no honorifics or punctuation. */
-    function nameKey(name) {
-      let n = String(name || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-      while (HONORIFIC.test(n + ' ') && HONORIFIC.exec(n + ' ')[0].trim() !== n) n = n.replace(HONORIFIC, '');
-      return n;
-    }
-
-    /**
-     * The family member a report belongs to, if any.
-     * 'exact': the same name. 'close': the same words in another order, or the
-     * same first name with one name a shorter form of the other ("Asha" and
-     * "Asha Pandya"), and only when one member fits. Anything less is no match,
-     * so the person chooses.
-     * @param {{name: string}} person from readPerson
-     * @param {Array<{id: string, name: string}>} members
-     * @returns {{member: object, how: 'exact'|'close'} | null}
-     */
-    function matchMember(person, members) {
-      const key = nameKey(person && person.name);
-      if (!key) return null;
-      const list = Array.isArray(members) ? members : [];
-      const exact = list.filter(m => nameKey(m.name) === key);
-      if (exact.length === 1) return { member: exact[0], how: 'exact' };
-      if (exact.length > 1) return null;
-
-      const words = key.split(' ');
-      const sorted = [...words].sort().join(' ');
-      const close = list.filter(m => {
-        const other = nameKey(m.name).split(' ').filter(Boolean);
-        if (!other.length) return false;
-        if ([...other].sort().join(' ') === sorted) return true;
-        if (other[0] !== words[0]) return false;
-        const [short, long] = other.length < words.length ? [other, words] : [words, other];
-        return short.length < long.length && short.every(w => long.includes(w));
-      });
-      return close.length === 1 ? { member: close[0], how: 'close' } : null;
-    }
-
-    /**
-     * batchUpload.js
-     * "Upload reports" for a family: choose several PDFs or photos at once, the
-     * app reads whose report each one is, and the person confirms before anything
-     * is saved (US-ONB-603, 604, 605; 28 Nov 2026 meeting).
-     *
-     * Step 1  choose files (up to MAX_FILES) and a category
-     * Step 2  each file is read in the browser (reportReader.js); the name, age
-     *         and sex in its header are matched to a family member
-     *         (reportPerson.js), or offered as a new member
-     * Step 3  the person checks every row, then Save creates the new members
-     *         once each and saves every file with the normal family upload
-     *
-     * Nothing is saved before Save. A file that cannot be read is still listed,
-     * with the person to choose by hand. Test values are not read here: that
-     * stays in the one-report upload, which opens the blood test form to check
-     * them.
-     */
-
-
-    const MAX_FILES = 20;
-    const NEW = '__new__';
-
-    function titleFromFile(name) {
-      return String(name || 'Report').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Report';
-    }
-
-    function personSummary(p) {
-      if (!p || (!p.name && p.age === null && !p.sex)) return 'No name found on the report';
-      return [p.name, p.age !== null ? `${p.age} yrs` : '', p.sex].filter(Boolean).join(' · ');
-    }
-
-    function memberOptions(members, selected) {
-      return members.map(m => `<option value="${escapeHTML$1(m.id)}" ${m.id === selected ? 'selected' : ''}>${escapeHTML$1(m.name)}</option>`).join('');
-    }
-
-    function rowHTML(item, i, members) {
-      const p = item.person;
-      const choice = item.match ? item.match.member.id : (p.name ? NEW : '');
-      const matchNote = item.match
-        ? `<span class="batch-row__note">${item.match.how === 'exact' ? 'Matched' : 'Looks like'} ${escapeHTML$1(item.match.member.name)}</span>`
-        : '';
-      return `
-    <div class="batch-row" data-batch-row="${i}">
-      <div class="batch-row__head">
-        <span class="batch-row__icon" aria-hidden="true">${icon('file')}</span>
-        <div class="batch-row__file">
-          <b>${escapeHTML$1(item.file.name)}</b>
-          <small>${item.readError ? 'Could not be read. Choose the person below.' : `Read: ${escapeHTML$1(personSummary(p))}`}</small>
-        </div>
-      </div>
-      <div class="batch-row__fields">
-        <label class="field"><span class="field__label">Title</span>
-          <input class="input" name="title" value="${escapeHTML$1(titleFromFile(item.file.name))}" maxlength="80" required></label>
-        <label class="field"><span class="field__label">Whose report</span>
-          <select class="select" name="who" required>
-            <option value="" ${choice ? '' : 'selected'}>Choose…</option>
-            ${memberOptions(members, choice)}
-            <option value="${NEW}" ${choice === NEW ? 'selected' : ''}>New family member…</option>
-          </select>${matchNote}</label>
-      </div>
-      <div class="batch-row__new" data-new-fields ${choice === NEW ? '' : 'hidden'}>
-        <label class="field"><span class="field__label">Full name</span>
-          <input class="input" name="newName" value="${escapeHTML$1(p.name || '')}" maxlength="60"></label>
-        <label class="field"><span class="field__label">Relation to you</span>
-          <select class="select" name="relation"><option value="">Choose…</option>${RELATIONS.map(r => `<option>${r}</option>`).join('')}</select></label>
-        <label class="field"><span class="field__label">Gender</span>
-          <select class="select" name="gender"><option value="">Choose…</option>${['Male', 'Female', 'Other'].map(g => `<option ${g === p.sex ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
-        <label class="field"><span class="field__label">Date of birth${p.dob ? '' : ' (optional)'}</span>
-          <input class="input" type="date" name="dob" value="${escapeHTML$1(p.dob || '')}">
-          ${!p.dob && p.age !== null ? `<small class="batch-row__note">The report says ${p.age} years</small>` : ''}</label>
-      </div>
-    </div>`;
-    }
-
-    function chooseStep() {
-      return `
-    <form id="batch-upload-form" class="upload-form" novalidate>
-      <div class="field file-pick" data-batch-pick>
-        <span class="field__label">Reports</span>
-        <input class="file-pick__input" type="file" id="batch-files" name="files" accept=".jpg,.jpeg,.png,.pdf" multiple>
-        <label class="file-pick__zone" for="batch-files" data-batch-zone>
-          <span class="file-pick__icon">${icon('upload')}</span>
-          <span class="file-pick__text"><b>Choose reports</b> or drag them here</span>
-          <span class="file-pick__hint">Up to ${MAX_FILES} PDFs or photos, 15 MB each</span>
-        </label>
-        <ul class="batch-chosen" data-batch-chosen></ul>
-        <p class="file-pick__error" data-batch-error role="alert" hidden></p>
-      </div>
-      <label class="field">
-        <span class="field__label">Category</span>
-        <select class="select" name="docType">${familyCategoryOptions()}</select>
-      </label>
-      <p style="font-size:12.5px; color:var(--color-text-muted); margin:8px 0 0;">The app reads each report on this device to find whose it is. You check everything before it is saved.</p>
-    </form>`;
-    }
-
-    /**
-     * Open the dialog.
-     * @param {{saveReport: (file: File, meta: object, opts: object) => Promise<boolean>, onDone?: () => void}} deps
-     *   saveReport is app.js's family upload (Drive first, then the record).
-     */
-    function openBatchUpload({ saveReport, onDone = () => window.dispatchEvent(new Event('ayusha:refresh-page')) }) {
-      let files = [];
-      let items = null; // set after reading
-      let busy = false;
-
-      modal({
-        title: 'Upload reports',
-        body: chooseStep(),
-        confirmText: 'Continue',
-        onConfirm: () => {
-          if (busy) return false;
-          if (!items) { readAll(); return false; }
-          saveAll();
-          return false;
-        }
-      });
-
-      const dialog = document.querySelector('#batch-upload-form')?.closest('.modal');
-      const confirmBtn = dialog?.querySelector('[data-modal-confirm]');
-      const form = () => dialog.querySelector('#batch-upload-form');
-      const input = dialog.querySelector('#batch-files');
-      const zone = dialog.querySelector('[data-batch-zone]');
-      const errorBox = dialog.querySelector('[data-batch-error]');
-
-      function setFiles(list) {
-        const chosen = Array.from(list || []);
-        const problems = [];
-        const ok = [];
-        chosen.forEach(f => {
-          const why = fileProblem(f);
-          if (why) problems.push(`${f.name}: ${why}`);
-          else if (!files.concat(ok).some(x => x.name === f.name && x.size === f.size)) ok.push(f);
-        });
-        files = files.concat(ok);
-        if (files.length > MAX_FILES) {
-          problems.push(`Only ${MAX_FILES} reports at a time. The first ${MAX_FILES} are kept.`);
-          files = files.slice(0, MAX_FILES);
-        }
-        errorBox.textContent = problems.join(' ');
-        errorBox.hidden = !problems.length;
-        dialog.querySelector('[data-batch-chosen]').innerHTML = files.map((f, i) =>
-          `<li><span>${icon('file')}${escapeHTML$1(f.name)}</span><button type="button" class="file-pick__remove" data-batch-remove="${i}" aria-label="Remove ${escapeHTML$1(f.name)}">${icon('x')}</button></li>`).join('');
-        input.value = '';
-      }
-
-      input.addEventListener('change', () => setFiles(input.files));
-      ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('is-dragging'); }));
-      ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('is-dragging'); }));
-      zone.addEventListener('drop', e => setFiles(e.dataTransfer && e.dataTransfer.files));
-      dialog.addEventListener('click', e => {
-        const rm = e.target.closest('[data-batch-remove]');
-        if (rm) { files.splice(+rm.dataset.batchRemove, 1); setFiles([]); }
-      });
-
-      async function readAll() {
-        if (!files.length) {
-          errorBox.textContent = 'Choose at least one report.';
-          errorBox.hidden = false;
-          return;
-        }
-        const docType = new FormData(form()).get('docType');
-        busy = true;
-        confirmBtn.disabled = true;
-        const members = getChildren();
-        const found = [];
-        for (let i = 0; i < files.length; i++) {
-          confirmBtn.textContent = `Reading ${i + 1} of ${files.length}…`;
-          const file = files[i];
-          let person = { name: '', age: null, sex: '', dob: '' };
-          let readError = false;
-          try {
-            const { text } = await readReportText(file);
-            person = readPerson(text);
-          } catch (err) {
-            readError = true;
-          }
-          found.push({ file, person, readError, match: matchMember(person, members) });
-        }
-        items = found;
-        busy = false;
-        confirmBtn.disabled = false;
-        confirmBtn.textContent = `Save ${items.length} report${items.length === 1 ? '' : 's'}`;
-        form().innerHTML = `
-      <input type="hidden" name="docType" value="${escapeHTML$1(docType)}">
-      <p style="font-size:13px; color:var(--color-text-muted); margin:0 0 12px;">Check whose report each one is. New family members are added once, even if several reports name them.</p>
-      <div class="batch-rows">${items.map((it, i) => rowHTML(it, i, members)).join('')}</div>
-      <p class="file-pick__error" data-batch-error role="alert" hidden></p>`;
-        form().addEventListener('change', e => {
-          const sel = e.target.closest('select[name="who"]');
-          if (sel) sel.closest('[data-batch-row]').querySelector('[data-new-fields]').hidden = sel.value !== NEW;
-        });
-      }
-
-      function collectRows() {
-        const rows = [];
-        const problems = [];
-        form().querySelectorAll('[data-batch-row]').forEach(row => {
-          const i = +row.dataset.batchRow;
-          const get = n => (row.querySelector(`[name="${n}"]`)?.value || '').trim();
-          const r = { item: items[i], title: get('title') || titleFromFile(items[i].file.name), who: get('who') };
-          if (!r.who) problems.push(`Choose whose report "${items[i].file.name}" is.`);
-          if (r.who === NEW) {
-            r.newMember = { name: get('newName'), relation: get('relation'), gender: get('gender'), dob: get('dob') };
-            if (r.newMember.name.length < 2) problems.push(`Enter the name for "${items[i].file.name}".`);
-            else if (!r.newMember.relation || !r.newMember.gender) {
-              const missing = [!r.newMember.relation && 'relation', !r.newMember.gender && 'gender'].filter(Boolean).join(' and ');
-              problems.push(`Choose the ${missing} of ${r.newMember.name}.`);
-            }
-          }
-          rows.push(r);
-        });
-        return { rows, problems };
-      }
-
-      async function saveAll() {
-        const { rows, problems } = collectRows();
-        const box = form().querySelector('[data-batch-error]');
-        if (problems.length) {
-          box.textContent = problems[0];
-          box.hidden = false;
-          return;
-        }
-        busy = true;
-        confirmBtn.disabled = true;
-
-        // New members, once per name.
-        const created = new Map();
-        for (const r of rows.filter(x => x.newMember)) {
-          const key = nameKey(r.newMember.name);
-          if (!created.has(key)) created.set(key, createMember(r.newMember));
-          r.member = created.get(key);
-        }
-        const members = getChildren();
-        rows.filter(r => !r.newMember).forEach(r => { r.member = members.find(m => m.id === r.who); });
-
-        let saved = 0;
-        for (let i = 0; i < rows.length; i++) {
-          const r = rows[i];
-          confirmBtn.textContent = `Saving ${i + 1} of ${rows.length}…`;
-          const docType = form().querySelector('[name="docType"]').value;
-          const ok = await saveReport(r.item.file, { title: r.title, childName: r.member.name, childId: r.member.id, docType }, { reload: false, quiet: true })
-            .catch(() => false);
-          if (ok) saved++;
-        }
-        busy = false;
-        closeModal();
-        const added = created.size ? ` ${created.size} new family member${created.size === 1 ? '' : 's'} added.` : '';
-        if (saved === rows.length) toast('Reports saved', `${saved} report${saved === 1 ? '' : 's'} saved.${added}`, 'success');
-        else toast('Some reports were not saved', `${saved} of ${rows.length} saved.${added} Try the others again in a moment.`);
-        window.setTimeout(onDone, 600);
-      }
-    }
-
-    /** Add a family member from a report, with the same fields the member form saves. */
-    function createMember({ name, relation, gender, dob }) {
-      const id = newPersonId(usedPersonIds(), { family: true });
-      const member = {
-        id, name, email: '', gender, blood: '', father: '', mother: '', phone: '', address: '',
-        notes: 'Added from an uploaded report.', registeredDate: todayLocal(),
-        status: 'Active', dob: dob || '', idNumber: '', height: '', weight: '', medicalConditions: '',
-        allergies: '', medications: '', dentalRemarks: '', hygieneIndex: '', emergencyContact: '',
-        emergencyPhone: '', hospitalName: '', relation
-      };
-      updateChild(member);
-      try { autoSyncChildToGoogleSheets(member); autoSyncToGoogleDocs(); } catch (e) { }
-      return member;
-    }
-
-    /**
      * setupWizard.js
      * The first thing a new family sees on the dashboard (US-ONB-602): a short tour
      * of three steps, each a small screen where a cursor does the step, so it is
      * clear what to do first. Shown while the space has no members and no reports,
-     * once per device, or whenever the address has ?tour. Its last step opens the upload or the add-member form.
+     * once per device, or whenever the address has ?tour. Its last step opens the add-member form.
      */
 
 
@@ -47281,7 +46953,7 @@
         title: 'Upload a report',
         text: 'Add a PDF or a phone photo of a lab report. Ayusha reads the values, you check them, and they are saved.',
         screen: win(`
-      <div class="t2-drop"><span>Drop reports here</span><div class="t2-bar"><i></i></div></div>
+      <div class="t2-drop"><span>Drop the report here</span><div class="t2-bar"><i></i></div></div>
       <span class="t2-file">CBC_report.pdf</span>
       <div class="t2-values"><b>Read from the report</b><p>Haemoglobin <em>11.2 g/dL</em></p><p>WBC <em>7,400 /µL</em></p><p>Platelets <em>1.45 lakh</em></p><span class="t2-save">Save</span></div>
       <span class="tour__toast t2-toast">Saved to Meera's record</span>`, 2)
@@ -47314,9 +46986,9 @@
     }
 
     /**
-     * @param {{members: number, reports: number, openUpload: () => void}} state
+     * @param {{members: number, reports: number}} state
      */
-    function maybeShowSetupWizard({ members, reports, openUpload }) {
+    function maybeShowSetupWizard({ members, reports }) {
       // ?tour in the address shows it again, for demos.
       const asked = /[?&]tour\b/.test(window.location.search);
       // Shown once: the ?tour is taken out of the address so a later dashboard visit does not reopen it.
@@ -47331,9 +47003,7 @@
         confirmText: 'Next',
         onConfirm: () => {
           if (step < STEPS.length - 1) { show(step + 1); return false; }
-          closeModal();
-          openUpload();
-          return false;
+          window.location.href = pagePath('register-child');
         }
       });
       const dialog = document.querySelector('[data-tour]').closest('.modal');
@@ -47344,19 +47014,12 @@
         step = n;
         const s = STEPS[n];
         dialog.querySelector('[data-tour]').innerHTML = `${s.screen}
-      <div class="tour__copy"><span class="tour__count">Step ${n + 1} of ${STEPS.length}</span><h3>${s.title}</h3><p>${s.text}</p>
-      ${n === STEPS.length - 1 ? `<a class="tour__alt" href="${pagePath('register-child')}">Or add a family member first</a>` : ''}</div>
+      <div class="tour__copy"><span class="tour__count">Step ${n + 1} of ${STEPS.length}</span><h3>${s.title}</h3><p>${s.text}</p></div>
       <div class="tour__dots">${STEPS.map((_, i) => `<i class="${i === n ? 'is-on' : ''}"></i>`).join('')}</div>`;
-        dialog.querySelector('.tour__alt')?.addEventListener('click', () => closeModal());
-        next.textContent = n === STEPS.length - 1 ? 'Upload reports' : 'Next';
+        next.textContent = n === STEPS.length - 1 ? 'Add a family member' : 'Next';
         skip.textContent = n === STEPS.length - 1 ? 'Later' : 'Skip';
       }
       show(0);
-    }
-
-    /** Several reports at once, for a family (batchUpload.js). */
-    function openFamilyBatchUpload() {
-      openBatchUpload({ saveReport: saveFamilyReport });
     }
 
     let assistantStarted = false;
@@ -47419,10 +47082,15 @@
     function swapPage(app, html, { animate = false, keepScroll = false } = {}) {
       const sidebarNav = app.querySelector('.sidebar__nav');
       const navScroll = sidebarNav ? sidebarNav.scrollTop : 0;
+      const collapsed = !!app.querySelector('.sidebar-collapsed');
       const pageScroll = window.scrollY;
       const update = () => {
         app.classList.add('no-enter');
         app.innerHTML = html;
+        if (collapsed) {
+          app.querySelector('.app-shell')?.classList.add('sidebar-collapsed');
+          app.querySelector('[data-collapse-sidebar]')?.setAttribute('aria-label', 'Expand sidebar');
+        }
         const nav = app.querySelector('.sidebar__nav');
         if (nav) nav.scrollTop = navScroll;
         if (keepScroll) window.scrollTo(0, pageScroll);
@@ -47449,13 +47117,14 @@
     async function drawPage(page, { animate = false, keepScroll = false } = {}) {
         const app = document.querySelector('#app');
       if (app) {
+        document.body.classList.toggle('is-family-member', isFamilySpace() && !isAdmin$1());
         await swapPage(app, renderPage(page), { animate, keepScroll });
         applyColumnVisibility();
         initFormListeners();
         if (page === 'child-profile') applyReportPrefill();
-        if (page === 'settings') { initGeminiCard(); initInvitesCard(); initYourDataCard(); }
+        if (page === 'settings') { initGeminiCard(); initYourDataCard(); }
         if (page === 'dashboard' && isFamilySpace()) {
-          maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length, openUpload: openFamilyBatchUpload });
+          maybeShowSetupWizard({ members: getChildren().length, reports: getUploadedDocs().length });
         }
         if (page === 'children') {
           // The page is drawn at page 1 in the saved order; match the table state to it.
@@ -47743,7 +47412,11 @@
         window.location.href = pagePath(prev);
       }
 
-      if (target.closest('[data-collapse-sidebar]')) document.querySelector('.app-shell')?.classList.toggle('sidebar-collapsed');
+      const collapseBtn = target.closest('[data-collapse-sidebar]');
+      if (collapseBtn) {
+        const collapsed = document.querySelector('.app-shell').classList.toggle('sidebar-collapsed');
+        collapseBtn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      }
       if (target.closest('[data-open-sidebar]')) { document.querySelector('.app-shell')?.classList.add('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = false; }
       if (target.closest('[data-close-sidebar]')) { document.querySelector('.app-shell')?.classList.remove('sidebar-open'); const mb = document.querySelector('.mobile-backdrop'); if (mb) mb.hidden = true; }
 
@@ -47855,8 +47528,8 @@
         return;
       }
 
-      if (target.closest('[data-invite-code]')) {
-        askForCode(() => document.querySelector('[data-google-login]')?.click());
+      if (target.closest('[data-rename-space]')) {
+        renameSpace(refreshPage);
         return;
       }
 
@@ -47864,7 +47537,7 @@
         toast('Opening Google Authentication', 'Please complete sign-in using the Google popup window...');
         loginWithGoogle().then(async (res) => {
           if (res.success) {
-            toast('Firebase Authentication Success', `Logged in as ${res.user.displayName} (${res.user.ngo})`);
+            toast('Signed in', `Welcome, ${res.user.displayName}`);
             await hydrateFromServer().catch(() => {});
             await fetchSheetsConfig().catch(() => {});
             window.location.hash = '#/';
@@ -48333,22 +48006,22 @@
         <form id="profile-doc-upload-form" class="upload-form">
           <label class="field">
             <span class="field__label">Document Title *</span>
-            <input class="input" type="text" name="title" placeholder="${term('uploadTitlePlaceholder')}" required />
+            <input class="input" type="text" name="title" placeholder="e.g. Aadhaar Card, Vaccination Certificate, Blood Report" required />
           </label>
           <label class="field">
             <span class="field__label">Category / Document Type *</span>
             <select class="select" name="docType">
-              ${isFamilySpace() ? familyCategoryOptions() : `<option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
+              <option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
               <option value="Medical Report">Medical Report / Lab Test</option>
               <option value="Aadhaar Card">Aadhaar Card / Govt ID</option>
               <option value="Birth Certificate">Birth Certificate</option>
               <option value="Vaccination Record">Immunization / Vaccination Record</option>
               <option value="Prescription">Doctor Prescription</option>
-              <option value="School Certificate">School / Admission Certificate</option>`}
+              <option value="School Certificate">School / Admission Certificate</option>
             </select>
           </label>
           ${filePickerHTML({ label: 'File' })}
-          ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
+          ${readingChoiceHTML('Bi-Annual CBC')}
         </form>
       `,
           confirmText: 'Upload Document',
@@ -48735,62 +48408,71 @@
         window.setTimeout(refreshPage, 250);
       }
 
-      if (target.closest('[data-open-batch-upload]')) {
-        openFamilyBatchUpload();
-        return;
-      }
-
       // Open Direct Document Upload Modal
       if (target.closest('[data-open-upload-modal]')) {
-        const children = getChildren();
-        // A family's per-person "Upload" buttons name the person to preselect.
-        const selectedFilter = (target.closest('[data-open-upload-modal]').dataset.personName || document.querySelector('[data-child-document-filter]')?.value || '').toLowerCase();
-        const childOptions = children.map(c => `<option value="${escapeHTML$1(c.name)}" ${c.name.toLowerCase() === selectedFilter ? 'selected' : ''}>${escapeHTML$1(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`).join('');
+        const family = isFamilySpace();
+        // A family's "Upload" buttons beside a person say who to preselect; a home's page has a filter.
+        const { personId } = target.closest('[data-open-upload-modal]').dataset;
+        const selectedFilter = (document.querySelector('[data-child-document-filter]')?.value || '').toLowerCase();
+        const childOptions = getChildren().map(c => `<option value="${escapeHTML$1(c.id)}" ${c.id === personId || c.name.toLowerCase() === selectedFilter ? 'selected' : ''}>${escapeHTML$1(c.name)}${family ? '' : ` (${c.id})`}</option>`).join('');
+        const details = family ? `
+            <div class="form-grid--two">
+              <div class="field">
+                <label class="field__label" for="report-category">Category *</label>
+                ${comboboxHTML({ name: 'docType', id: 'report-category', options: FAMILY_DOCUMENT_CATEGORIES, placeholder: 'Type or choose' })}
+              </div>
+              <label class="field">
+                <span class="field__label">Date on the report *</span>
+                <input class="input" type="date" name="docDate" max="${todayLocal()}" required>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field__label">Report name *</span>
+              <input class="input" name="docName" placeholder="Fills in by itself, and you can change it" required data-report-name>
+            </label>` : `
+            <label class="field">
+              <span class="field__label">Document Title / Name *</span>
+              <input class="input" name="docName" placeholder="e.g. Aadhaar Card, Blood Test Report" required>
+            </label>
+            <label class="field">
+              <span class="field__label">Category *</span>
+              <select class="select" name="docType" required>
+                <option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
+                <option value="Aadhaar Card">Aadhaar Card</option>
+                <option value="Medical Report">Medical Report / Lab Test</option>
+                <option value="Birth Certificate">Birth Certificate</option>
+                <option value="Vaccination Record">Vaccination Record</option>
+                <option value="Prescription">Prescription</option>
+                <option value="School Record">School / NGO Document</option>
+              </select>
+            </label>`;
 
         modal({
           title: term('uploadForPerson'),
           body: `
           <form id="direct-doc-form" class="upload-form">
             <label class="field">
-              <span class="field__label">${isFamilySpace() ? 'Family member' : 'Select Child'} *</span>
-              <select class="select" name="childName" required>
+              <span class="field__label">${family ? 'Family member' : 'Select Child'} *</span>
+              <select class="select" name="childId" required>
                 <option value="">${term('choosePerson')}</option>
                 ${childOptions}
               </select>
             </label>
-            <label class="field">
-              <span class="field__label">Document Title / Name *</span>
-              <input class="input" name="docName" placeholder="${term('uploadDocPlaceholder')}" required>
-            </label>
-            <label class="field">
-              <span class="field__label">Category *</span>
-              <select class="select" name="docType" required>
-                ${isFamilySpace() ? familyCategoryOptions() : `<option value="Bi-Annual CBC">Bi-Annual CBC (Complete Blood Count)</option>
-                <option value="Aadhaar Card">Aadhaar Card</option>
-                <option value="Medical Report">Medical Report / Lab Test</option>
-                <option value="Birth Certificate">Birth Certificate</option>
-                <option value="Vaccination Record">Vaccination Record</option>
-                <option value="Prescription">Prescription</option>
-                <option value="School Record">School / NGO Document</option>`}
-              </select>
-            </label>
+            ${details}
             ${filePickerHTML({ label: 'File', id: 'modal-upload-input' })}
-            ${readingChoiceHTML(isFamilySpace() ? 'Lab Report' : 'Bi-Annual CBC')}
+            ${readingChoiceHTML(family ? '' : 'Bi-Annual CBC')}
           </form>
         `,
-          confirmText: 'Upload Document',
+          confirmText: family ? 'Upload report' : 'Upload Document',
           onConfirm: () => {
             const form = document.querySelector('#direct-doc-form');
             if (!form || !form.reportValidity()) return false;
-            const formData = new FormData(form);
-            const childName = formData.get('childName');
-            const docName = formData.get('docName');
-            const docType = formData.get('docType');
             const file = chosenFile(form);
             if (!file) return false;
-            const childId = getChildren().find(c => c.name === childName)?.id || null;
-            const save = () => saveProfileUpload(file, { title: docName, childName, childId, docType });
-            if (wantsReading(form) && childId) return uploadWithReading(form, file, { childId, childName, title: docName }, save);
+            const { childId, docName, docType, docDate } = Object.fromEntries(new FormData(form));
+            const upload = { title: docName, childName: getChild(childId).name, childId, docType, date: docDate };
+            const save = () => saveFamilyReport(file, upload);
+            if (wantsReading(form)) return uploadWithReading(form, file, upload, save);
             save();
           }
         });
@@ -48951,11 +48633,15 @@
      * copy. Only when Drive cannot take it is the file kept in the record, to be
      * sent once Google is connected.
      */
-    async function saveFamilyReport(file, { title, childName, childId = null, docType }, { reload = true, quiet = false } = {}) {
+    async function saveFamilyReport(file, { title, childName, childId = null, docType, date }, { reload = true, quiet = false } = {}) {
       const say = (...args) => { if (!quiet) toast(...args); };
+      // Drive replaces a file of the same name in the person's folder. A home sends the same document again on purpose.
+      if (isFamilySpace()) title = freeName(title, getUploadedDocs().filter(d => (d.childName || d.child) === childName).map(d => d.name));
       // Files live only in the family's own Google Drive, never in the app or the browser.
       if (getSheetsConfig()?.connected === false) {
-        say('Connect Google first', 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
+        say('Connect Google first', isFamilySpace() && !isAdmin$1()
+          ? 'Reports are kept in your family\'s Google Drive. Ask the person who started this family space to connect Google in Settings.'
+          : 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
         return false;
       }
       say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
@@ -48968,7 +48654,7 @@
 
       if (driveRes && driveRes.success && driveRes.driveUrl) {
         const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
-        updateUploadedDoc(doc.id, { childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
+        updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
         logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
         say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
       } else {
@@ -49220,6 +48906,7 @@
       if (formListenersInitialized) return;
       formListenersInitialized = true;
       initReadingChoiceToggle();
+      initReportName();
       initFilePickers();
       initLabResultsForm();
       initGeminiConnectActions();
@@ -49489,6 +49176,18 @@
         const childName = values.childName || 'Child';
         const checkupDate = values.checkup_date;
         const bloodDate = values.blood_date || checkupDate;
+        const rawGrowthId = (values.existingGrowthId || '').trim();
+        const rawBloodId = (values.existingBloodId || '').trim();
+        const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
+        let labResults = [];
+        try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
+        if (!Array.isArray(labResults)) labResults = [];
+        const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
+
+        if (isFamilySpace() && !hasGrowthData && !hasBloodData && !rawGrowthId) {
+          toast('Nothing to save yet', 'Enter at least one checkup or blood test value.', 'error');
+          return;
+        }
 
         const saveBtns = form.querySelectorAll('button[type="submit"]');
         saveBtns.forEach(btn => {
@@ -49498,10 +49197,6 @@
 
         try {
           // 1. Routine Clinical Checkup (Row 3 in Google Sheets)
-          const rawGrowthId = (values.existingGrowthId || '').trim();
-          const rawBloodId = (values.existingBloodId || '').trim();
-
-          const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
           // The checkup date is always filled in, and clinic and doctor are carried
           // over from the last visit, so on their own they are no checkup: saving
           // only blood test values must not add an empty checkup entry.
@@ -49526,10 +49221,6 @@
           }
 
           // 2. Blood Test Report (Row 19 in Google Sheets)
-          let labResults = [];
-          try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
-          if (!Array.isArray(labResults)) labResults = [];
-          const hasBloodData = values.hemoglobin || values.wbc || values.platelets || values.rbc || values.pcv || values.neutrophil || values.lymphocytes || values.eosinophils || values.monocytes || values.basophils || values.rbcMorphology || values.wbcMorphology || values.plateletsAdequacy || labResults.length;
           if (hasBloodData) {
             const bloodRecord = {
               id: rawBloodId || undefined,
@@ -49819,6 +49510,7 @@
         previewContainer.innerHTML = renderSpotlightPreviewHTML(currentSpotlightItems[currentSpotlightIndex]);
       }
 
+      root.querySelector('#spotlight-search-input')?.setAttribute('aria-activedescendant', currentSpotlightItems.length ? `search-result-${currentSpotlightIndex}` : '');
       root.querySelectorAll('[data-spotlight-tab]').forEach(btn => {
         btn.classList.toggle('spotlight-tab--active', btn.getAttribute('data-spotlight-tab') === tab);
       });

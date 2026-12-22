@@ -34,10 +34,10 @@ export async function loginWithGoogle() {
     let userDoc = await getAuthorizedUser(email);
 
     // In no space yet and not invited to one: start this person's own family space.
-    let signupError = '';
+    let refused = {};
     if (!userDoc && !rememberedCode()) {
-      signupError = await startFamilySpace(await fbUser.getIdToken());
-      if (!signupError) userDoc = await getAuthorizedUser(email);
+      refused = await startFamilySpace(await fbUser.getIdToken());
+      if (!refused.error && !refused.families) userDoc = await getAuthorizedUser(email);
     }
 
     // 3. Validate existence and active status against Cloud Firestore
@@ -56,7 +56,8 @@ export async function loginWithGoogle() {
         message: `Access Denied\n\nThe Google account (${email}) is not authorized to access this workspace.\nOnly approved NGO admin accounts listed in Cloud Firestore are permitted.`,
         email: email,
         signupToken,
-        signupError
+        signupError: refused.error || '',
+        families: refused.families
       };
     }
 

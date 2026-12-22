@@ -185,6 +185,11 @@ function sessionTooOld(authTime, nowSec = Math.floor(Date.now() / 1000)) {
 const firestoreApproved = new Map(); // email -> expiry time (ms)
 const FIRESTORE_APPROVAL_TTL_MS = 5 * 60 * 1000;
 
+/** After an account is switched off: check the database again at its next request, not in five minutes. */
+function forgetApproval(email) {
+  firestoreApproved.delete(email);
+}
+
 /**
  * Roles. Admin can do everything. Staff can read and edit records and reveal
  * IDs, but cannot delete records, connect or disconnect Google Workspace, or
@@ -312,4 +317,4 @@ function requireRole(role, onDenied) {
   };
 }
 
-module.exports = { requireAuth, requireRole, roleFor, verifyIdToken, isAuthorizedEmail, sessionTooOld, MAX_SESSION_SECONDS, ALLOWED_EMAILS, IS_PRODUCTION, ROLES };
+module.exports = { requireAuth, requireRole, roleFor, verifyIdToken, isAuthorizedEmail, forgetApproval, sessionTooOld, MAX_SESSION_SECONDS, ALLOWED_EMAILS, IS_PRODUCTION, ROLES };

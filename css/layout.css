@@ -5,7 +5,7 @@
 .brand-mark { display: grid; flex: 0 0 38px; width: 38px; height: 30px; color: #1b6b47; place-items: center; }
 .brand-mark svg { width: 38px; height: 24px; stroke: none; }
 
-.brand-name { overflow: hidden; font-weight: 600; font-size: 17px; letter-spacing: -0.45px; white-space: nowrap; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 17px; letter-spacing: -0.45px; white-space: nowrap; }
 .sidebar__toggle { display: grid; flex: 0 0 32px; width: 32px; height: 32px; place-items: center; background: none; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text-muted); cursor: pointer; transition: color var(--transition), background var(--transition), border-color var(--transition); }
 .sidebar__toggle:hover { color: var(--color-text); background: var(--color-hover); border-color: transparent; }
 .sidebar__toggle svg { width: 18px; height: 18px; }
@@ -51,6 +51,7 @@
 .sidebar-collapsed .sidebar__header { justify-content: center; }
 .sidebar-collapsed .sidebar__brand { display: none; }
 .sidebar-collapsed .sidebar__toggle { display: grid; }
+.sidebar-collapsed .sidebar__toggle svg { transform: rotate(180deg); }
 .sidebar-collapsed .nav-item, .sidebar-collapsed .workspace-user { justify-content: center; padding-right: 0; padding-left: 0; }
 .sidebar-collapsed .workspace-user { border-top: 0; }
 .mobile-backdrop { display: none; }

@@ -1,6 +1,7 @@
-import { icon, initials, pagePath, escapeHTML } from '../core/utils.js';
+import { icon, initials, pagePath, escapeHTML, formatDate } from '../core/utils.js';
 import { getChildren, calculateAge, getAppointments, getAlerts, healthStatus } from '../core/storage.js';
 import { isFamilySpace, term as spaceTerm } from '../core/space.js';
+import { computeAppointmentStatus } from '../google/googleCalendar.js';
 
 export function searchChildren(query = '') {
   const term = query.trim().toLowerCase();
@@ -14,7 +15,7 @@ export function searchChildren(query = '') {
 export function searchAppointments(query = '') {
   const term = query.trim().toLowerCase();
   const appointments = getAppointments();
-  if (!term) return appointments.slice(0, 4);
+  if (!term) return (isFamilySpace() ? appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming') : appointments).slice(0, 4);
   return appointments.filter(a => 
     (a.childName && a.childName.toLowerCase().includes(term)) ||
     (a.type && a.type.toLowerCase().includes(term)) ||
@@ -68,9 +69,9 @@ export function getQuickCommands(query = '') {
     },
     {
       id: 'cmd-documents',
-      title: 'Upload Health Documents',
+      title: isFamilySpace() ? 'Medical reports' : 'Upload Health Documents',
       subtitle: 'Store reports, certificates & ID documents in Google Drive',
-      iconSvg: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+      iconSvg: isFamilySpace() ? icon('file') : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
       badge: 'Drive',
       url: `${pagePath('documents')}`,
       actionType: 'navigate'
@@ -143,11 +144,36 @@ export function getAllSpotlightItems(query = '') {
     appointments,
     alerts,
     commands,
-    all: [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
+    // A family's search has no tabs to find the rest under, so its one list leaves nothing out.
+    all: isFamilySpace() ? [...students, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
   };
 }
 
+const FAMILY_GROUPS = { student: 'Family members', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
+
+/** A family's results: one list, with a heading where the kind of result changes. */
+function familyResultsHTML(items, activeIndex) {
+  if (!items.length) return `<div class="search-empty"><b>No results</b><p>${spaceTerm('searchEmptyHint')}</p></div>`;
+  return items.map((item, i) => {
+    const kind = item.spotlightType;
+    const [mark, title, detail] = {
+      student: () => [initials(item.name), item.name, [item.relation, calculateAge(item.dob), item.blood && `Blood group ${item.blood}`]],
+      appointment: () => [icon('calendar'), item.type || 'Appointment', [item.childName, `${formatDate(item.date)}${item.time ? `, ${item.time}` : ''}`, item.doctor]],
+      alert: () => [icon('bell'), item.childName || 'Reminder', [item.message]],
+      command: () => [item.iconSvg, item.title, []]
+    }[kind]();
+    const text = detail.filter(Boolean).join(' · ');
+    return `${items[i - 1]?.spotlightType === kind ? '' : `<div class="search-group" role="presentation">${FAMILY_GROUPS[kind]}</div>`}
+      <div class="search-result ${i === activeIndex ? 'spotlight-result-item--active' : ''}" role="option" id="search-result-${i}" aria-selected="${i === activeIndex}" data-spotlight-index="${i}">
+        <span class="search-result__mark" aria-hidden="true">${mark}</span>
+        <span class="search-result__text"><span class="search-result__title">${escapeHTML(title)}</span>${text ? `<span class="search-result__detail">${escapeHTML(text)}</span>` : ''}</span>
+        ${kind === 'appointment' ? `<span class="search-result__side">${escapeHTML(computeAppointmentStatus(item))}</span>` : ''}
+      </div>`;
+  }).join('');
+}
+
 export function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'all') {
+  if (isFamilySpace()) return familyResultsHTML(items || [], activeIndex);
   if (!items || items.length === 0) {
     return `
       <div class="spotlight-empty-state">
@@ -170,10 +196,10 @@ export function renderSpotlightItemsHTML(items, activeIndex = 0, currentTab = 'a
 
     if (itemType === 'student') {
       iconHtml = `<div class="spotlight-item-avatar">${initials(item.name)}</div>`;
-      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadge')}</span>`;
+      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Student</span>`;
     } else if (itemType === 'appointment') {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--cal"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1b6b47" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>`;
-      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${isFamilySpace() ? 'Appointment' : 'Camp / Appt'}</span>`;
+      badgeHtml = `<span class="badge badge--primary" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Camp / Appt</span>`;
     } else if (itemType === 'alert') {
       iconHtml = `<div class="spotlight-item-icon spotlight-item-icon--alert"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#dc2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>`;
       badgeHtml = `<span class="badge badge--danger" style="font-size: 12px; padding:2px 8px; border-radius:10px;">Attention</span>`;
@@ -206,7 +232,7 @@ export function renderSpotlightPreviewHTML(item) {
       <div class="spotlight-preview-empty">
         
         <div style="font-size:15px; font-weight:700; color:var(--color-text); margin-bottom:4px;">Spotlight Command Center</div>
-        <div style="font-size:12.5px; color:var(--color-text-muted); line-height:1.5;">${spaceTerm('searchIntro')}</div>
+        <div style="font-size:12.5px; color:var(--color-text-muted); line-height:1.5;">Type to search students, schedule camps, inspect clinical health records, or run instant commands.</div>
       </div>
     `;
   }
@@ -224,12 +250,12 @@ export function renderSpotlightPreviewHTML(item) {
           <div class="spotlight-preview-avatar">${initials(item.name)}</div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${spaceTerm('searchBadgeCaps')}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">STUDENT</span>
               <span class="badge ${statusClass}" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${healthLabel.toUpperCase()}</span>
               <span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt); padding:2px 8px; border-radius:10px;">${item.id}</span>
             </div>
             <h3 style="margin:0; font-size:18px; font-weight:700; color:var(--color-text); line-height:1.2;">${escapeHTML(item.name)}</h3>
-            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${spaceTerm('searchProfileLabel')}</div>
+            <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">Student Profile</div>
           </div>
         </div>
 
@@ -248,8 +274,8 @@ export function renderSpotlightPreviewHTML(item) {
             <span class="spotlight-cell-val" style="color:#ef4444; font-weight:700;">${escapeHTML(item.blood || '—')}</span>
           </div>
           <div class="spotlight-preview-cell">
-            <span class="spotlight-cell-label">${spaceTerm('searchContactLabel')}</span>
-            <span class="spotlight-cell-val">${isFamilySpace() ? escapeHTML(item.relation || '—') : escapeHTML(item.father || item.guardian || 'Guardian')}${item.phone ? ` • <a href="tel:${escapeHTML(item.phone)}" style="color:var(--color-primary); text-decoration:none;">${escapeHTML(item.phone)}</a>` : ''}</span>
+            <span class="spotlight-cell-label">Guardian Contact</span>
+            <span class="spotlight-cell-val">${escapeHTML(item.father || item.guardian || 'Guardian')}${item.phone ? ` • <a href="tel:${escapeHTML(item.phone)}" style="color:var(--color-primary); text-decoration:none;">${escapeHTML(item.phone)}</a>` : ''}</span>
           </div>
         </div>
 
@@ -261,7 +287,7 @@ export function renderSpotlightPreviewHTML(item) {
           </a>
           <a class="button button--secondary button--sm" href="${pagePath('appointments')}" style="flex:1; justify-content:center; gap:6px; font-size:12px; padding:7px 12px; text-decoration:none;">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            ${isFamilySpace() ? 'Book appointment' : 'Book Camp'}
+            Book Camp
           </a>
         </div>
       </div>
@@ -277,8 +303,8 @@ export function renderSpotlightPreviewHTML(item) {
           </div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${item.type || 'Appointment'}</span>
-              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${item.status || 'Upcoming'}</span>
+              <span class="badge badge--primary" style="font-size: 12px; font-weight:700; padding:2px 8px; border-radius:10px;">${escapeHTML(item.type || 'Appointment')}</span>
+              <span class="badge badge--neutral" style="font-size: 12px; padding:2px 8px; border-radius:10px;">${escapeHTML(computeAppointmentStatus(item))}</span>
             </div>
             <h3 style="margin:0; font-size:17px; font-weight:700; color:var(--color-text);">${escapeHTML(item.childName)}</h3>
             <div style="font-size:12px; color:var(--color-text-muted); margin-top:2px;">${item.date} • ${item.time || '10:00 AM'}</div>
@@ -328,7 +354,21 @@ export function renderSpotlightPreviewHTML(item) {
   `;
 }
 
+/** A family's search box. openGlobalSearch (app.js) fills in the results. */
+const familySearchMarkup = query => `
+  <div class="search-backdrop" id="spotlight-modal" role="presentation">
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search">
+      <div class="search-dialog__bar">
+        ${icon('search')}
+        <input id="spotlight-search-input" class="search-dialog__input" type="search" role="combobox" aria-expanded="true" aria-controls="spotlight-results-container" aria-label="${spaceTerm('searchLabel')}" placeholder="${spaceTerm('searchInputPlaceholder')}" value="${escapeHTML(query)}" autocomplete="off" spellcheck="false" />
+        <button class="icon-button" type="button" data-close-spotlight aria-label="Close search">${icon('x')}</button>
+      </div>
+      <div class="search-dialog__results" id="spotlight-results-container" role="listbox" aria-label="Results"></div>
+    </div>
+  </div>`;
+
 export function globalSearchMarkup(query = '') {
+  if (isFamilySpace()) return familySearchMarkup(query);
   const data = getAllSpotlightItems(query);
   const items = data.all;
   const activeItem = items[0] || null;
@@ -352,9 +392,7 @@ export function globalSearchMarkup(query = '') {
             spellcheck="false" 
             autofocus 
           />
-          <div class="spotlight-esc-chip" data-close-spotlight>
-            <span>Esc</span>
-          </div>
+          <div class="spotlight-esc-chip" data-close-spotlight><span>Esc</span></div>
         </div>
 
         <!-- Filter Category Tabs -->
@@ -363,10 +401,10 @@ export function globalSearchMarkup(query = '') {
             All <span class="spotlight-tab-count">${data.all.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="students">
-            ${spaceTerm('searchTabPeople')} <span class="spotlight-tab-count">${data.students.length}</span>
+            Students <span class="spotlight-tab-count">${data.students.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="appointments">
-            ${spaceTerm('searchTabAppointments')} <span class="spotlight-tab-count">${data.appointments.length}</span>
+            Camps & Appts <span class="spotlight-tab-count">${data.appointments.length}</span>
           </button>
           <button type="button" class="spotlight-tab" data-spotlight-tab="commands">
             Quick Actions <span class="spotlight-tab-count">${data.commands.length}</span>
@@ -399,7 +437,7 @@ export function globalSearchMarkup(query = '') {
             <span class="spotlight-key-item"><kbd>Esc</kbd> Close</span>
           </div>
           <div class="spotlight-footer-brand">
-            ${spaceTerm('searchTitle')}
+            Child Health Management Spotlight
           </div>
         </div>
 

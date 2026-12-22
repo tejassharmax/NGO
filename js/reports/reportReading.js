@@ -149,11 +149,13 @@ async function matchTests(rows) {
  * Never throws.
  * @returns {Promise<{ok: true} | {ok: false, title: string, message: string}>}
  */
-export async function readReportForForm(file, { childId, childName, title }) {
+export async function readReportForForm(file, { childId, childName, title, date: typedDate }) {
   const progress = progressWindow(file && file.name);
   try {
     const { text, source } = await readReportText(file, p => progress.update(p));
-    const { values, found, date, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
+    const { values, found, date: printedDate, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
+    // A family has already typed the day on the report.
+    const date = typedDate || printedDate;
     const person = getChildren().find(c => c.id === childId) || {};
     const labResults = await matchTests(parseLabResults(text, {
       sex: person.gender || '',
@@ -186,7 +188,7 @@ export async function readReportForForm(file, { childId, childName, title }) {
  * an upload without reading.
  * @param {HTMLFormElement} form the dialog's form
  * @param {File} file
- * @param {{childId: string, childName: string, title: string}} who
+ * @param {{childId: string, childName: string, title: string, date?: string}} who
  * @param {() => void} save saves the file (the normal upload)
  * @returns {false} keeps the dialog open until this finishes
  */

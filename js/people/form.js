@@ -36,7 +36,8 @@ export function collectChild(form) {
   return {
     id,
     name: fullName,
-    email: values.email || '',
+    // A family member's email is also how they sign in (server: signup.js), so keep it in the form Google sends.
+    email: isFamilySpace() ? (values.email || '').trim().toLowerCase() : values.email || '',
     gender: values.gender || '',
     blood: values.blood || '',
     father: values.father || '',

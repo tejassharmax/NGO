@@ -26,7 +26,7 @@ export function yourDataCardHTML(sheets = []) {
     <p class="gemini-card__text">Your records stay in your own Google account. Each day a full copy is also saved as a file in your Google Drive, so you always have everything, even if you stop using Ayusha. Aadhaar and insurance numbers in that copy show only the last four digits; the full numbers are in your sheets.</p>
     ${links ? `<ul class="your-data-card__links">${links}<li data-your-data-folder hidden></li></ul>` : '<ul class="your-data-card__links"><li data-your-data-folder hidden></li></ul>'}
     <p class="your-data-card__status" data-your-data-status>Checking the last backup…</p>
-    <div class="invites-card__actions" data-your-data-actions hidden>
+    <div class="your-data-card__actions" data-your-data-actions hidden>
       <button type="button" class="button button--sm" data-your-data-backup>${icon('download')}Back up now</button>
     </div>
   </div>`;

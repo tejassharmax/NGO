@@ -13,13 +13,20 @@
  * that request returns still uses the right words.
  */
 
-const SPACE_TYPE_KEY = 'space-type';
+import { getSession } from './session.js';
 
-/** @param {string|undefined} type the type sent by the server */
-export function rememberSpaceType(type) {
+const SPACE_TYPE_KEY = 'space-type';
+const SPACE_NAME_KEY = 'space-name';
+
+/**
+ * @param {string|undefined} type the type sent by the server
+ * @param {string} [name] the family's name on screen, which its admin can change
+ */
+export function rememberSpaceType(type, name = '') {
   const t = type === 'family' ? 'family' : 'home';
   try {
     sessionStorage.setItem(SPACE_TYPE_KEY, t);
+    sessionStorage.setItem(SPACE_NAME_KEY, t === 'family' ? name || '' : '');
     localStorage.setItem('ayusha-space-type', t);
   } catch (e) { }
   // js/ui-loader.js picks the family or home interface before the app starts, from the
@@ -36,6 +43,7 @@ export function rememberSpaceType(type) {
 export function forgetSpaceType() {
   try {
     sessionStorage.removeItem(SPACE_TYPE_KEY);
+    sessionStorage.removeItem(SPACE_NAME_KEY);
   } catch (e) { }
 }
 
@@ -53,6 +61,16 @@ export function isFamilySpace() {
 }
 
 /**
+ * The name shown for this space. session.ngo is the name the records are found by and
+ * never changes; a renamed family shows the new name from the server instead.
+ */
+export function spaceName() {
+  let name = '';
+  try { name = sessionStorage.getItem(SPACE_NAME_KEY) || ''; } catch (e) { }
+  return name || getSession()?.ngo || localStorage.getItem('sample-org-name') || 'Ayusha Nilayam';
+}
+
+/**
  * Screen wording that differs between the two kinds of space, as
  * [home, family]. The home text must stay exactly as it was.
  */
@@ -63,7 +81,7 @@ const TERMS = {
   pageProfile: ['Child Health Profile', 'Health profile'],
   pageRegister: ['Register child', 'Add family member'],
   searchLabel: ['Search child records', 'Search family records'],
-  searchPlaceholder: ['Search children, health records…', 'Search family, health records…'],
+  searchPlaceholder: ['Search children, health records…', 'Search family, appointments…'],
   workspaceBadge: ['Connected NGO', 'Family space'],
 
   // One person, several people, everyone
@@ -74,28 +92,17 @@ const TERMS = {
   viewPeople: ['View Children', 'View Family'],
 
   // Global search
-  searchCmdRegister: ['Register New Student', 'Add Family Member'],
+  searchCmdRegister: ['Register New Student', 'Add a family member'],
   searchCmdRegisterHint: ['Enroll child with Aadhaar, parent details & vitals', 'Add someone in the family with their health details'],
-  searchCmdCalendar: ['Google Calendar & Health Camps', 'Google Calendar & Appointments'],
+  searchCmdCalendar: ['Google Calendar & Health Camps', 'Appointments'],
   searchEmptyHint: [
     'Try searching by student name, guardian, ID (CH-XXXX), blood group, checkup type, or command.',
-    'Try searching by name, relation, blood group, checkup type, or command.'
-  ],
-  searchIntro: [
-    'Type to search students, schedule camps, inspect clinical health records, or run instant commands.',
-    'Type to search family members, appointments and health records, or run quick commands.'
+    'Try a name, an appointment type or a doctor.'
   ],
   searchInputPlaceholder: [
     'Search students, health records, appointments, or commands…',
-    'Search family members, health records, appointments, or commands…'
+    'Search family members and appointments'
   ],
-  searchTabPeople: ['Students', 'Family'],
-  searchTabAppointments: ['Camps & Appts', 'Appointments'],
-  searchBadge: ['Student', 'Member'],
-  searchBadgeCaps: ['STUDENT', 'MEMBER'],
-  searchProfileLabel: ['Student Profile', 'Health profile'],
-  searchContactLabel: ['Guardian Contact', 'Relation'],
-  searchTitle: ['Child Health Management Spotlight', 'Family Health Search'],
 
   // Google Sheets and Calendar
   medicalWorkbook: ['Student Medical Records', 'Medical Records'],
@@ -116,8 +123,6 @@ const TERMS = {
     'This removes this person from your family space and updates your connected Google Sheet. This action cannot be undone.'
   ],
   uploadForPerson: ['Upload Document for Child', 'Upload a report'],
-  uploadDocPlaceholder: ['e.g. Aadhaar Card, Blood Test Report', 'e.g. Blood test report, MRI scan'],
-  uploadTitlePlaceholder: ['e.g. Aadhaar Card, Vaccination Certificate, Blood Report', 'e.g. Blood test report, MRI scan, Prescription'],
   choosePerson: ['Choose child', 'Choose family member']
 };
 
