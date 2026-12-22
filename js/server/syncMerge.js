@@ -145,17 +145,24 @@ function sanitizedHealthRecords(raw) {
  *
  * @param {Record<string,string>} clientData raw payload from the browser
  * @param {Record<string,string>} serverData current stored snapshot
- * @param {{canDeletePeople?: boolean}} [options] false (Staff): deletions of people are ignored
+ * @param {{canDeletePeople?: boolean, familyMember?: boolean}} [options]
+ *   canDeletePeople false (Staff): deletions of people are ignored.
+ *   familyMember (not the family's Admin): every deletion is ignored, and so are changes to
+ *   people's emails, because an email on the list lets that person sign in (signup.js).
  * @returns {Record<string,string>} the snapshot to persist and return
  */
-function mergeNamespace(clientData = {}, serverData = {}, { canDeletePeople = true } = {}) {
+function mergeNamespace(clientData = {}, serverData = {}, { canDeletePeople = true, familyMember = false } = {}) {
   const merged = {};
+  const emails = new Map(parseArray(serverData['chm-children']).filter(Boolean).map(p => [String(p.id), p.email]));
+  const keepEmail = p => (familyMember && p ? { ...p, email: emails.get(String(p.id)) || '' } : p);
 
   SYNC_KEYS.forEach(key => {
     if (key === 'chm-children') {
-      merged[key] = mergeOrdered(JSON.stringify(parseArray(clientData[key]).map(sanitizePersonRecord)), serverData[key]);
+      merged[key] = mergeOrdered(JSON.stringify(parseArray(clientData[key]).map(sanitizePersonRecord).map(keepEmail)), serverData[key]);
     } else if (key === 'chm-documents') {
       merged[key] = mergeOrdered(clientData[key], serverData[key]);
+    } else if (key === TOMBSTONE_KEY && familyMember) {
+      merged[key] = mergeJSONArrays('[]', serverData[key]);
     } else if (key === TOMBSTONE_KEY && !canDeletePeople) {
       merged[key] = mergeJSONArrays(JSON.stringify(parseArray(clientData[key]).filter(t => t && t.key !== 'chm-children')), serverData[key]);
     } else if (key === 'chm-health-records') {

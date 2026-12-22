@@ -6,7 +6,10 @@
  * WHO CAN SIGN UP
  * Anyone with a Google account (Tejas, 20 Dec 2026): someone who is in no space
  * yet gets their own family space, named after them, at their first sign-in.
- * A code does something more specific: an invite made by a family's Admin in Settings
+ * Someone whose email is on a family's list is asked first: open that family, or
+ * start their own (Anirudh, 21 Dec 2026). Being on the list is the only way in, and
+ * lasts as long as the email is there (endUnlistedAccess).
+ * A code does something more specific: an invite sent before 22 Dec 2026
  * (js/server/invites.js: join that family, or start a new one), or one of
  * the server's own codes below, which start a new family. The codes live in the SIGNUP_CODES
  * environment variable (comma-separated), never in the code or the database,
@@ -24,8 +27,9 @@
 
 const crypto = require('crypto');
 const { getDb } = require('./firebaseAdmin');
-const { sanitizeNgoSlug, emailToDocId, invalidateNgoCache, DEFAULT_NGO } = require('./ngoStore');
+const { sanitizeNgoSlug, emailToDocId, invalidateNgoCache, ensureNgoClaim, COLLECTION_NAMES, DEFAULT_NGO } = require('./ngoStore');
 const { normalizeCode, inviteProblem } = require('./invites');
+const { forgetApproval } = require('./auth');
 
 const MAX_NAME = 60;
 
@@ -120,18 +124,58 @@ async function checkCode(user, body = {}) {
   return { status: 200, body: { kind: found.kind, familyName: found.kind === 'join' ? found.data.ngo : null } };
 }
 
+/** An account keeps the space it has. One a family took off its list has none. */
+function hasSpace(snap) {
+  const u = snap.exists ? snap.data() : null;
+  return !!u && !(u.addedBy === 'member' && u.active === false);
+}
+
+/**
+ * Families with this email on their list, as { name, label }: name is what the space is
+ * found by, label is what it is called on screen.
+ * shortcut: one small query per family, a lookup document once there are hundreds of families.
+ */
+async function familiesListing(db, email) {
+  const families = await db.collection('ngos').where('type', '==', 'family').get();
+  const found = await Promise.all(families.docs.map(async f => {
+    const hit = await f.ref.collection(COLLECTION_NAMES['chm-children']).where('email', '==', email).limit(1).get();
+    return hit.empty ? null : { name: f.data().name, label: f.data().displayName || f.data().name };
+  }));
+  return found.filter(Boolean);
+}
+
+/**
+ * Switch off everyone who joined this family by email and is no longer on its list.
+ * Their entry is kept, off: an account with no entry would resolve to the default home.
+ * @param {{slug: string, name: string}} tenant
+ * @param {object[]} people the family's list as just saved
+ * @returns {Promise<string[]>} the emails switched off
+ */
+async function endUnlistedAccess(tenant, people) {
+  const listed = new Set(people.map(p => String((p && p.email) || '').trim().toLowerCase()));
+  const accounts = await getDb().collection('authorized_users').where('ngo', '==', tenant.name).get();
+  const ended = accounts.docs.filter(d => d.data().addedBy === 'member' && d.data().active && !listed.has(d.data().email));
+  for (const d of ended) {
+    await d.ref.update({ active: false, removedAt: new Date().toISOString() });
+    forgetApproval(d.data().email);
+    await ensureNgoClaim(d.data().email, null);
+  }
+  return ended.map(d => d.data().email);
+}
+
 /**
  * Sign up: join the inviting family, or create a new family space, named by the
  * person when they have a code and after them when they do not. Everything happens in one transaction, which also re-checks and
  * counts the invite, so a one-use code cannot be used twice.
  * @param {{email: string, emailVerified: boolean}} user from verifyIdToken
- * @param {{familyName?: string, code: string}} body
+ * @param {{familyName?: string, code?: string, join?: string, own?: boolean}} body
+ *   join: the name of a family that lists this email; own: start a new space even so
  * @returns {Promise<{status: number, body: object}>}
  */
 async function createFamilySpace(user, body = {}) {
   const refused = checkUser(user);
   if (refused) return refused;
-  const found = body.code ? await resolveCode(body.code) : { kind: 'family', auto: true };
+  let found = body.code ? await resolveCode(body.code) : { kind: 'family', auto: true };
   if (!found || found.problem) return badCode(found && found.problem);
 
   const db = getDb();
@@ -139,6 +183,15 @@ async function createFamilySpace(user, body = {}) {
   const email = String(user.email).trim().toLowerCase();
   const userRef = db.collection('authorized_users').doc(emailToDocId(email));
   const fail = code => { const err = new Error(code); err.code = code; throw err; };
+
+  if (found.auto && !body.own) {
+    if (hasSpace(await userRef.get())) return ALREADY_HAS_SPACE;
+    const families = await familiesListing(db, email);
+    const chosen = families.find(f => f.name === body.join);
+    if (chosen) found = { kind: 'join', data: { ngo: chosen.name } };
+    else if (body.join) return { status: 403, body: { error: 'This email is not on that family\'s list any more.', code: 'not-listed' } };
+    else if (families.length) return { status: 409, body: { error: 'You are on a family\'s list. Choose where to go.', code: 'listed', families } };
+  }
 
   /** Re-read the invite inside the transaction and count this use. */
   const useInvite = async (tx, now) => {
@@ -155,9 +208,9 @@ async function createFamilySpace(user, body = {}) {
       await db.runTransaction(async tx => {
         const now = new Date().toISOString();
         const count = await useInvite(tx, now);
-        if ((await tx.get(userRef)).exists) fail('exists');
-        tx.set(userRef, { email, ngo: name, role: found.data.role === 'Admin' ? 'Admin' : 'Staff', active: true, addedBy: `invite:${found.data.createdBy}`, addedAt: now });
-        count();
+        if (hasSpace(await tx.get(userRef))) fail('exists');
+        tx.set(userRef, { email, ngo: name, role: found.data.role === 'Admin' ? 'Admin' : 'Staff', active: true, addedBy: found.ref ? `invite:${found.data.createdBy}` : 'member', addedAt: now });
+        if (count) count();
       });
     } catch (err) {
       if (err.code === 'exists') return ALREADY_HAS_SPACE;
@@ -165,7 +218,7 @@ async function createFamilySpace(user, body = {}) {
       throw err;
     }
     invalidateNgoCache(email);
-    return { status: 201, body: { ok: true, kind: 'join', name } };
+    return { status: 201, body: { ok: true, kind: 'join', name, slug: sanitizeNgoSlug(name) } };
   }
 
   const createNamed = async name => {
@@ -184,7 +237,7 @@ async function createFamilySpace(user, body = {}) {
         const now = new Date().toISOString();
         const count = await useInvite(tx, now);
         const [existingUser, existingSpace] = await Promise.all([tx.get(userRef), tx.get(spaceRef)]);
-        if (existingUser.exists) fail('exists');
+        if (hasSpace(existingUser)) fail('exists');
         if (existingSpace.exists) fail('slug');
         const via = found.ref ? `invite:${found.data.createdBy}` : found.auto ? 'auto' : 'signup';
         tx.set(spaceRef, { name, type: 'family', createdBy: email, createdAt: now, via });
@@ -212,4 +265,4 @@ async function createFamilySpace(user, body = {}) {
   return result;
 }
 
-module.exports = { createFamilySpace, checkCode, signupEnabled, codeIsValid, cleanFamilyName, newSlug };
+module.exports = { createFamilySpace, endUnlistedAccess, checkCode, signupEnabled, codeIsValid, cleanFamilyName, newSlug };

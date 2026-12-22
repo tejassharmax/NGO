@@ -13,7 +13,7 @@
 <link rel="preload" href="/assets/home/fonts/manrope-400-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/home/img/family.webp?v=2" as="image" type="image/webp" media="(min-width: 1000px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)">
 <link rel="preload" href="/assets/home/img/family-phone.webp" as="image" type="image/webp" media="not all and (min-width: 1000px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)">
-<link rel="stylesheet" href="/assets/home/home.css?v=27">
+<link rel="stylesheet" href="/assets/home/home.css?v=28">
 <script src="/home-redirect.js"></script>
 <script src="/assets/home/home.js?v=25" defer></script>
 </head>
@@ -46,8 +46,7 @@
         <h1 class="intro__title"><span class="line"><span>Your family's health,</span></span> <span class="line"><em>finally in one place.</em></span></h1>
         <p class="intro__lede">Ayusha reads your lab reports, files them under the right person, and keeps everything in your own Google Sheets and Drive.</p>
         <div class="intro__actions">
-          <a class="btn btn--dark" href="/app"><img src="/google-logo.png" alt="" width="18" height="18">Sign in with Google</a>
-          <a class="link-arrow" href="/app">Have an invite code?</a>
+          <a class="btn btn--dark" href="/app">Get started</a>
         </div>
         <ul class="intro__points" aria-label="At a glance">
           <li>Reads blood count reports</li>
@@ -120,7 +119,7 @@
         </div>
         <div class="float float--c" aria-hidden="true">
           <span class="float__icon float__icon--amber"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path d="m3 7 9 6 9-6"/></svg></span>
-          <span class="float__text"><small>Drive · Asha Rao</small><b>CBC_02Dec.pdf filed</b></span>
+          <span class="float__text"><small>Drive · Asha Rao</small><b>BT 2 Dec 2026 AR filed</b></span>
         </div>
       </div>
       <div class="intro__hand" aria-hidden="true"><img src="/assets/home/img/family-hand.png?v=3" alt="" width="200" height="130" data-hand><i class="intro__hand-shade"></i></div>
@@ -131,7 +130,7 @@
 <!-- ── Facts ── -->
 <section class="facts" aria-label="At a glance">
   <ul class="facts__list">
-    <li data-reveal><b>PDFs or phone photos</b><span>Up to 20 reports at once</span></li>
+    <li data-reveal><b>PDFs or phone photos</b><span>Up to 15 MB each</span></li>
     <li data-reveal><b>Checked before saving</b><span>Nothing is saved until you press Save</span></li>
     <li data-reveal><b>Your own Google account</b><span>Sheets and Drive, readable without Ayusha</span></li>
     <li data-reveal><b>Your own private space</b><span>Started when you first sign in with Google</span></li>
@@ -149,8 +148,8 @@
     <ol class="how__steps">
       <li class="how__step is-active" data-step="0">
         <span class="how__num">01</span>
-        <h3>Drop in every report you have.</h3>
-        <p>PDFs or phone photos, up to 20 at once. Ayusha reads the name and age printed on each one and matches it to the right family member, or adds them.</p>
+        <h3>Add a report. It names itself.</h3>
+        <p>A PDF or a phone photo. Say who it is for and what kind it is, and Ayusha names it by type, date and initials, then files it in your Google Drive under that person.</p>
       </li>
       <li class="how__step" data-step="1">
         <span class="how__num">02</span>
@@ -160,7 +159,7 @@
       <li class="how__step" data-step="2">
         <span class="how__num">03</span>
         <h3>One history for each person.</h3>
-        <p>Checkups, blood tests, vaccinations, appointments and documents, in order, for everyone in the family. A child's height and weight plot against WHO growth charts.</p>
+        <p>Checkups, blood tests, appointments and medical reports, in order, for everyone in the family. Children also get a vaccination list and a WHO growth chart.</p>
       </li>
       <li class="how__step" data-step="3">
         <span class="how__num">04</span>
@@ -170,7 +169,7 @@
       <li class="how__step" data-step="4">
         <span class="how__num">05</span>
         <h3>Bring the family in.</h3>
-        <p>Make an invite code in Settings and send it on WhatsApp or SMS. They sign in with Google and see the same records. Each code works for 7 days and can be cancelled.</p>
+        <p>Put their Gmail address on their page. When they sign in with Google, they open the same records and can add to them. Only the person who started the family space can delete anything.</p>
       </li>
     </ol>
 
@@ -185,23 +184,23 @@
           <aside class="ui-side" aria-hidden="true">
             <span class="ui-side__brand"><svg viewBox="0 0 24 24"><path d="M19.5 12.6l-7.5 7.7-7.5-7.7A5 5 0 0 1 7.5 4a5 5 0 0 1 4.5 2.8A5 5 0 0 1 16.5 4a5 5 0 0 1 3 8.6z"/></svg></span>
             <i class="ui-side__item" data-nav-for="0 1"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></i>
-            <i class="ui-side__item" data-nav-for="2"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg></i>
+            <i class="ui-side__item" data-nav-for="2 4"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg></i>
             <i class="ui-side__item" data-nav-for="3"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/></svg></i>
-            <i class="ui-side__item" data-nav-for="4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>
+            <i class="ui-side__item" data-nav-for=""><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>
           </aside>
 
           <div class="ui-main">
 
             <!-- 0 Upload -->
             <div class="screen is-active" data-screen="0" data-url="ayushahealth.in/app/upload">
-              <div class="ui-head"><b>Upload reports</b><span class="chip">3 files</span></div>
-              <div class="drop"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span>Drop PDFs or photos here</span></div>
+              <div class="ui-head"><b>Medical reports</b><span class="chip">3 reports</span></div>
+              <div class="drop"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span>Drop a PDF or photo here</span></div>
               <ul class="ui-rows">
-                <li style="--i:0"><span class="file">CBC_02Dec.pdf</span><span class="who"><i class="av">AR</i>Asha Rao</span><span class="tag tag--ok">Matched</span></li>
-                <li style="--i:1"><span class="file">IMG_2041.jpg</span><span class="who"><i class="av av--b">VR</i>Vikram Rao</span><span class="tag tag--ok">Matched</span></li>
-                <li style="--i:2"><span class="file">Thyroid_Nov.pdf</span><span class="who"><i class="av av--c">MR</i>Meera Rao</span><span class="tag tag--new">New member</span></li>
+                <li style="--i:0"><span class="file">BT 2 Dec 2026 AR</span><span class="who"><i class="av">AR</i>Asha Rao</span><span class="tag tag--ok">In Drive</span></li>
+                <li style="--i:1"><span class="file">Prescription 14 Nov 2026 VR</span><span class="who"><i class="av av--b">VR</i>Vikram Rao</span><span class="tag tag--ok">In Drive</span></li>
+                <li style="--i:2"><span class="file">Scan 3 Oct 2026 MR</span><span class="who"><i class="av av--c">MR</i>Meera Rao</span><span class="tag tag--ok">In Drive</span></li>
               </ul>
-              <div class="ui-foot"><span>Names and ages read from each report</span><span class="ui-btn">Continue</span></div>
+              <div class="ui-foot"><span>Named by type, date and person</span><span class="ui-btn">Upload report</span></div>
             </div>
 
             <!-- 1 Read and check -->
@@ -243,7 +242,7 @@
                   </svg>
                 </div>
                 <ul class="timeline">
-                  <li style="--i:0"><span class="dot dot--green"></span><b>Height and weight</b><small>30 Nov · 26.8 kg, 131 cm</small></li>
+                  <li style="--i:0"><span class="dot dot--green"></span><b>Checkup</b><small>30 Nov · 26.8 kg</small></li>
                   <li style="--i:1"><span class="dot dot--blue"></span><b>Thyroid report</b><small>18 Nov · document saved</small></li>
                   <li style="--i:2"><span class="dot dot--amber"></span><b>MMR booster</b><small>02 Oct · vaccination</small></li>
                   <li style="--i:3"><span class="dot"></span><b>General checkup</b><small>14 Aug · Dr. Iyer</small></li>
@@ -268,16 +267,19 @@
               <div class="sheet__tabs"><span>Master Directory</span><span>Medical Records</span><span class="is-on">Blood Test Reports</span></div>
             </div>
 
-            <!-- 4 Invite -->
-            <div class="screen" data-screen="4" data-url="ayushahealth.in/app/settings">
-              <div class="ui-head"><b>Settings · Invite people</b><span class="chip">Admin</span></div>
-              <p class="ui-note">Add someone to this family, so they see the same records, or invite another family to start their own space.</p>
-              <div class="ui-actions"><span class="ui-btn">Add someone to my family</span><span class="ui-btn ui-btn--ghost">Invite another family</span></div>
+            <!-- 4 Family sign-in -->
+            <div class="screen" data-screen="4" data-url="ayushahealth.in/app/family">
+              <div class="ui-head"><b>Edit Asha Rao</b><span class="chip">Mother · 64 yrs</span></div>
+              <p class="ui-note">They can sign in with this Google account and see your whole family's records.</p>
               <div class="invite">
-                <div><b class="invite__code">K7QM-3XPA</b><small>Joins this family as a member · until 13 Dec 2026</small></div>
-                <span class="ui-btn ui-btn--ghost">Share</span>
+                <div><small>Email</small><b class="invite__email">asha.rao@example.com</b></div>
+                <span class="ui-btn">Save changes</span>
               </div>
-              <div class="bubble"><p>Join our family on Ayusha Health, where we keep our health records and reports. Open the link and sign in with Google.</p><b>Code: K7QM-3XPA</b><small>Sent 10:42</small></div>
+              <ul class="ui-rows">
+                <li style="--i:3"><span class="who"><i class="av av--b">VR</i>Vikram Rao</span><span class="file">Add, edit and delete</span><span class="tag tag--ok">Admin</span></li>
+                <li style="--i:4"><span class="who"><i class="av">AR</i>Asha Rao</span><span class="file">Add and edit</span><span class="tag tag--ok">Family member</span></li>
+              </ul>
+              <div class="bubble"><p>Ma, your reports are all in Ayusha now. Open ayushahealth.in and sign in with your Gmail.</p><small>Sent 10:42</small></div>
             </div>
 
           </div>
@@ -320,8 +322,8 @@
       <div class="tree" aria-hidden="true">
         <span class="tree__row"><i class="folder"></i>Ayusha Health</span>
         <span class="tree__row tree__row--1"><i class="folder"></i>Asha Rao</span>
-        <span class="tree__row tree__row--2"><i class="pdf"></i>CBC_02Dec.pdf</span>
-        <span class="tree__row tree__row--2"><i class="pdf"></i>CBC_21Aug.pdf</span>
+        <span class="tree__row tree__row--2"><i class="pdf"></i>BT 2 Dec 2026 AR</span>
+        <span class="tree__row tree__row--2"><i class="pdf"></i>BT 21 Aug 2026 AR</span>
         <span class="tree__row tree__row--1"><i class="folder"></i>Meera Rao</span>
       </div>
       <p>The app only opens files it created.</p>
@@ -338,7 +340,7 @@
         <source srcset="/assets/home/img/swing.webp" type="image/webp">
         <img src="/assets/home/img/swing.jpg" alt="A grandfather and his grandson smile at a phone together on a balcony swing" width="1600" height="1061" loading="lazy">
       </picture>
-      <div class="tile__over"><h3>Everyone sees the same records.</h3><p>Invite parents, grandparents or a carer with a 7-day code.</p></div>
+      <div class="tile__over"><h3>Everyone sees the same records.</h3><p>Parents and grandparents sign in with their own Google account.</p></div>
     </article>
   </div>
 </section>
@@ -383,7 +385,7 @@
   <div class="faq__list">
     <details data-reveal open>
       <summary>Who is Ayusha Health for?</summary>
-      <p>Ayusha Health is used by families keeping their own health records, and by the staff of registered children's homes (child care institutions) in India keeping the records they are required to maintain. It is not an open public service: you need an invite code, or a home's authorisation, to sign in.</p>
+      <p>Ayusha Health is used by families keeping their own health records, and by the staff of registered children's homes (child care institutions) in India keeping the records they are required to maintain. Anyone with a Google account can start a private space for their own family. A home's records open only for the staff that home has added.</p>
     </details>
     <details data-reveal id="google">
       <summary>Why does the app ask for Google access?</summary>
@@ -403,8 +405,8 @@
       <p>Blood count (CBC) reports, from PDFs and phone photos. Checkups, vaccinations, appointments and documents are added by hand. More tests are coming.</p>
     </details>
     <details data-reveal>
-      <summary>I got an invite code. What do I do?</summary>
-      <p>Open the link you were sent and sign in with Google. Or go to Sign in and choose "Enter your invite code" first.</p>
+      <summary>How does someone in my family see our records?</summary>
+      <p>Open their page in Ayusha, choose Edit details and enter their Gmail address. When they sign in with that Google account, they see and update the same records. Only the person who started the family space can delete anything.</p>
     </details>
   </div>
 </section>
@@ -413,8 +415,8 @@
 <section class="close" aria-labelledby="close-title">
   <div class="close__panel" data-reveal>
     <h2 id="close-title">Start your family's <em>health record.</em></h2>
-    <p>Sign in with Google and your family's space is ready. Invited by someone? Use their link or code.</p>
-    <a class="btn btn--light" href="/app"><img src="/google-logo.png" alt="" width="18" height="18">Sign in with Google</a>
+    <p>Sign in with Google and your family's space is ready.</p>
+    <a class="btn btn--light" href="/app">Get started</a>
   </div>
 </section>
 

@@ -161,28 +161,39 @@ async function ensureNgoClaim(email, slug) {
  * @param {string} email verified email from the ID token
  * @returns {Promise<{slug: string, name: string}>}
  */
-const spaceTypeCache = new Map();
+const spaceInfoCache = new Map();
 
 /**
- * 'family' when the space's root document says so (a family's personal health
+ * type: 'family' when the space's root document says so (a family's personal health
  * records), otherwise 'home': children's homes, the default, carry no type.
+ * name: what the space is called on screen (renameSpace).
  * Cached like the email lookup. A failed read is an error, never a guess, so a
  * family's files are never written in the children's-home format.
  * @param {string} ngoSlug
- * @returns {Promise<'home'|'family'>}
+ * @returns {Promise<{type: 'home'|'family', name: string}>}
  */
-async function spaceTypeFor(ngoSlug) {
+async function spaceInfoFor(ngoSlug) {
   const slug = sanitizeNgoSlug(ngoSlug);
-  const cached = spaceTypeCache.get(slug);
-  if (cached && Date.now() < cached.expiresAt) return cached.type;
-  let type = 'home';
+  const cached = spaceInfoCache.get(slug);
+  if (cached && Date.now() < cached.expiresAt) return cached;
   const db = getDb();
-  if (db) {
-    const snap = await db.collection('ngos').doc(slug).get();
-    if (snap.exists && (snap.data() || {}).type === 'family') type = 'family';
-  }
-  spaceTypeCache.set(slug, { type, expiresAt: Date.now() + NGO_CACHE_TTL_MS });
-  return type;
+  const snap = db && await db.collection('ngos').doc(slug).get();
+  const data = (snap && snap.exists && snap.data()) || {};
+  const info = { type: data.type === 'family' ? 'family' : 'home', name: data.displayName || data.name || '', expiresAt: Date.now() + NGO_CACHE_TTL_MS };
+  spaceInfoCache.set(slug, info);
+  return info;
+}
+
+/** @returns {Promise<'home'|'family'>} */
+async function spaceTypeFor(ngoSlug) {
+  return (await spaceInfoFor(ngoSlug)).type;
+}
+
+/** Change the name on screen only: `name` is what the slug, and so every record, is found by. */
+async function renameSpace(ngoSlug, displayName) {
+  const slug = sanitizeNgoSlug(ngoSlug);
+  await getDb().collection('ngos').doc(slug).update({ displayName });
+  spaceInfoCache.delete(slug);
 }
 
 async function resolveNgoForEmail(email) {
@@ -193,6 +204,7 @@ async function resolveNgoForEmail(email) {
   }
 
   let name = DEFAULT_NGO;
+  let switchedOff = false;
   const db = getDb();
 
   if (db && normalized) {
@@ -202,6 +214,7 @@ async function resolveNgoForEmail(email) {
     if (snap.exists) {
       const data = snap.data() || {};
       if (data.ngo) name = String(data.ngo);
+      switchedOff = data.active === false;
     }
   }
 
@@ -209,7 +222,7 @@ async function resolveNgoForEmail(email) {
   ngoCache.set(normalized, { ...resolved, expiresAt: Date.now() + NGO_CACHE_TTL_MS });
 
   // Not awaited: nothing on this request path reads the claim.
-  if (db && normalized) {
+  if (db && normalized && !switchedOff) {
     ensureNgoClaim(normalized, resolved.slug);
   }
 
@@ -586,6 +599,8 @@ module.exports = {
   emailToDocId,
   resolveNgoForEmail,
   spaceTypeFor,
+  spaceInfoFor,
+  renameSpace,
   invalidateNgoCache,
   ensureNgoClaim,
   readSnapshot,

@@ -318,10 +318,11 @@ img, svg, canvas {
   /* Google Workspace & Settings Cards */
 
   /* Modals & Dialogs on Small Touchscreens */
+  .modal-backdrop {
+    padding: 12px;
+  }
   .modal {
-    width: 95vw !important;
-    max-width: 95vw !important;
-    margin: 8px auto;
+    width: 100% !important;
   }
   .modal__header {
     padding: 16px 16px 12px;

@@ -31,7 +31,8 @@ const {
   pullChildrenFromGoogleSheets: oauthPullSheets,
   deleteChildFromGoogleSheets: oauthDeleteChild,
   syncExecutiveDocToGoogleDocs,
-  uploadDocumentToChildDrive
+  uploadDocumentToChildDrive,
+  stopSharingWith
 } = require('./js/server/googleOAuth');
 
 // Server-side authentication (Firebase ID token + email allowlist)
@@ -225,7 +226,7 @@ app.use('/vendor', express.static(path.join(__dirname, 'vendor'), { etag: true, 
 const { isFirestoreEnabled, getStatus: firestoreStatus } = require('./js/server/firebaseAdmin');
 const { mergeNamespace } = require('./js/server/syncMerge');
 const { currentMonthKey } = require('./js/server/monthlyRegister');
-const { resolveNgoForEmail, writeSnapshot, spaceTypeFor } = require('./js/server/ngoStore');
+const { resolveNgoForEmail, writeSnapshot, spaceTypeFor, spaceInfoFor, renameSpace } = require('./js/server/ngoStore');
 const {
   DB_FILE,
   readFileStore,
@@ -518,9 +519,9 @@ app.get('/api/sheets/config', requireAuth, async (req, res) => {
   }
 
   // A family space has no Monthly Checkup Register (a children's-home register).
-  let spaceType;
+  let spaceType, spaceName;
   try {
-    spaceType = await spaceTypeFor(ngoSlug);
+    ({ type: spaceType, name: spaceName } = await spaceInfoFor(ngoSlug));
   } catch (e) {
     console.warn('[Sheets Config] Space type lookup notice:', e.message);
   }
@@ -541,6 +542,7 @@ app.get('/api/sheets/config', requireAuth, async (req, res) => {
     connected,
     tokenExpired,
     spaceType,
+    spaceName: needsMonthly ? undefined : spaceName,
     driveOwnerEmail: driveOwnerFor(ngoSlug),
     adminEmail: integration.adminEmail || null,
     secondaryEmail: integration.secondaryEmail || null,
@@ -574,10 +576,12 @@ app.post('/api/sheets/sync', requireAuth, async (req, res) => {
 // POST /api/sheets/pull
 app.post('/api/sheets/pull', requireAuth, async (req, res) => {
   try {
-    const { slug: ngoSlug, name: ngoName } = await tenantFor(req);
+    const tenant = await tenantFor(req);
     // A row without an ID gets FM-1234 in a family space, CH-1234 in a children's home.
-    const isFamily = (await spaceTypeFor(ngoSlug)) === 'family';
-    const result = await oauthPullSheets(ngoSlug, ngoName, { isFamily });
+    const isFamily = (await spaceTypeFor(tenant.slug)) === 'family';
+    // Only a family's Admin may remove people, also by deleting their row in the sheet.
+    const result = await oauthPullSheets(tenant.slug, tenant.name, { isFamily, keepMissing: isFamily && req.user.role !== 'Admin' });
+    if (result && result.removedCount > 0) await endUnlistedAccess(req, tenant, result.children);
     if (result && Array.isArray(result.children)) result.children = result.children.map(maskForClient);
     res.json(result);
   } catch (err) {
@@ -910,57 +914,35 @@ app.post('/api/signup', signupUser, signupLimiter, async (req, res) => {
   }
 });
 
-// Invites made by a family's Admin (js/server/invites.js). Family spaces only:
-// a children's home adds its staff by hand.
-const invites = require('./js/server/invites');
-const inviteLimiter = createRateLimiter({ windowMs: 10 * 60000, max: 20, message: 'Too many invites at once. Please wait a few minutes.' });
-
-async function familyAdminTenant(req, res) {
-  const tenant = await tenantFor(req);
-  if ((await spaceTypeFor(tenant.slug)) !== 'family') {
-    res.status(403).json({ error: 'Invites are for family spaces.' });
-    return null;
+// The name a family sees for its space, changed by its Admin (the pencil beside the greeting).
+app.post('/api/space/name', requireAuth, adminOnly, async (req, res) => {
+  try {
+    const tenant = await tenantFor(req);
+    if ((await spaceTypeFor(tenant.slug)) !== 'family') return res.status(403).json({ error: 'Only a family space can be renamed here.' });
+    const name = signup.cleanFamilyName(req.body && req.body.name);
+    if (name.length < 2) return res.status(400).json({ error: 'Please enter a name for your family space.' });
+    await renameSpace(tenant.slug, name);
+    audit(req, 'space-renamed', {});
+    res.json({ name });
+  } catch (err) {
+    console.error('[space] Rename failed:', err.message);
+    res.status(500).json({ error: 'The name could not be changed. Please try again.' });
   }
-  return tenant;
+});
+
+/** After a family's list is saved: whoever is no longer on it can no longer open the family or its Google files. */
+async function endUnlistedAccess(req, tenant, people) {
+  try {
+    if ((await spaceTypeFor(tenant.slug)) !== 'family') return;
+    for (const email of await signup.endUnlistedAccess(tenant, people)) {
+      let files = 'unshared';
+      try { await stopSharingWith(tenant.slug, email); } catch (err) { files = 'still shared'; console.warn('[space] Unsharing failed:', err.message); }
+      audit(req, 'member-access-ended', { files });
+    }
+  } catch (err) {
+    console.warn('[space] Access check failed:', err.message);
+  }
 }
-
-app.get('/api/invites', requireAuth, adminOnly, async (req, res) => {
-  try {
-    const tenant = await familyAdminTenant(req, res);
-    if (!tenant) return;
-    res.json({ invites: await invites.listInvites(tenant.slug) });
-  } catch (err) {
-    console.error('[invites] List failed:', err.message);
-    res.status(500).json({ error: 'Invites could not be loaded.' });
-  }
-});
-
-app.post('/api/invites', requireAuth, inviteLimiter, adminOnly, async (req, res) => {
-  try {
-    const tenant = await familyAdminTenant(req, res);
-    if (!tenant) return;
-    const { kind, role } = req.body || {};
-    const result = await invites.createInvite({ kind, role, slug: tenant.slug, ngo: tenant.name, createdBy: req.user.email });
-    audit(req, 'invite-created', { kind, role: result.body.role || null, status: result.status });
-    res.status(result.status).json(result.body);
-  } catch (err) {
-    console.error('[invites] Create failed:', err.message);
-    res.status(500).json({ error: 'The invite could not be made. Please try again.' });
-  }
-});
-
-app.delete('/api/invites/:code', requireAuth, adminOnly, async (req, res) => {
-  try {
-    const tenant = await familyAdminTenant(req, res);
-    if (!tenant) return;
-    const result = await invites.revokeInvite(tenant.slug, req.params.code, req.user.email);
-    audit(req, 'invite-revoked', { status: result.status });
-    res.status(result.status).json(result.body);
-  } catch (err) {
-    console.error('[invites] Revoke failed:', err.message);
-    res.status(500).json({ error: 'The invite could not be cancelled.' });
-  }
-});
 
 // The signed-in person's own Ask Ayusha conversations, kept 90 days.
 app.get('/api/assistant/chats', requireAuth, assistantGate, async (req, res) => {
@@ -1148,7 +1130,9 @@ app.post('/api/sync', requireAuth, async (req, res) => {
         const childIds = serverChildren.filter(c => c && asked.includes(String(c.id))).map(c => c.id);
         if (childIds.length) audit(req, 'denied', { reason: 'staff-delete-child', childIds });
       }
-      const mergedData = mergeNamespace(clientData, serverData, { canDeletePeople: req.user.role === 'Admin' });
+      const isAdmin = req.user.role === 'Admin';
+      const familyMember = !isAdmin && (await spaceTypeFor(tenant.slug)) === 'family';
+      const mergedData = mergeNamespace(clientData, serverData, { canDeletePeople: isAdmin, familyMember });
 
       // Records are kept in Firestore only. If the write fails the browser keeps
       // its edits and retries; nothing is saved to this server's disk. The file
@@ -1178,8 +1162,10 @@ app.post('/api/sync', requireAuth, async (req, res) => {
       try {
         const children = JSON.parse(mergedData['chm-children']);
         if (Array.isArray(children)) {
+          // Access first, so the sheets are not shared again with someone just taken off the list.
+          const access = changed ? endUnlistedAccess(req, tenant, children) : Promise.resolve();
           // The tenant comes from the verified token, not the request body.
-          oauthSyncSheets(children, tenant.slug, tenant.name).then(result => {
+          access.then(() => oauthSyncSheets(children, tenant.slug, tenant.name)).then(result => {
             if (result && result.success) sheetsUpToDate.set(tenant.slug, month);
           }).catch(err => {
             console.warn('[Sync] Background Google Sheets auto-sync notice:', err.message);

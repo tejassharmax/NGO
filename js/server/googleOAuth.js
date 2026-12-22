@@ -622,6 +622,24 @@ async function ensureSpreadsheetSharing(authClient, spreadsheetId, secondaryEmai
   }
 }
 
+/** Take back one person's access to a space's Google files, when they leave it. */
+async function stopSharingWith(ngoSlug, email) {
+  const slug = sanitizeNgoSlug(ngoSlug);
+  staffEmailCache.delete(slug);
+  const client = await getClientForNgo(slug);
+  if (!client) return;
+  const drive = google.drive({ version: 'v3', auth: client });
+  const files = await getNgoIntegration(slug);
+  for (const fileId of [files.sheetId, files.clinicalSheetId, files.monthlySheetId, files.bloodSheetId, files.documentsRootFolderId].filter(Boolean)) {
+    const { data } = await drive.permissions.list({ fileId, fields: 'permissions(id,emailAddress)' });
+    for (const p of (data.permissions || []).filter(p => String(p.emailAddress || '').toLowerCase() === email)) {
+      await drive.permissions.delete({ fileId, permissionId: p.id });
+    }
+    // Added back later, they must be shared with again.
+    sharingChecked.forEach(key => { if (key.startsWith(`${fileId}|`)) sharingChecked.delete(key); });
+  }
+}
+
 /**
  * Formatting, dropdowns and tab position for the Date Range Report tab. Rebuilt on
  * every sync so the child list follows the roster; cell values are not touched.
@@ -1648,7 +1666,7 @@ async function syncChildrenToGoogleSheets(children, ngoSlug, ngoName) {
  * If someone adds a student directly in Google Sheets or updates student data,
  * this pulls those rows and synchronizes them into the app database.
  */
-async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false } = {}) {
+async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false, keepMissing = false } = {}) {
   const safeSlug = sanitizeNgoSlug(ngoSlug);
   const client = await getClientForNgo(safeSlug);
 
@@ -1842,7 +1860,7 @@ async function pullChildrenFromGoogleSheets(ngoSlug, ngoName, { isFamily = false
           const idKey = (ec.id || '').toLowerCase().trim();
           const nameKey = (ec.name || '').toLowerCase().trim();
           if (!sheetSeenIds.has(idKey) && !sheetSeenNames.has(nameKey)) {
-            if (newerThanSheet(ec)) validSheetChildren.push(ec);
+            if (keepMissing || newerThanSheet(ec)) validSheetChildren.push(ec);
             else removedCount++;
           }
         });
@@ -2347,6 +2365,7 @@ module.exports = {
   findOrCreateFolder,
   uploadFileToDrive,
   uploadDocumentToChildDrive,
+  stopSharingWith,
   // For the tests
   writeMasterDirectory,
   masterDirectoryTable,
