@@ -1,5 +1,5 @@
 import { icon, initials, pagePath, escapeHTML, formatDate } from '../core/utils.js';
-import { getChildren, calculateAge, getAppointments, getAlerts, healthStatus } from '../core/storage.js';
+import { getChildren, calculateAge, getAppointments, getAlerts, getUploadedDocs, healthStatus } from '../core/storage.js';
 import { isFamilySpace, term as spaceTerm } from '../core/space.js';
 import { computeAppointmentStatus } from '../google/googleCalendar.js';
 
@@ -23,6 +23,15 @@ export function searchAppointments(query = '') {
     (a.doctor && a.doctor.toLowerCase().includes(term)) ||
     (a.notes && a.notes.toLowerCase().includes(term)) ||
     (a.date && a.date.includes(term))
+  );
+}
+
+/** A family's reports, found by name, person, kind or date; only once something is typed. */
+export function searchReports(query = '') {
+  const term = query.trim().toLowerCase();
+  if (!term || !isFamilySpace()) return [];
+  return getUploadedDocs().filter(d =>
+    [d.name, d.childName || d.child, d.docType || d.category, d.date, formatDate(d.date)].some(value => String(value || '').toLowerCase().includes(term))
   );
 }
 
@@ -123,6 +132,8 @@ export function getAllSpotlightItems(query = '') {
     targetUrl: `${pagePath('appointments')}`
   }));
 
+  const reports = searchReports(query).map(d => ({ ...d, spotlightType: 'report', targetUrl: pagePath('documents') }));
+
   const alerts = searchAlerts(query).map(al => ({
     ...al,
     spotlightType: 'alert',
@@ -145,11 +156,11 @@ export function getAllSpotlightItems(query = '') {
     alerts,
     commands,
     // A family's search has no tabs to find the rest under, so its one list leaves nothing out.
-    all: isFamilySpace() ? [...students, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
+    all: isFamilySpace() ? [...students, ...reports, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
   };
 }
 
-const FAMILY_GROUPS = { student: 'Family members', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
+const FAMILY_GROUPS = { student: 'Family members', report: 'Medical reports', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
 
 /** A family's results: one list, with a heading where the kind of result changes. */
 function familyResultsHTML(items, activeIndex) {
@@ -158,6 +169,7 @@ function familyResultsHTML(items, activeIndex) {
     const kind = item.spotlightType;
     const [mark, title, detail] = {
       student: () => [initials(item.name), item.name, [item.relation, calculateAge(item.dob), item.blood && `Blood group ${item.blood}`]],
+      report: () => [icon('file'), item.name || 'Report', [item.childName || item.child, item.docType || item.category, item.date && formatDate(item.date)]],
       appointment: () => [icon('calendar'), item.type || 'Appointment', [item.childName, `${formatDate(item.date)}${item.time ? `, ${item.time}` : ''}`, item.doctor]],
       alert: () => [icon('bell'), item.childName || 'Reminder', [item.message]],
       command: () => [item.iconSvg, item.title, []]

@@ -15,7 +15,7 @@
 
 import { todayLocal } from '../core/utils.js';
 
-import { RANGE, valueText, firstNumber, toLines } from './reportText.js';
+import { RANGE, valueText, firstNumber, toLines, correctWords } from './reportText.js';
 
 const SUPERSCRIPT = { '³': '3', '⁶': '6', '⁹': '9' };
 
@@ -232,8 +232,11 @@ function findTest(lines, test) {
  * single lost decimal point explains it, that is fixed; otherwise none of them
  * can be trusted and all are left blank.
  */
-function checkDifferential(found, ocr) {
+function checkDifferential(found, ocr, lines) {
   const keys = DIFFERENTIAL.filter(k => found[k]);
+  // One is on the report but could not be read ("?"): the others can only add up to too much.
+  const unread = lines.some(line => /\s\?(?=\s|$)/.test(line) && TESTS.some(t => DIFFERENTIAL.includes(t.key) && !found[t.key] && t.names.test(line)));
+  if (unread && keys.reduce((s, k) => s + found[k].value, 0) <= 101) return;
   if (keys.length < 3) {
     // From OCR, one or two values alone means the rest could not be read, and
     // they cannot be checked. A PDF's own text is exact; it only must not exceed 100.
@@ -324,35 +327,12 @@ const SMEAR_WORDS = [
   'mild', 'moderate', 'severe', 'predominantly', 'smear', 'parasites', 'hemoparasites', 'haemoparasites'
 ];
 
-function editDistance(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-  }
-  return d[a.length][b.length];
-}
-
-/** Replace a long word one or two letters away from exactly one known smear word with that word. */
-function correctSmearText(text) {
-  return text.replace(/[A-Za-z]{5,}/g, word => {
-    const lower = word.toLowerCase();
-    if (SMEAR_WORDS.includes(lower)) return word;
-    const close = SMEAR_WORDS.filter(w => Math.abs(w.length - lower.length) <= 2 && editDistance(w, lower) <= (lower.length >= 10 ? 2 : 1));
-    if (close.length !== 1) return word;
-    const fixed = close[0];
-    return word[0] === word[0].toUpperCase() ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
-  });
-}
-
 function findSmear(lines, finding) {
   for (const line of lines) {
     const m = finding.names.exec(line);
     if (!m) continue;
     const text = line.slice(m.index + m[0].length).replace(/^[\s:\-–]+/, '').replace(/\s{2,}.*$/, '').trim().replace(/[.;,]+$/, '');
-    if (text && /[a-z]/i.test(text) && text.length <= 120 && !/^\d/.test(text)) return { value: correctSmearText(text), line };
+    if (text && /[a-z]/i.test(text) && text.length <= 120 && !/^\d/.test(text)) return { value: correctWords(text, SMEAR_WORDS), line };
   }
   return null;
 }
@@ -435,7 +415,7 @@ export function parseBloodReport(text, { ocr = true } = {}) {
     const hit = findTest(lines, index);
     if (hit && !hit.recovered) indices[index.key] = hit.value;
   });
-  checkDifferential(found, ocr);
+  checkDifferential(found, ocr, lines);
   checkRedCellValues(found, indices);
 
   const values = {};
@@ -453,16 +433,20 @@ export function parseBloodReport(text, { ocr = true } = {}) {
   return { values, found: Object.keys(values), date: findReportDate(lines), lines: sources, recovered };
 }
 
+/** Which blood count value a printed test name is ('hemoglobin' for "Hb"), or ''. */
+export function bloodCountKey(name) {
+  const text = String(name || '');
+  const test = TESTS.find(t => t.names.test(text) && !(t.not && t.not.test(text)))
+    || SMEAR_FINDINGS.find(f => f.names.test(text));
+  return test ? test.key : '';
+}
+
 /**
  * True when a printed test name is one of the blood count values this file
  * reads. The reader for other tests skips these, so a value this file left
  * blank as unsafe is never filled in another way.
  */
-export function isBloodCountName(name) {
-  const text = String(name || '');
-  return TESTS.some(t => t.names.test(text) && !(t.not && t.not.test(text)))
-    || SMEAR_FINDINGS.some(f => f.names.test(text));
-}
+export const isBloodCountName = name => !!bloodCountKey(name);
 
 /** Every value the blood test form can take, in form order (for messages and tests). */
 export const BLOOD_FIELDS = [

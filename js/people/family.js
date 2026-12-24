@@ -20,6 +20,8 @@ import { computeAppointmentStatus, formatSingleDisplayTime } from '../google/goo
 import { personLabel, spaceName, RELATIONS } from '../core/space.js';
 import { isAdmin } from '../ui/reveal.js';
 import { activePartners } from '../account/partners.js';
+import { suggestListHTML } from '../ui/combobox.js';
+import { CONDITIONS, ALLERGIES } from '../health/conditions.js';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -201,7 +203,7 @@ export function familyMembersContent() {
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML(m.name)}${icon('eye')}</a></h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML(m.name).replace(/\S+\s*$/, last => `<span>${last}${icon('eye')}</span>`)}</a></h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
@@ -339,6 +341,9 @@ export function familyMemberFormContent() {
   const textarea = (label, name, placeholder) =>
     `<label class="field form-span-all"><span class="field__label">${label}</span><textarea class="textarea" name="${name}" placeholder="${placeholder}">${value(name)}</textarea></label>`;
 
+  const suggestList = (label, name, options, placeholder) =>
+    `<div class="field form-span-all"><label class="field__label" for="member-${name}">${label}</label>${suggestListHTML({ name, id: `member-${name}`, options, value: member?.[name] || '', placeholder })}</div>`;
+
   const cancelHref = member ? `${pagePath('child-profile')}?id=${encodeURIComponent(member.id)}` : pagePath('children');
   const title = member ? `Edit ${escapeHTML(member.name)}` : 'Add family member';
 
@@ -358,8 +363,8 @@ export function familyMemberFormContent() {
     </section>
     <section class="form-section"><div class="form-section__heading"><h2 class="card__title">Health</h2><p>Anything a doctor should know.</p></div>
       <div class="form-grid--two">
-        ${textarea('Medical conditions', 'medicalConditions', 'e.g. Diabetes, High blood pressure')}
-        ${textarea('Allergies', 'allergies', 'e.g. Penicillin, Peanuts')}
+        ${suggestList('Medical conditions', 'medicalConditions', CONDITIONS, 'Type or choose, e.g. Diabetes, Asthma')}
+        ${suggestList('Allergies', 'allergies', ALLERGIES, 'Type or choose, e.g. Penicillin, Peanuts')}
         ${textarea('Current medicines', 'medications', 'e.g. Metformin 500 mg twice a day')}
         ${textarea('Notes', 'notes', 'Anything else worth remembering')}
       </div>

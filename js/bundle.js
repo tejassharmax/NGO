@@ -34676,6 +34676,18 @@
       return `#/${page}`;
     };
     const statusBadge = (status) => `<span class="badge badge--${status === 'Active' || status === 'Verified' ? 'success' : status === 'Pending' ? 'warning' : status === 'Critical' ? 'danger' : 'neutral'}"><i class="badge__dot"></i>${status}</span>`;
+    /** How many letters differ between two words: added, missing or changed. */
+    function editDistance(a, b) {
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+      }
+      return d[a.length][b.length];
+    }
+
     let progressBarTimer = null;
 
     function showProgressBar(percent = 65) {
@@ -35245,7 +35257,7 @@
       pageProfile: ['Child Health Profile', 'Health profile'],
       pageRegister: ['Register child', 'Add family member'],
       searchLabel: ['Search child records', 'Search family records'],
-      searchPlaceholder: ['Search children, health records…', 'Search family, appointments…'],
+      searchPlaceholder: ['Search children, health records…', 'Search family, reports…'],
       workspaceBadge: ['Connected NGO', 'Family space'],
 
       // One person, several people, everyone
@@ -35261,11 +35273,11 @@
       searchCmdCalendar: ['Google Calendar & Health Camps', 'Appointments'],
       searchEmptyHint: [
         'Try searching by student name, guardian, ID (CH-XXXX), blood group, checkup type, or command.',
-        'Try a name, an appointment type or a doctor.'
+        'Try a name, a report, an appointment type or a doctor.'
       ],
       searchInputPlaceholder: [
         'Search students, health records, appointments, or commands…',
-        'Search family members and appointments'
+        'Search family members, reports and appointments'
       ],
 
       // Google Sheets and Calendar
@@ -35284,7 +35296,7 @@
       removedToast: ['Record removed', 'Family member removed'],
       removeBody: [
         'This removes the child record from this workspace and automatically updates your connected Google Sheet. This action cannot be undone.',
-        'This removes this person from your family space and updates your connected Google Sheet. This action cannot be undone.'
+        'This removes this person from your family space, and from your Google Sheet if you connected Google. It cannot be undone.'
       ],
       uploadForPerson: ['Upload Document for Child', 'Upload a report'],
       choosePerson: ['Choose child', 'Choose family member']
@@ -36450,14 +36462,18 @@
       if (event.key === 'Escape') closeModal();
     }
 
-    function modal({ title, body, confirmText = 'Confirm', confirmClass = 'button--primary', onConfirm }) {
+    /**
+     * formId: the main button submits that form, whose own handler checks, saves and closes the dialog.
+     * aside: HTML at the left of the footer, for an action that is not about closing or confirming.
+     */
+    function modal({ title, body, confirmText = 'Confirm', confirmClass = 'button--primary', closeText = 'Cancel', onConfirm, formId, wide = false, aside = '' }) {
       const root = document.querySelector('#modal-root');
       const safeTitle = escapeHTML$1(title);
-      root.innerHTML = `<div class="modal-backdrop" role="presentation"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal__header"><div><h2 id="modal-title" class="modal__title">${safeTitle}</h2></div><button class="icon-button icon-button--small" type="button" aria-label="Close dialog" data-modal-close>${icon('x')}</button></header><div class="modal__body">${body}</div><footer class="modal__footer"><button class="button" type="button" data-modal-close>Cancel</button><button class="button ${confirmClass}" type="button" data-modal-confirm>${confirmText}</button></footer></section></div>`;
+      root.innerHTML = `<div class="modal-backdrop" role="presentation"><section class="modal${formId ? ' modal--form' : ''}${wide ? ' modal--wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header class="modal__header"><div><h2 id="modal-title" class="modal__title">${safeTitle}</h2></div><button class="icon-button icon-button--small" type="button" aria-label="Close dialog" data-modal-close>${icon('x')}</button></header><div class="modal__body">${body}</div><footer class="modal__footer">${aside}<button class="button" type="button" data-modal-close>${closeText}</button><button class="button ${confirmClass}" ${formId ? `type="submit" form="${formId}"` : 'type="button"'} data-modal-confirm>${confirmText}</button></footer></section></div>`;
       root.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', closeModal));
       root.querySelector('.modal-backdrop').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeModal(); });
       // onConfirm returning false keeps the dialog open (a check failed, or work is still running).
-      root.querySelector('[data-modal-confirm]').addEventListener('click', () => { if (onConfirm?.() !== false) closeModal(); });
+      if (!formId) root.querySelector('[data-modal-confirm]').addEventListener('click', () => { if (onConfirm?.() !== false) closeModal(); });
       root.querySelector('[data-modal-close]')?.focus();
       document.removeEventListener('keydown', onEscape$1);
       document.addEventListener('keydown', onEscape$1);
@@ -37156,7 +37172,7 @@
           if (data && data.success && Array.isArray(data.children)) {
             // The person is already gone from this tab's list. The server's list can
             // lag behind it by a save, so it does not replace this one.
-            toast('Google Sheets Updated', `Removed ${childName || term('personLower')} from connected Google Sheet.`);
+            if (cachedSheetsConfig?.connected) toast('Google Sheets Updated', `Removed ${childName || term('personLower')} from connected Google Sheet.`);
             return data;
           }
         }
@@ -37258,6 +37274,27 @@
      * (labReportParser.js). Pure functions only.
      */
 
+
+    /** A word as OCR sees it: i, l, t, j, f, 1 and | look alike in small print. */
+    const shapeOf = word => word.toLowerCase().replace(/[^a-z1|]/g, '').replace(/[iltjf1|]/g, 'l');
+
+    /**
+     * Puts right words that OCR misspelt: "HAEMOGT.OBTN" is one of the known words, HAEMOGLOBIN,
+     * with letters taken for others. A long word may also have a letter or two wrong. A word as
+     * close to two known ones stays as it is, unless they are one word and its plural.
+     */
+    function correctWords(text, known) {
+      return text.replace(/[a-z][a-z.,|1]{2,}[a-z1|][.,]?/gi, word => {
+        if (known.includes(word.toLowerCase().replace(/[^a-z]/g, ''))) return word;
+        const shape = shapeOf(word);
+        const most = shape.length >= 10 ? 2 : shape.length >= 7 ? 1 : 0;
+        const [best, next] = known.map(name => ({ name, off: editDistance(shapeOf(name), shape) })).sort((a, b) => a.off - b.off);
+        if (best.off > most || (next.off === best.off && !next.name.startsWith(best.name))) return word;
+        if (word === word.toUpperCase()) return best.name.toUpperCase();
+        return word[0] === word[0].toUpperCase() ? best.name[0].toUpperCase() + best.name.slice(1) : best.name;
+      });
+    }
+
     /**
      * A number as printed: 13.2, 7,500, 2,50,000 (Indian grouping) or .5, possibly
      * with a high/low flag stuck to it ("12.4L", "11.0H*").
@@ -37319,13 +37356,47 @@
       return Number.isFinite(n) ? { n, token: m[1], index: m.index } : null;
     }
 
-    /** Lines of text, tidied: OCR number slips fixed and runs of spaces kept as a column gap. */
+    /** A range set wide, "79.7   fL   83.0   -   101.0", after its result: a dash alone may also be an empty column. */
+    const WIDE_RANGE = /(?<=\s\d[\d.,]*\s.*(?:\d|\?))\s+[-–—]\s+(?=(?:\d[\d.,]*|\?)(?![\d.,]|\s*[-–—]\s*\d))/g;
+
+    /** "SGOT (AST": a short name whose closing bracket was lost before the next column. */
+    const OPEN_BRACKET = /(\([a-z]{2,6})(?=\s{2,}|$)/gi;
+
+    /** What may stand where a name should be: the method, "(CLIA)", also with its bracket misread, and specks taken for signs. */
+    const METHOD = /^(?:(?:\(\S.*?|[^\w\s<>?]\S{0,3})\s{2,})+/;
+    const RESULT_CELL = /^(?:[<>]\s*)?(?:\d[\d.,]*|\?)(?:\s?[HL])?\s{2,}[^\s\-–—]/i;
+    const RANGE_CELL = /^(?:\d[\d.,]*|\?)\s*[-–—]\s*(?:\d|\?)/;
+
+    /**
+     * A name and its method are on two lines, and the result is centred beside them or, in a tilted
+     * photo, on the second: "Vitamin D 25-OH", then "(CLIA)   29.8   ng/mL". Returns the two as one
+     * line, or null when the second is a line of its own.
+     */
+    function joined(above, line) {
+      // A tilted name may also be read twice, the second time cut short: "Haemoglobin (Hb", "Haemog|   12.6".
+      const [again] = /^[a-z]{4,}/i.exec(line) || [];
+      if (again && again.length < line.search(/\s{2,}|$/) + 1 && above.startsWith(again) && /[a-z]/i.test(above[again.length] || '')) line = line.slice(line.search(/\s{2,}|$/)).trim();
+      const name = above.replace(/(?:\s{2,}[^\s\d?]{1,2})+$/, '');
+      const rest = line.replace(METHOD, '');
+      if (!/[a-z]{2}/i.test(name) || name.endsWith(':')) return null;
+      const cells = name.split(/\s{2,}/);
+      const fits = cells.length === 1 ? RESULT_CELL.test(rest) : cells.length === 2 && /^[<>]?\s*\d[\d.,]*(?:\s?[HL])?$/i.test(cells[1]) && RANGE_CELL.test(rest);
+      return fits ? `${name}   ${rest}` : null;
+    }
+
+    /** Lines of text, tidied: OCR number slips fixed, runs of spaces kept as a column gap, and each result beside its name. */
     function toLines(text) {
       return String(text || '')
         .replace(/\r/g, '')
         .split('\n')
-        .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim())
-        .filter(Boolean);
+        .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim().replace(WIDE_RANGE, ' - ').replace(OPEN_BRACKET, '$1)'))
+        .filter(Boolean)
+        .reduce((lines, line) => {
+          const one = lines.length && joined(lines[lines.length - 1], line);
+          if (one) lines[lines.length - 1] = one;
+          else lines.push(line);
+          return lines;
+        }, []);
     }
 
     /**
@@ -37391,13 +37462,17 @@
     const OTHER_CATEGORY = /\b(borderline|high|very\s+high|low|deficien\w*|insufficien\w*|pre[-\s]?diabet\w*|diabet\w*|toxic|elevated|near\s+optimal|intermediate|risk)\b/i;
 
     /** A result value as printed: a number, possibly with <, > or a high/low flag stuck to it. */
-    const VALUE = /^([<>]=?|≤|≥)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)\s*([HL]\*?|\*)?$/i;
+    const VALUE = /^([<>]=?|≤|≥)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)\s*([HL]\*?|\*)?\s*$/i;
+
+    /** "?" where the result stands: OCR could not read it with confidence. A unit may follow in the same column. */
+    const UNREAD = /^[<>≤≥]?\s*\?(?:\s*(?:[HL]\*?|\*))?(?:\s+(\S.*))?$/i;
 
     const LIMIT_ONE = /(<=|>=|≤|≥|<|>|upto|up\s+to|less\s+than|more\s+than|below|above)\s*(\d*\.?\d+)/i;
 
     function num(token) {
-      const n = Number(String(token).replace(/,/g, ''));
-      return Number.isFinite(n) ? n : null;
+      const text = String(token).replace(/,/g, '').trim();
+      const n = Number(text);
+      return text && Number.isFinite(n) ? n : null;
     }
 
     /** Age in whole years on a date, or null. */
@@ -37540,7 +37615,7 @@
     }
 
     /** "*Glucose", "#Iron": marks some labs put before a test's name. */
-    function cleanName(name) {
+    function cleanName$1(name) {
       return String(name || '').replace(/^[*#•\s]+/, '').replace(/[:\-–]+$/, '').trim();
     }
 
@@ -37557,8 +37632,8 @@
       if ((t.match(/,/g) || []).length >= 2) return false;
       if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) return false; // "Children (0-4 days)" cut inside the bracket
       if (/^[a-z]/.test(t) && t.split(/\s+/).length >= 3) return false;
-      if (CATEGORY_NAME.test(cleanName(t))) return false;
-      return !NOT_A_TEST.test(cleanName(t));
+      if (CATEGORY_NAME.test(cleanName$1(t))) return false;
+      return !NOT_A_TEST.test(cleanName$1(t));
     }
 
     /** Rows of a category table ("Desirable  <200", "High  >240"), which are not results. */
@@ -37570,6 +37645,7 @@
     /**
      * One row as { name, value, unit, rangeText } or null. Columns are runs of two
      * or more spaces (pdf.js and OCR output keep table columns apart that way).
+     * The value is '' when the row is there but its result could not be read.
      */
     function readRow(line) {
       const cols = line.split(/\s{2,}|\s*\|\s*/).map(c => c.trim()).filter(Boolean);
@@ -37577,16 +37653,19 @@
         for (let i = 1; i < cols.length; i++) {
           // "98 mg/dL" in one column: split the number from its unit.
           const joined = /^([<>]=?|≤|≥)?\s*(\d[\d,]*\.?\d*|\.\d+)\s*([HL]\*?|\*)?\s+(\S.*)$/i.exec(cols[i]);
-          const plain = VALUE.exec(cols[i]);
-          if (!plain && !(joined && isUnit(joined[4]))) {
+          // One or two letters after the number that are no unit: a high/low mark OCR garbled ("64 TN").
+          const plain = VALUE.exec(joined && /^[a-z]{1,2}\.?$/i.test(joined[4]) && !isUnit(joined[4]) ? cols[i].slice(0, -joined[4].length) : cols[i]);
+          const unread = UNREAD.exec(cols[i]);
+          if (unread && unread[1] && !isUnit(unread[1])) return null; // "? - 50": a range
+          if (!plain && !unread && !(joined && isUnit(joined[4]))) {
             // A method or specimen column between the name and the result is allowed.
             if (/\d/.test(cols[i])) return null;
             continue;
           }
-          const value = plain ? `${plain[1] || ''}${plain[2]}` : `${joined[1] || ''}${joined[2]}`;
+          const value = unread ? '' : plain ? `${plain[1] || ''}${plain[2]}` : `${joined[1] || ''}${joined[2]}`;
           const after = cols.slice(i + 1).filter(c => !FLAG_WORD.test(c));
           if (after.length && (RANGE_CONTINUES.test(after[0]) || /^[,;]/.test(after[0]))) return null;
-          let unit = joined && !plain ? joined[4].trim() : '';
+          let unit = unread ? unread[1] || '' : joined && !plain ? joined[4].trim() : '';
           if (!unit && after.length && isUnit(after[0])) unit = after.shift();
           // Some labs print the unit after the range ("11.6 - 14.6   %").
           if (!unit && after.length > 1 && isUnit(after[after.length - 1])) unit = after.pop();
@@ -37639,6 +37718,7 @@
      * @param {string} [options.date] the report date, for their age on that day
      * @param {(name: string) => boolean} [options.skipName] names read elsewhere (the blood count)
      * @param {string[]} [options.skipLines] lines already read elsewhere
+     *   A row whose result could not be read has the value ''.
      * @returns {{name: string, value: string, unit: string, refLow: number|null, refHigh: number|null, refText: string, flag: string, line: string}[]}
      */
     function parseLabResults(text, { sex = '', dob = '', date = '', skipName = () => false, skipLines = [] } = {}) {
@@ -37679,24 +37759,25 @@
         // which keeps the full name.
         // The shorter name must be two words or more: "Iron 90" and "Iron Saturation 90" are two tests.
         const sameUnit = u => String(u || '').replace(/\s+/g, '').toLowerCase() === String(row.unit || '').replace(/\s+/g, '').toLowerCase();
-        const wrapped = rows.find(r => r.value === row.value && r.key !== key && sameUnit(r.unit)
+        const wrapped = row.value && rows.find(r => r.value === row.value && r.key !== key && sameUnit(r.unit)
           && (key.startsWith(`${r.key} `) || r.key.startsWith(`${key} `))
           && Math.min(r.key.split(' ').length, key.split(' ').length) >= 2);
         if (wrapped) {
-          if (key.length > wrapped.key.length) { wrapped.name = cleanName(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
+          if (key.length > wrapped.key.length) { wrapped.name = cleanName$1(row.name); byKey.delete(wrapped.key); wrapped.key = key; byKey.set(key, wrapped); }
           if (!wrapped.rangeText && row.rangeText) wrapped.rangeText = row.rangeText;
           open = !wrapped.rangeText ? wrapped : null;
           continue;
         }
         const earlier = byKey.get(key);
         if (earlier) {
+          if (!earlier.value && row.value) Object.assign(earlier, { value: row.value, unit: row.unit || earlier.unit, rangeText: row.rangeText || earlier.rangeText, line });
           // The same test again (a summary page, then the detailed page): the
           // first reading stands; a range printed only with the later one fills in.
           open = earlier.value === row.value && !earlier.rangeText && !earlier.extra.length ? earlier : null;
           if (open && row.rangeText) open.rangeText = row.rangeText;
           continue;
         }
-        const entry = { key, name: cleanName(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
+        const entry = { key, name: cleanName$1(row.name), value: row.value, unit: row.unit, rangeText: row.rangeText, extra: [], labelled: false, line };
         byKey.set(key, entry);
         rows.push(entry);
         open = entry;
@@ -37787,6 +37868,7 @@
     }
 
     function statusHTML$1(flag, row = {}) {
+      if (row.fromReport && !row.value) return '<span class="lab-status lab-status--check" title="This result was not clear enough to read. Type it in from the report, or leave it out.">Not read</span>';
       if (!flag && decimalSlip(row.value, { low: row.refLow ?? null, high: row.refHigh ?? null })) {
         return '<span class="lab-status lab-status--check" title="The result and the range look like one of them lost a decimal point. Check both against the report.">Check range</span>';
       }
@@ -38041,8 +38123,13 @@
      * data-combobox="suggest" (comboboxHTML) is for short lists where the typed text usually
      * means one of the options: "la" becomes "Lab Report" on Enter or on leaving the field.
      * Anything not in the list is kept as typed.
+     *
+     * data-combobox="list" (suggestListHTML) is a text box holding several of them, with commas
+     * between. It offers what the last one could be, misspelt too, and never changes it by itself.
      */
 
+
+    const optionsHTML = (id, options) => options.map(([v, label], i) => `<div class="combobox__option" role="option" id="${id}-${i}" data-combobox-option="${escapeHTML$1(v)}">${escapeHTML$1(label)}<span class="combobox__option-check">${icon('check')}</span></div>`).join('');
 
     /**
      * A required "suggest" field. Its form value and its 'change' event are those of a <select>.
@@ -38055,14 +38142,42 @@
       <input class="${inputClass}" type="text" name="${name}" id="${id}" value="${escapeHTML$1(value)}" placeholder="${escapeHTML$1(placeholder)}" maxlength="60" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" data-combobox-input>
       <span class="combobox__chevron" aria-hidden="true">${icon('chevronDown')}</span>
       <div class="combobox__panel" role="listbox" id="${id}-list" data-combobox-panel>
-        ${options.map(([v, label], i) => `<div class="combobox__option" role="option" id="${id}-${i}" data-combobox-option="${escapeHTML$1(v)}">${escapeHTML$1(label)}<span class="combobox__option-check">${icon('check')}</span></div>`).join('')}
+        ${optionsHTML(id, options)}
         <div class="combobox__empty" data-combobox-empty style="display:none;"><b>Not in the list</b>It is saved the way you typed it</div>
       </div>
     </div>`;
     }
 
+    /** A text box for several things, such as a person's allergies. */
+    function suggestListHTML({ name, id, options, value = '', placeholder = '' }) {
+      return `
+    <div class="combobox" data-combobox="list">
+      <textarea class="textarea" name="${name}" id="${id}" placeholder="${escapeHTML$1(placeholder)}" autocomplete="off" aria-autocomplete="list" aria-controls="${id}-list" data-combobox-input>${escapeHTML$1(value)}</textarea>
+      <div class="combobox__panel" role="listbox" id="${id}-list" data-combobox-panel>${optionsHTML(id, options.map(o => [o, o]))}</div>
+    </div>`;
+    }
+
+    /** "Asthma, diab" is ["Asthma,", "diab"]: what is finished, and what is being typed. */
+    function lastItem(text) {
+      const at = Math.max(text.lastIndexOf(','), text.lastIndexOf('\n')) + 1;
+      return [text.slice(0, at), text.slice(at).trim()];
+    }
+
+    /**
+     * True when each typed word starts a word of the name, or nearly does: a letter or two wrong, but
+     * not the first. Words of four letters are not guessed at: "cold" is as close to "colitis" as a slip.
+     */
+    function couldMean(typed, name) {
+      const words = name.toLowerCase().split(/[^a-z]+/);
+      const nearly = (t, w) => t[0] === w[0]
+        && Math.min(...[t.length - 1, t.length, t.length + 1, w.length].map(end => editDistance(t, w.slice(0, end)))) <= (t.length > 6 ? 2 : 1);
+      const said = typed.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+      return said.length > 0 && said.every(t => words.some(w => w.startsWith(t) || (t.length > 4 && nearly(t, w))));
+    }
+
     function initCombobox() {
       const suggests = cb => cb.dataset.combobox === 'suggest';
+      const isList = cb => cb.dataset.combobox === 'list';
       const optionsOf = cb => [...cb.querySelectorAll('[data-combobox-option]')];
       const setExpanded = (cb, expanded) => cb.querySelector('[role="combobox"]')?.setAttribute('aria-expanded', expanded);
       /** The option whose value or label starts with the typed text, or one part of its label ("mri" in "Scan / X-ray / MRI"). */
@@ -38076,7 +38191,9 @@
       });
 
       document.addEventListener('focusout', (e) => {
-        if (e.target.matches?.('[data-combobox-input]')) closeAllComboboxes();
+        if (!e.target.matches?.('[data-combobox-input]')) return;
+        if (e.target.closest('[data-combobox="list"]')) e.target.value = e.target.value.replace(/[,\s]+$/, '');
+        closeAllComboboxes();
       });
 
       document.addEventListener('click', (e) => {
@@ -38088,7 +38205,7 @@
             const input = combobox.querySelector('[data-combobox-input]');
             input?.focus();
             if (suggests(combobox)) input.select();
-            open(combobox);
+            open(combobox, isList(combobox) ? lastItem(input.value)[1] : '');
           }
           return;
         }
@@ -38098,6 +38215,12 @@
           const value = option.getAttribute('data-combobox-option');
           const input = cb.querySelector('[data-combobox-input]');
           const hidden = cb.querySelector('input[type="hidden"]');
+          if (isList(cb)) {
+            const [before] = lastItem(input.value);
+            input.value = `${before}${before.endsWith(',') ? ' ' : ''}${value}, `;
+            closeAllComboboxes();
+            return;
+          }
           if (input) input.value = value;
           if (hidden) hidden.value = value;
           closeAllComboboxes();
@@ -38113,6 +38236,13 @@
         if (!e.target.matches?.('[data-combobox-input]')) return;
         const cb = e.target.closest('[data-combobox]');
         if (!cb) return;
+        if (isList(cb)) {
+          const [, typed] = lastItem(e.target.value);
+          if (!typed) return closeAllComboboxes();
+          open(cb, typed);
+          highlight(cb, optionsOf(cb).find(o => o.style.display !== 'none'));
+          return;
+        }
         const query = e.target.value.toLowerCase().trim();
         const hidden = cb.querySelector('input[type="hidden"]');
         if (hidden) hidden.value = e.target.value;
@@ -38139,8 +38269,9 @@
           return;
         }
         if (e.key === 'Enter') {
-          e.preventDefault();
           const focused = cb.querySelector('.combobox__option--focused');
+          if (isList(cb) && !focused) return; // a new line
+          e.preventDefault();
           if (focused) {
             focused.click();
           } else {
@@ -38167,10 +38298,11 @@
         setExpanded(cb, true);
         let visibleCount = 0;
         optionsOf(cb).forEach(opt => {
-          const match = !query || opt.textContent.toLowerCase().includes(query);
+          const match = !query || (isList(cb) ? couldMean(query, opt.textContent) : opt.textContent.toLowerCase().includes(query));
           opt.style.display = match ? '' : 'none';
           if (match) visibleCount++;
         });
+        if (isList(cb) && !visibleCount) return closeAllComboboxes();
         const empty = cb.querySelector('[data-combobox-empty]');
         if (empty) empty.style.display = visibleCount === 0 && query ? '' : 'none';
         const hint = cb.querySelector('.combobox__hint');
@@ -38178,6 +38310,8 @@
         const divider = cb.querySelector('.combobox__divider');
         if (divider) divider.style.display = query ? 'none' : '';
         syncComboboxSelected(cb);
+        // A box low on the screen opens its list below the edge.
+        cb.querySelector('[data-combobox-panel]').scrollIntoView({ block: 'nearest' });
       }
 
       /** The option Enter would pick. */
@@ -38204,1294 +38338,6 @@
           if (opt.getAttribute('role')) opt.setAttribute('aria-selected', String(selected));
         });
       }
-    }
-
-    /**
-     * googleCalendar.js
-     * Google Calendar-grade interactive appointment management.
-     * Features full-width Month View with event chips, Day View timeline grid,
-     * view toggling, and interactive modal popup with Google Calendar sync.
-     */
-
-
-    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const DAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-
-    const APPOINTMENT_TYPES = [
-      ['Doctor visit', 'Doctor Visit'],
-      ['Follow-up', 'Follow-up'],
-      ['Dental checkup', 'Dental Checkup'],
-      ['Deworming', 'Deworming'],
-      ['Vaccination', 'Vaccination'],
-      ['Monthly checkup', 'Monthly Checkup'],
-      ['Oral checkup', 'Oral Checkup']
-    ];
-
-    /** The appointment type: a family can type its own, a children's home chooses from the list. */
-    function typeFieldHTML(type) {
-      if (isFamilySpace()) {
-        return comboboxHTML({ name: 'type', id: 'appointment-type', options: APPOINTMENT_TYPES, value: type, placeholder: 'Appointment type', inputClass: 'gcal-popup-text-input' });
-      }
-      return `<select class="gcal-popup-select" name="type" required>
-              ${type === undefined ? '<option value="">Appointment type</option>' : ''}
-              ${APPOINTMENT_TYPES.map(([value, label]) => `<option value="${value}" ${value.toLowerCase() === (type || '').toLowerCase() ? 'selected' : ''}>${label}</option>`).join('')}
-            </select>`;
-    }
-
-    const HOURLY_SLOTS = [
-      { label: '08:00 AM', value: '08:00' },
-      { label: '09:00 AM', value: '09:00' },
-      { label: '10:00 AM', value: '10:00' },
-      { label: '11:00 AM', value: '11:00' },
-      { label: '12:00 PM', value: '12:00' },
-      { label: '01:00 PM', value: '13:00' },
-      { label: '02:00 PM', value: '14:00' },
-      { label: '03:00 PM', value: '15:00' },
-      { label: '04:00 PM', value: '16:00' },
-      { label: '05:00 PM', value: '17:00' },
-      { label: '06:00 PM', value: '18:00' },
-      { label: '07:00 PM', value: '19:00' },
-      { label: '08:00 PM', value: '20:00' }
-    ];
-
-    const DOCTOR_SPECIALTIES = [
-      'General Pediatrics',
-      'Pediatric Dentistry / Dental',
-      'Ophthalmology / Eye Specialist',
-      'ENT (Ear, Nose, Throat)',
-      'Dermatology / Skin Care',
-      'Pediatric Orthopedics',
-      'Cardiology',
-      'Neurology',
-      'Nutrition & Dietetics',
-      'Child Psychology / Mental Health',
-      'General Physician',
-      'Other Speciality'
-    ];
-
-    /**
-     * Build Google Calendar TEMPLATE URL for instant synchronization
-     */
-    function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChildrenList = []) {
-      const base = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
-
-      let titleStr = '';
-      let detailsStr = '';
-
-      if (isGroupPlan || appointment.isGroupPlan || appointment.childId === 'ALL' || appointment.childName === 'All Children') {
-        const list = allChildrenList && allChildrenList.length > 0 ? allChildrenList : getChildren();
-        const groupCount = list.length;
-        const titlePrefix = appointment.doctor ? `${appointment.doctor.trim()} — ` : '';
-        titleStr = `${titlePrefix}${term('everyone')} (${groupCount}) — ${appointment.type}`;
-
-        const childrenNames = list.map((c, i) => `  ${i + 1}. ${c.name} (ID: ${c.id || 'N/A'})`).join('\n');
-        detailsStr =
-          `GROUP APPOINTMENT: ${term('everyone')} — ${appointment.type}\n` +
-          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-          (isFamilySpace() ? `Everyone in the family (${groupCount})\n` : `Target: All Registered Children (${groupCount} Students)\n`) +
-          `Doctor / Title: ${appointment.doctor || 'Routine Healthcare Session'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
-          `Date: ${appointment.date}\n` +
-          `⏰ Time: ${formatSingleDisplayTime(appointment.time || '10:00')}\n\n` +
-          `${isFamilySpace() ? 'Family members included' : 'Children Included in this Plan'} (${groupCount}):\n${childrenNames}\n\n` +
-          `Notes: ${appointment.notes || 'No additional notes'}\n\n` +
-          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-          term('calendarFooter');
-      } else {
-        titleStr = `${appointment.childName} — ${appointment.type}${appointment.vaccineName ? ` (${appointment.vaccineName})` : ''}`;
-        detailsStr =
-          `Doctor: ${appointment.doctor || 'N/A'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
-          `${term('person')}: ${appointment.childName}\n` +
-          `Type: ${appointment.type}\n` +
-          (appointment.vaccineName ? `Vaccination: ${appointment.vaccineName}\n` : '') +
-          `Notes: ${appointment.notes || 'No notes'}\n\n` +
-          term('calendarFooter');
-      }
-
-      const title = encodeURIComponent(titleStr);
-      const details = encodeURIComponent(detailsStr);
-
-      const dateStr = (appointment.date || todayLocal()).replace(/-/g, '');
-      let startTime = '100000';
-      let endTime = '110000';
-
-      if (appointment.time) {
-        const parsed = parseTime(appointment.time);
-        if (parsed) {
-          startTime = parsed.start;
-          endTime = parsed.end;
-        }
-      }
-
-      const dates = `${dateStr}T${startTime}/${dateStr}T${endTime}`;
-      return `${base}&text=${title}&dates=${dates}&details=${details}&sf=true&output=xml`;
-    }
-
-    function parseHoursAndMinutes(timeStr) {
-      if (!timeStr) return { hours: 10, minutes: 0 };
-      const str = String(timeStr).trim();
-
-      // Try 12-hour format e.g. "11:30 AM", "11:30AM", "11:30 PM", "9:00 AM"
-      const match12 = str.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-      if (match12) {
-        let hours = parseInt(match12[1], 10);
-        const minutes = parseInt(match12[2], 10);
-        const ampm = match12[3] ? match12[3].toUpperCase() : null;
-        if (ampm === 'PM' && hours !== 12) hours += 12;
-        if (ampm === 'AM' && hours === 12) hours = 0;
-        return { hours: isNaN(hours) ? 10 : hours, minutes: isNaN(minutes) ? 0 : minutes };
-      }
-
-      const parts = str.split(':');
-      const hours = parseInt(parts[0], 10);
-      const minutes = parseInt(parts[1], 10);
-      return {
-        hours: isNaN(hours) ? 10 : hours,
-        minutes: isNaN(minutes) ? 0 : minutes
-      };
-    }
-
-    function formatSingleDisplayTime(timeStr) {
-      const { hours, minutes } = parseHoursAndMinutes(timeStr);
-      const ampm = hours >= 12 ? 'PM' : 'AM';
-      const h12 = hours % 12 || 12;
-      const minStr = String(minutes).padStart(2, '0');
-      return `${h12}:${minStr} ${ampm}`;
-    }
-
-    function formatDisplayTimeRange(timeStr) {
-      const { hours, minutes } = parseHoursAndMinutes(timeStr);
-      const h12 = hours % 12 || 12;
-      const minStr = String(minutes).padStart(2, '0');
-      const startFormatted = `${h12}:${minStr}`;
-
-      const endHours = (hours + 1) % 24;
-      const endAmpm = endHours >= 12 ? 'pm' : 'am';
-      const endH12 = endHours % 12 || 12;
-      const endFormatted = `${endH12}:${minStr}${endAmpm}`;
-
-      return `${startFormatted} – ${endFormatted}`;
-    }
-
-    function parseTime(timeStr) {
-      if (!timeStr) return null;
-      const { hours, minutes } = parseHoursAndMinutes(timeStr);
-      const sh = String(hours).padStart(2, '0');
-      const sm = String(minutes).padStart(2, '0');
-      const eh = String((hours + 1) % 24).padStart(2, '0');
-      return { start: `${sh}${sm}00`, end: `${eh}${sm}00` };
-    }
-
-    function bookAppointment(data) {
-      const appt = addAppointment({
-        childId: data.childId,
-        childName: data.childName,
-        type: data.type,
-        specialty: data.specialty || '',
-        vaccineName: data.vaccineName || '',
-        date: data.date,
-        time: data.time || '10:00',
-        doctor: data.doctor || '',
-        clinicName: data.clinicName || '',
-        doctorName: data.doctorName || '',
-        notes: data.notes || '',
-        ...(data.checkupKind ? { checkupKind: data.checkupKind } : {}),
-        status: 'Upcoming'
-      });
-
-      if (!data.isBulk || data.openCal) {
-        const calUrl = buildGoogleCalendarUrl(appt);
-        window.open(calUrl, '_blank');
-      }
-
-      if (!data.isBulk) {
-        toast('Appointment Scheduled', `${data.childName} — ${data.type} on ${data.date}. Google Calendar synced.`);
-      }
-      return appt;
-    }
-
-    function daysInMonth(year, month) {
-      return new Date(year, month + 1, 0).getDate();
-    }
-
-    function firstDayOfWeek(year, month) {
-      const d = new Date(year, month, 1).getDay();
-      return d === 0 ? 6 : d - 1; // Convert to Monday start
-    }
-
-    function typeColor(type) {
-      if (!type) return 'blue';
-      const t = type.toLowerCase();
-      if (t.includes('doctor') || t.includes('general') || t.includes('monthly')) return 'blue';
-      if (t.includes('follow') || t.includes('vaccin')) return 'green';
-      if (t.includes('dental') || t.includes('oral') || t.includes('eye')) return 'amber';
-      if (t.includes('deworm')) return 'violet';
-      return 'blue';
-    }
-
-    function escapeHTML(str) {
-      if (!str) return '';
-      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-
-    /* ═══════════════════════════════════════════════════════
-       FULL-WIDTH GOOGLE CALENDAR MONTH GRID WITH EVENT CHIPS
-       ═══════════════════════════════════════════════════════ */
-
-    function renderCalendarGrid(year, month, selectedDay = null) {
-      const today = new Date();
-      const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
-      const todayDate = today.getDate();
-      const totalDays = daysInMonth(year, month);
-      const startDay = firstDayOfWeek(year, month);
-
-      // Previous month trailing days
-      const prevMonthTotalDays = daysInMonth(year, month - 1);
-
-      const appointments = getAppointments();
-      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
-      const apptsByDay = {};
-      appointments.forEach(a => {
-        if (a.date && a.date.startsWith(monthStr)) {
-          const day = parseInt(a.date.split('-')[2]);
-          if (!apptsByDay[day]) apptsByDay[day] = [];
-          apptsByDay[day].push(a);
-        }
-      });
-
-      // Header row for weekdays
-      let headerHTML = DAY_LABELS.map(d => `<div class="gcal-header-cell">${d}</div>`).join('');
-
-      let cellsHTML = '';
-
-      // Render trailing days from previous month
-      for (let i = startDay - 1; i >= 0; i--) {
-        const prevDayNum = prevMonthTotalDays - i;
-        cellsHTML += `
-      <div class="gcal-day-cell gcal-day-cell--outside">
-        <div class="gcal-day-top">
-          <span class="gcal-day-num">${prevDayNum}</span>
-        </div>
-      </div>`;
-      }
-
-      // Render current month days
-      for (let day = 1; day <= totalDays; day++) {
-        const isToday = isCurrentMonth && day === todayDate;
-        const isSelected = selectedDay === day;
-        const dayAppts = apptsByDay[day] || [];
-
-        // Build event chips inside the calendar day cell
-        let chipsHTML = '';
-        if (dayAppts.length > 0) {
-          const visible = dayAppts.slice(0, 2);
-          chipsHTML = visible.map(a => `
-        <div class="gcal-event-chip gcal-event-chip--${typeColor(a.type)}" data-event-id="${escapeHTML(a.id)}" title="${escapeHTML(a.childName)} - ${escapeHTML(a.type)}">
-          <span class="gcal-chip-time">${a.time || '10:00'}</span>
-          <span class="gcal-chip-title">${escapeHTML(a.childName)}</span>
-        </div>
-      `).join('');
-
-          if (dayAppts.length > 2) {
-            chipsHTML += `<div class="gcal-more-chip">+${dayAppts.length - 2} more</div>`;
-          }
-        }
-
-        cellsHTML += `
-      <div class="gcal-day-cell ${isToday ? 'gcal-day-cell--today' : ''} ${isSelected ? 'gcal-day-cell--selected' : ''}"
-        data-calendar-day="${day}" role="button" tabindex="0" title="Click to open Day schedule for ${day} ${MONTH_NAMES[month]}">
-        <div class="gcal-day-top">
-          <span class="gcal-day-num ${isToday ? 'gcal-day-num--today' : ''}">${day}</span>
-        </div>
-        <div class="gcal-day-chips">
-          ${chipsHTML}
-        </div>
-      </div>`;
-      }
-
-      // Render leading days for next month to complete grid row (total 35 or 42 cells)
-      const renderedCount = startDay + totalDays;
-      const totalGridCells = renderedCount > 35 ? 42 : 35;
-      const nextMonthDays = totalGridCells - renderedCount;
-
-      for (let day = 1; day <= nextMonthDays; day++) {
-        cellsHTML += `
-      <div class="gcal-day-cell gcal-day-cell--outside">
-        <div class="gcal-day-top">
-          <span class="gcal-day-num">${day}</span>
-        </div>
-      </div>`;
-      }
-
-      return `
-    <div class="gcal-month-wrap">
-      <div class="gcal-month-grid">
-        ${headerHTML}
-        ${cellsHTML}
-      </div>
-      <div class="gcal-legend-bar">
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--blue"></span> Doctor Visit / Monthly</span>
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--green"></span> Follow-up / Vaccine</span>
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--amber"></span> Dental / Oral</span>
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--violet"></span> Deworming</span>
-      </div>
-    </div>`;
-    }
-
-    function computeAppointmentStatus(appt) {
-      if (!appt) return 'Upcoming';
-      if (appt.status && appt.status !== 'Upcoming' && appt.status !== 'Pending') {
-        return appt.status;
-      }
-      const todayStr = todayLocal();
-      if (appt.date < todayStr) {
-        return 'Completed';
-      }
-      if (appt.date === todayStr) {
-        const { hours } = parseHoursAndMinutes(appt.time || '10:00');
-        const currentHour = new Date().getHours();
-        if (hours < currentHour) {
-          return 'Completed';
-        }
-      }
-      return 'Upcoming';
-    }
-
-    /* ═══════════════════════════════════════════════════════
-       DAY VIEW HOURLY GRID (Google Calendar Style)
-       ═══════════════════════════════════════════════════════ */
-
-    function renderDayView(year, month, day) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-
-      const appointments = getAppointments().filter(a => a.date === dateStr);
-
-      const slotRows = HOURLY_SLOTS.map(slot => {
-        const slotHour = parseInt(slot.value.split(':')[0], 10);
-        const matchingAppts = appointments.filter(a => {
-          if (!a.time) return slot.value === '10:00';
-          const { hours } = parseHoursAndMinutes(a.time);
-          return hours === slotHour;
-        });
-
-        let slotContent = '';
-        if (matchingAppts.length > 0) {
-          slotContent = matchingAppts.map(a => {
-            const currentStatus = computeAppointmentStatus(a);
-            return `
-          <div class="gcal-event-card gcal-event-card--${typeColor(a.type)}" data-event-id="${escapeHTML(a.id)}">
-            <div class="gcal-event-card-main">
-              <div class="gcal-event-title-row">
-                <span class="gcal-event-name">${escapeHTML(a.childName)}</span>
-                <span class="gcal-event-dot">·</span>
-                <span class="gcal-event-detail-text">${escapeHTML(a.type)}${a.doctor ? ` (${escapeHTML(a.doctor)})` : ''}</span>
-              </div>
-              <div class="gcal-event-time-row">${formatSingleDisplayTime(a.time || slot.label)}</div>
-            </div>
-            <span class="gcal-status-pill gcal-status-pill--${currentStatus === 'Completed' ? 'done' : 'upcoming'}">${currentStatus}</span>
-          </div>`;
-          }).join('');
-        } else {
-          slotContent = `<div class="gcal-slot-hint">+ Add appointment at ${slot.label}</div>`;
-        }
-
-        return `
-      <div class="gcal-timeline-row" data-open-booking-modal data-slot-date="${dateStr}" data-slot-time="${slot.value}">
-        <div class="gcal-time-col">${slot.label}</div>
-        <div class="gcal-slot-col">${slotContent}</div>
-      </div>`;
-      }).join('');
-
-      return `
-    <div class="gcal-day-view">
-      <div class="gcal-timeline-grid">
-        ${slotRows}
-      </div>
-    </div>`;
-    }
-
-    /* ═══════════════════════════════════════════════════════
-       BOOKING FORM & MODAL — Google Calendar Style Popup
-       ═══════════════════════════════════════════════════════ */
-
-    function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
-      const children = getChildren();
-      const childOptions = children.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${escapeHTML(c.id)})`}</option>`).join('');
-      const specialtyOptions = DOCTOR_SPECIALTIES.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
-      const dateVal = preselectedDate || todayLocal();
-      const lastUsed = getLastClinicDoctor();
-
-      // Format display date
-      const dateObj = new Date(dateVal + 'T00:00:00');
-      const displayDate = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-      // Format display time
-      const displayTime = formatSingleDisplayTime(preselectedTime);
-
-      return `
-    <form class="gcal-popup-form" id="cal-booking-form">
-      <!-- Title row (Google Calendar style borderless input) -->
-      <div class="gcal-popup-title-row">
-        <input class="gcal-popup-title-input" name="doctor" type="text" placeholder="Add title" autocomplete="off" />
-      </div>
-
-      <!-- Icon rows -->
-      <div class="gcal-popup-rows">
-        <!-- Date & Time -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('clock')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <div class="gcal-popup-datetime">
-              <input class="gcal-popup-date-input" name="date" type="date" value="${escapeHTML(dateVal)}" required />
-              <input class="gcal-popup-time-input" name="time" type="time" value="${escapeHTML(preselectedTime)}" />
-            </div>
-            <div class="gcal-popup-date-display">${escapeHTML(displayDate)} · ${escapeHTML(displayTime)}</div>
-          </div>
-        </div>
-
-        <!-- Child selector with All Children toggle pill -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('users')}
-          </div>
-          <div class="gcal-popup-row-content" style="display: flex; align-items: center; gap: 8px; width: 100%;">
-            <select class="gcal-popup-select" name="childId" id="cal-child-select" required style="flex: 1; min-width: 0;">
-              <option value="">${term('selectPerson')}</option>
-              <option value="ALL">${term('everyone')} (${children.length})</option>
-              ${childOptions}
-            </select>
-            <label class="gcal-all-pill" id="cal-all-pill" title="Toggle all ${children.length} ${isFamilySpace() ? 'family members' : 'registered children'}" role="button" aria-pressed="false" tabindex="0">
-              <input type="checkbox" id="cal-all-children-check" name="selectAllChildren" value="true" />
-              <svg class="gcal-all-pill-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" style="display:none; flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
-              <svg class="gcal-all-pill-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              <span>${term('everyone')}</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Appointment type -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('activity')}
-          </div>
-          <div class="gcal-popup-row-content">
-            ${typeFieldHTML()}
-          </div>
-        </div>
-
-        <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
-        <div class="gcal-popup-row" id="cal-vaccine-row" hidden>
-          <div class="gcal-popup-icon">
-            ${icon('stethoscope')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" autocomplete="off" />
-          </div>
-        </div>
-
-        <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('building')}
-          </div>
-          <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(lastUsed.clinicName)}" autocomplete="off" style="flex:1; min-width:130px;" />
-            <input class="gcal-popup-text-input" name="doctorName" type="text" placeholder="Doctor name" value="${escapeHTML(lastUsed.doctorName)}" autocomplete="off" style="flex:1; min-width:130px;" />
-          </div>
-        </div>
-
-        <!-- Speciality of doctor (Optional, can be empty) -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('stethoscope')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <select class="gcal-popup-select" name="specialty" id="cal-specialty-select">
-              <option value="">Speciality of doctor</option>
-              ${specialtyOptions}
-            </select>
-          </div>
-        </div>
-
-        <!-- Notes -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('file')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or notes"></textarea>
-          </div>
-        </div>
-
-        <!-- Google Calendar badge -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('calendar')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <span class="gcal-popup-cal-label">
-              <span class="gcal-popup-cal-dot"></span>
-              ${term('calendarName')}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Footer buttons -->
-      <div class="gcal-popup-footer">
-        <button class="gcal-popup-more-btn" type="button" data-toggle-cal-more>More options</button>
-        <button class="gcal-popup-save-btn" type="submit">Save</button>
-      </div>
-    </form>`;
-    }
-
-    function renderBookingModalMarkup(dateStr, timeStr) {
-      const formHTML = renderBookingForm(dateStr, timeStr);
-
-      return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card" role="dialog" aria-modal="true">
-        <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal>
-          ${icon('x')}
-        </button>
-        ${formHTML}
-      </div>
-    </div>`;
-    }
-
-    function renderEventDetailsModalMarkup(eventId) {
-      const appointments = getAppointments();
-      const appt = appointments.find(a => String(a.id) === String(eventId));
-      if (!appt) return '';
-
-      const currentStatus = computeAppointmentStatus(appt);
-      const dateObj = new Date(appt.date + 'T00:00:00');
-      const dayStr = !isNaN(dateObj) ? dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) : appt.date;
-      const timeRangeFormatted = formatDisplayTimeRange(appt.time || '10:00 AM');
-
-      const hexColors = {
-        blue: '#1b6b47',
-        green: '#16a34a',
-        amber: '#ea580c',
-        violet: '#9333ea'
-      };
-      const colorHex = hexColors[typeColor(appt.type)] || '#1b6b47';
-
-      return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-event-popover-card" role="dialog" aria-modal="true">
-        <!-- Banner Header with Aesthetic Image -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png');">
-          <div class="gcal-popover-banner-overlay"></div>
-          <div class="gcal-popover-actions">
-            <button class="gcal-popover-btn gcal-popover-btn--edit" type="button" data-edit-event-id="${escapeHTML(appt.id)}" title="Edit appointment">
-              ${icon('pencil')}
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--delete" type="button" data-delete-event-id="${escapeHTML(appt.id)}" title="Delete appointment">
-              ${icon('trash')}
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--sync" type="button" data-sync-event-id="${escapeHTML(appt.id)}" title="Open in Google Calendar">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--close" type="button" data-close-cal-modal title="Close">
-              ${icon('x')}
-            </button>
-          </div>
-        </div>
-
-        <!-- Details Body -->
-        <div class="gcal-popover-body">
-          <!-- Title row -->
-          <div class="gcal-popover-header-block">
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
-              <div>
-                <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-                  <span class="gcal-popover-color-dot" style="background-color: ${colorHex};"></span>
-                  <span class="gcal-event-chip gcal-event-chip--${typeColor(appt.type)}" style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:12px; display:inline-flex;">
-                    ${escapeHTML(appt.type || 'Appointment')}
-                  </span>
-                  ${appt.childId ? `<span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
-                </div>
-                <h2 class="gcal-popover-title" style="font-size:20px; font-weight:700; color:var(--color-text); margin:0; line-height:1.3;">${escapeHTML(appt.childName)}</h2>
-              </div>
-              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size: 12px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
-                ${currentStatus.toUpperCase()}
-              </span>
-            </div>
-            <div class="gcal-popover-time" style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text-muted); font-weight:500;">
-              ${icon('clock')}
-              <span>${escapeHTML(dayStr)} · ${escapeHTML(timeRangeFormatted)}</span>
-            </div>
-          </div>
-
-          <!-- Doctor & Info Cards -->
-          <div class="gcal-popover-info-grid">
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Doctor / Title</span>
-                <span class="gcal-popover-info-val">${escapeHTML(appt.doctor || 'Routine Healthcare')}${appt.specialty ? ` <span style="font-size:12px; opacity:0.85; font-weight:500;">(${escapeHTML(appt.specialty)})</span>` : ''}</span>
-              </div>
-            </div>
-
-            ${appt.clinicName || appt.doctorName ? `
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('building')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Clinic / Doctor</span>
-                <span class="gcal-popover-info-val">${escapeHTML([appt.clinicName, appt.doctorName].filter(Boolean).join(' · '))}</span>
-              </div>
-            </div>` : ''}
-
-            ${appt.vaccineName ? `
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Vaccination</span>
-                <span class="gcal-popover-info-val">${escapeHTML(appt.vaccineName)}</span>
-              </div>
-            </div>` : ''}
-
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Checkup record</span>
-                <span class="gcal-popover-info-val">${appt.childId && getGrowthRecords(appt.childId).some(g => g.date === appt.date) ? 'Recorded for this date' : 'Not recorded yet'}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Notes Card with Dedicated Inline Edit -->
-          <div class="gcal-popover-notes-card">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px; font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
-                ${icon('file')}
-                Clinical Notes
-              </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1b6b47; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
-                ${icon('pencil')}
-                <span>Edit</span>
-              </button>
-            </div>
-            <div class="gcal-notes-view-mode" id="notes-view-${escapeHTML(appt.id)}" style="font-size:13px; color:var(--color-text); line-height:1.5; white-space:pre-wrap;">${escapeHTML(appt.notes || 'No specific clinical instructions provided.')}</div>
-            <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
-              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1b6b47; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
-              <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
-                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
-                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
-                  ${icon('check')}
-                  Save Notes
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dual Action Footer -->
-          <div class="gcal-popover-footer-dual">
-            <button class="gcal-btn gcal-btn--secondary" type="button" data-open-clinical-modal="${escapeHTML(appt.id)}" style="flex:1; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              ${icon('pencil')}
-              Edit details
-            </button>
-            <button class="gcal-btn gcal-btn--create" type="button" data-sync-event-id="${escapeHTML(appt.id)}" style="flex:1.4; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              ${icon('calendar')}
-              Open in Google Calendar
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>`;
-    }
-
-    /**
-     * Render Clinical Vitals & Blood Test Report Data Entry Modal
-     * Exactly matches the NGO Google Sheet Child Tab format:
-     * - Row 3: DATE, TEMP(F), B/P, WEIGHT, P/R, SPO2, COMPLAINT, PRESCRIPTION, EYE CHECK UP
-     * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
-     */
-    function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
-      const dateVal = targetDate || todayLocal();
-      // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
-      const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
-      const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
-      const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
-      const family = isFamilySpace();
-      return `
-    <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
-    <div class="clinical-section-card clinical-section-card--checkup">
-      <div class="clinical-section-header">
-        <div class="clinical-section-title">
-          <span>Checkup</span>
-        </div>
-      </div>
-
-      <div class="clinical-grid-3">
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-date">Date${family ? ' *' : ''}</label>
-          <input class="clinical-input" id="${prefix}checkup-date" type="date" name="checkup_date" value="${existingGrowth.date || dateVal}" required />
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-temp">Temperature</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}checkup-temp" type="text" name="temperature" placeholder="98.6" value="${escapeHTML(existingGrowth.temperature || existingGrowth.temp || '')}" />
-            <span class="clinical-input-unit">°F</span>
-          </div>
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-bp">Blood pressure</label>
-          <input class="clinical-input" id="${prefix}checkup-bp" type="text" name="bp" placeholder="110/70" value="${escapeHTML(existingGrowth.bp || existingGrowth.bloodPressure || '')}" />
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-weight">Weight</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}checkup-weight" type="number" step="0.1" name="weight" placeholder="32.5" value="${escapeHTML(existingGrowth.weight || '')}" />
-            <span class="clinical-input-unit">kg</span>
-          </div>
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-pulse">Pulse</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}checkup-pulse" type="number" name="pulse" placeholder="78" value="${escapeHTML(existingGrowth.pulse || existingGrowth.pulseRate || '')}" />
-            <span class="clinical-input-unit">bpm</span>
-          </div>
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}checkup-spo2">SpO₂</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}checkup-spo2" type="number" name="spo2" placeholder="99" value="${escapeHTML(existingGrowth.spo2 || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-        </div>
-
-        <div class="clinical-grid-full" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px 14px;">
-          <div class="clinical-field-group">
-            <label class="clinical-field-label" for="${prefix}checkup-clinic">Clinic name</label>
-            <input class="clinical-input" id="${prefix}checkup-clinic" type="text" name="clinicName" placeholder="Clinic or hospital visited" value="${escapeHTML(clinicVal)}" autocomplete="off" />
-          </div>
-          <div class="clinical-field-group">
-            <label class="clinical-field-label" for="${prefix}checkup-doctor">Doctor name</label>
-            <input class="clinical-input" id="${prefix}checkup-doctor" type="text" name="doctorName" placeholder="${term('doctorPlaceholder')}" value="${escapeHTML(doctorVal)}" autocomplete="off" />
-          </div>
-        </div>
-
-        <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-eye">Eye check up</label>
-          <input class="clinical-input" id="${prefix}checkup-eye" type="text" name="eyeCheckup" placeholder="e.g. Normal 6/6, Clear vision" value="${escapeHTML(existingGrowth.eyeCheckup || existingGrowth.eyeRemarks || '')}" />
-        </div>
-
-        <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-complaint">Complaint</label>
-          <textarea class="clinical-textarea" id="${prefix}checkup-complaint" name="complaint" rows="2" placeholder="Presenting complaint or symptoms...">${escapeHTML(existingGrowth.complaint || existingGrowth.symptoms || '')}</textarea>
-        </div>
-
-        <div class="clinical-field-group clinical-grid-full">
-          <label class="clinical-field-label" for="${prefix}checkup-prescription">Prescription</label>
-          <textarea class="clinical-textarea" id="${prefix}checkup-prescription" name="prescription" rows="2" placeholder="Prescription, medicines advised, treatment given...">${escapeHTML(existingGrowth.prescription || existingGrowth.medication || '')}</textarea>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION 2: BLOOD TEST REPORT -->
-    <div class="clinical-section-card clinical-section-card--blood">
-      <div class="clinical-section-header">
-        <div class="clinical-section-title">
-          <span>Blood test</span>
-        </div>
-      </div>
-
-      <div class="clinical-grid-4">
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-date">Date${family ? ' *' : ''}</label>
-          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" ${family ? 'required' : ''} />
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-hb">Haemoglobin</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-hb" type="text" name="hemoglobin" placeholder="13.2" value="${escapeHTML(existingBlood.hemoglobin || existingBlood.hb || '')}" />
-            <span class="clinical-input-unit">g/dL</span>
-          </div>
-          ${bloodCountLoincHTML('hemoglobin')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-wbc">WBC</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-wbc" type="text" name="wbc" placeholder="7500" value="${escapeHTML(existingBlood.wbc || '')}" />
-            <span class="clinical-input-unit">/cumm</span>
-          </div>
-          ${bloodCountLoincHTML('wbc')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-platelets">Platelets</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-platelets" type="text" name="platelets" placeholder="2.5" value="${escapeHTML(existingBlood.platelets || '')}" />
-            <span class="clinical-input-unit">Lakhs</span>
-          </div>
-          ${bloodCountLoincHTML('platelets')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-rbc">RBC</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-rbc" type="text" name="rbc" placeholder="4.5" value="${escapeHTML(existingBlood.rbc || '')}" />
-            <span class="clinical-input-unit">M/µL</span>
-          </div>
-          ${bloodCountLoincHTML('rbc')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-pcv">PCV</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-pcv" type="text" name="pcv" placeholder="38" value="${escapeHTML(existingBlood.pcv || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('pcv')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-neutrophil">Neutrophil</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-neutrophil" type="text" name="neutrophil" placeholder="62" value="${escapeHTML(existingBlood.neutrophil || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('neutrophil')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-lymphocytes">Lymphocytes</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-lymphocytes" type="text" name="lymphocytes" placeholder="30" value="${escapeHTML(existingBlood.lymphocytes || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('lymphocytes')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-eosinophils">Eosinophils</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-eosinophils" type="text" name="eosinophils" placeholder="4" value="${escapeHTML(existingBlood.eosinophils || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('eosinophils')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-monocytes">Monocytes</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-monocytes" type="text" name="monocytes" placeholder="3" value="${escapeHTML(existingBlood.monocytes || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('monocytes')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-basophils">Basophils</label>
-          <div class="clinical-input-unit-wrapper">
-            <input class="clinical-input" id="${prefix}blood-basophils" type="text" name="basophils" placeholder="1" value="${escapeHTML(existingBlood.basophils || '')}" />
-            <span class="clinical-input-unit">%</span>
-          </div>
-          ${bloodCountLoincHTML('basophils')}
-        </div>
-
-        <div class="clinical-field-group">
-          <label class="clinical-field-label" for="${prefix}blood-platelets-adequacy">Platelets adequacy</label>
-          <input class="clinical-input" id="${prefix}blood-platelets-adequacy" type="text" name="plateletsAdequacy" placeholder="Adequate on smear" value="${escapeHTML(existingBlood.plateletsAdequacy || '')}" />
-        </div>
-
-        <div class="clinical-field-group" style="grid-column: span 2;">
-          <label class="clinical-field-label" for="${prefix}blood-rbc-morph">RBC morphology</label>
-          <input class="clinical-input" id="${prefix}blood-rbc-morph" type="text" name="rbcMorphology" placeholder="e.g. Normocytic Normochromic" value="${escapeHTML(existingBlood.rbcMorphology || '')}" />
-        </div>
-
-        <div class="clinical-field-group" style="grid-column: span 2;">
-          <label class="clinical-field-label" for="${prefix}blood-wbc-morph">WBC morphology</label>
-          <input class="clinical-input" id="${prefix}blood-wbc-morph" type="text" name="wbcMorphology" placeholder="e.g. Normal in number and morphology" value="${escapeHTML(existingBlood.wbcMorphology || '')}" />
-        </div>
-      </div>
-    </div>
-
-    ${labResultsSectionHTML({ prefix, rows: Array.isArray(existingBlood.labResults) ? existingBlood.labResults : [], person })}
-  `;
-    }
-
-    /** Sex and date of birth of a person, for picking the printed reference range that applies. */
-    function personFor(childId) {
-      const person = childId ? getChildren().find(c => c.id === childId) : null;
-      return { sex: (person && person.gender) || '', dob: (person && person.dob) || '' };
-    }
-
-    function renderClinicalDataModalMarkup(eventId, childIdParam = null, childNameParam = null) {
-      const appointments = getAppointments();
-      const appt = eventId ? appointments.find(a => String(a.id) === String(eventId)) : null;
-
-      const childId = appt ? appt.childId : childIdParam;
-      let childName = appt ? (appt.childName || 'Child') : (childNameParam || 'Child');
-      const targetDate = appt?.date || todayLocal();
-
-      if (!childId && !appt) return '';
-
-      if (childId && !appt) {
-        const children = getChildren();
-        const c = children.find(ch => ch.id === childId || (ch.name && ch.name.toLowerCase() === (childNameParam || '').toLowerCase()));
-        if (c) childName = c.name;
-      }
-
-      // Retrieve any existing growth record for this child on this date (only if explicitly matching this date)
-      const growthRecords = childId ? getGrowthRecords(childId) : [];
-      const existingGrowth = (targetDate ? growthRecords.find(g => g.date === targetDate) : null) || {};
-
-      // Retrieve any existing blood test record for this child on this date (only if explicitly matching this date)
-      const healthRecords = childId ? getHealthRecords(childId) : [];
-      const existingBlood = (targetDate ? healthRecords.find(h => h.date === targetDate) : null) || {};
-
-      const subTitle = appt ? `${escapeHTML(appt.type || 'Appointment')} (${appt.date})` : term('medicalWorkbook');
-
-      return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card gcal-clinical-modal-card" role="dialog" aria-modal="true">
-        <!-- Banner Header -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 105px; min-height: 105px;">
-          <div class="gcal-popover-banner-overlay"></div>
-          <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5; color:#fff; background:rgba(0,0,0,0.3); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer;">
-            ${icon('x')}
-          </button>
-          <div style="position:absolute; bottom:12px; left:20px; color:#fff; z-index:3;">
-            <div style="font-size: 12px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
-              ${icon('activity')}
-              Clinical Details &amp; Google Sheet Sync
-            </div>
-            <div style="font-size:18px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px;">
-              <span>${escapeHTML(childName)}</span>
-              ${childId ? `<span style="font-size: 12px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
-              <span style="font-size:12px; font-weight:500; opacity:0.85;">· ${subTitle}</span>
-            </div>
-          </div>
-        </div>
-
-        <form id="clinical-data-form" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
-          <input type="hidden" name="appointmentId" value="${appt?.id || ''}" />
-          <input type="hidden" name="childId" value="${escapeHTML(childId || '')}" />
-          <input type="hidden" name="childName" value="${escapeHTML(childName)}" />
-          <input type="hidden" name="existingGrowthId" value="${existingGrowth.id || ''}" />
-          <input type="hidden" name="existingBloodId" value="${existingBlood.id || ''}" />
-
-          <div class="gcal-clinical-modal-body">
-            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId) })}
-          </div>
-
-          <!-- Footer Actions -->
-          <div class="clinical-modal-footer">
-            <button class="gcal-btn gcal-btn--secondary" type="button" data-close-cal-modal style="padding:8px 16px; font-size:13px;">
-              Cancel
-            </button>
-            <button class="gcal-btn gcal-btn--create" id="btn-save-clinical-data" type="submit" style="padding:8px 20px; font-size:13px; gap:6px;">
-              ${icon('check')}
-              Save
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>`;
-    }
-
-    function renderEditAppointmentModalMarkup(eventId) {
-      const appointments = getAppointments();
-      const appt = appointments.find(a => String(a.id) === String(eventId));
-      if (!appt) return '';
-
-      const children = getChildren();
-      const childOptions = children.map(c => 
-        `<option value="${c.id}" ${c.id === appt.childId ? 'selected' : ''}>${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`
-      ).join('');
-
-      const statusOptions = [
-        { value: 'Upcoming', label: 'Upcoming' },
-        { value: 'Completed', label: 'Completed' },
-        { value: 'Cancelled', label: 'Cancelled' }
-      ].map(s => `<option value="${s.value}" ${s.value.toLowerCase() === (appt.status || 'upcoming').toLowerCase() ? 'selected' : ''}>${s.label}</option>`).join('');
-
-      const specialtyOptions = DOCTOR_SPECIALTIES.map(s => 
-        `<option value="${escapeHTML(s)}" ${s.toLowerCase() === (appt.specialty || '').toLowerCase() ? 'selected' : ''}>${escapeHTML(s)}</option>`
-      ).join('');
-
-      return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card gcal-edit-modal-card" role="dialog" aria-modal="true">
-        <!-- Header with Banner & Close Button -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 110px;">
-          <div class="gcal-popover-banner-overlay"></div>
-          <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5;">
-            ${icon('x')}
-          </button>
-          <div style="position:absolute; bottom:12px; left:16px; color:#fff; font-weight:700; font-size:16px; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px; z-index:3;">
-            ${icon('pencil')}
-            Edit Appointment
-          </div>
-        </div>
-
-        <form class="gcal-popup-form" id="cal-edit-appointment-form" style="padding:16px 20px;">
-          <input type="hidden" name="id" value="${escapeHTML(appt.id)}" />
-
-          <!-- Title / Doctor row -->
-          <div class="gcal-popup-title-row" style="margin-bottom:12px;">
-            <input class="gcal-popup-title-input" name="doctor" type="text" placeholder="Add doctor or clinic title" value="${escapeHTML(appt.doctor || '')}" autocomplete="off" />
-          </div>
-
-          <div class="gcal-popup-rows">
-            <!-- Date & Time -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('clock')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <div class="gcal-popup-datetime">
-                  <input class="gcal-popup-date-input" name="date" type="date" value="${appt.date || ''}" required />
-                  <input class="gcal-popup-time-input" name="time" type="time" value="${appt.time || '10:00'}" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Child select -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('users')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="childId" required>
-                  <option value="">${term('selectPerson')}</option>
-                  ${childOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Type -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popup-row-content">
-                ${typeFieldHTML(appt.type || '')}
-              </div>
-            </div>
-
-            <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
-            <div class="gcal-popup-row" id="cal-vaccine-row" ${(appt.type || '').toLowerCase() === 'vaccination' ? '' : 'hidden'}>
-              <div class="gcal-popup-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" value="${escapeHTML(appt.vaccineName || '')}" autocomplete="off" />
-              </div>
-            </div>
-
-            <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('building')}
-              </div>
-              <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
-                <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(appt.clinicName || '')}" autocomplete="off" style="flex:1; min-width:130px;" />
-                <input class="gcal-popup-text-input" name="doctorName" type="text" placeholder="Doctor name" value="${escapeHTML(appt.doctorName || '')}" autocomplete="off" style="flex:1; min-width:130px;" />
-              </div>
-            </div>
-
-            <!-- Speciality of doctor (Optional, can be empty) -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="specialty">
-                  <option value="">Speciality of doctor</option>
-                  ${specialtyOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Status -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('check')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="status">
-                  ${statusOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Notes -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('file')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or clinical notes">${escapeHTML(appt.notes || '')}</textarea>
-              </div>
-            </div>
-          </div>
-
-          <!-- Footer buttons -->
-          <div class="gcal-popup-footer" style="display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:14px;">
-            <button class="gcal-popup-more-btn" type="button" data-event-id="${escapeHTML(appt.id)}">Cancel</button>
-            <button class="gcal-popup-save-btn" type="submit">Save Changes</button>
-          </div>
-        </form>
-      </div>
-    </div>`;
-    }
-
-    /* ═══════════════════════════════════════════════════════
-       FULL CALENDAR CONTAINER & VIEW CONTROLLER
-       ═══════════════════════════════════════════════════════ */
-
-    function calendarCard(viewMode = 'month', initialYear, initialMonth, initialDay) {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const day = now.getDate();
-
-      const isMonthView = viewMode === 'month';
-      const monthName = MONTH_NAMES[month];
-      const dateObj = new Date(year, month, day);
-      const dayName = DAY_NAMES[dateObj.getDay()];
-
-      const titleText = isMonthView ? `${monthName} ${year}` : `${dayName}, ${day} ${monthName} ${year}`;
-      const dateVal = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-
-      return `
-    <section class="card cal-card" data-calendar-root data-cal-view-mode="${viewMode}" data-cal-year="${year}" data-cal-month="${month}" data-cal-day="${day}">
-      <header class="card__header gcal-header">
-        <div class="gcal-header-left">
-          <div class="gcal-brand-icon">
-            ${icon('calendar')}
-          </div>
-          <h2 class="gcal-title" data-calendar-title>${titleText}</h2>
-        </div>
-
-        <div class="gcal-header-right">
-          <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}" data-slot-time="10:00">
-            ${icon('plus')}
-            Book appointment
-          </button>
-
-          <button class="gcal-btn gcal-btn--secondary" type="button" data-calendar-today>Today</button>
-          
-          <div class="gcal-nav-group">
-            <button class="gcal-nav-btn" type="button" data-calendar-prev title="Previous">&lsaquo;</button>
-            <button class="gcal-nav-btn" type="button" data-calendar-next title="Next">&rsaquo;</button>
-          </div>
-
-          <div class="gcal-toggle-group">
-            <button class="gcal-toggle-btn ${isMonthView ? 'active' : ''}" type="button" data-cal-view="month">Month</button>
-            <button class="gcal-toggle-btn ${!isMonthView ? 'active' : ''}" type="button" data-cal-view="day">Day</button>
-          </div>
-        </div>
-      </header>
-
-      <div class="card__body gcal-body">
-        <div class="gcal-container" data-calendar-container>
-          ${isMonthView ? renderCalendarGrid(year, month, day) : renderDayView(year, month, day)}
-        </div>
-      </div>
-    </section>
-    <div id="cal-modal-container"></div>`;
-    }
-
-    function updateCalendarView(root, viewMode, year, month, day) {
-      if (!root) return;
-
-      const mode = viewMode || 'month';
-      const isMonthView = mode === 'month';
-      const monthName = MONTH_NAMES[month];
-      const dateObj = new Date(year, month, day);
-      const dayName = DAY_NAMES[dateObj.getDay()];
-
-      root.setAttribute('data-cal-view-mode', mode);
-      root.setAttribute('data-cal-year', String(year));
-      root.setAttribute('data-cal-month', String(month));
-      root.setAttribute('data-cal-day', String(day));
-
-      const titleEl = root.querySelector('[data-calendar-title]');
-      if (titleEl) {
-        titleEl.textContent = isMonthView ? `${monthName} ${year}` : `${dayName}, ${day} ${monthName} ${year}`;
-      }
-
-      root.querySelectorAll('[data-cal-view]').forEach(btn => {
-        if (btn.getAttribute('data-cal-view') === mode) {
-          btn.classList.add('active');
-        } else {
-          btn.classList.remove('active');
-        }
-      });
-
-      const container = root.querySelector('[data-calendar-container]');
-      if (container) {
-        container.innerHTML = isMonthView ? renderCalendarGrid(year, month, day) : renderDayView(year, month, day);
-      }
-    }
-
-    /**
-     * ui.js
-     * Small markup helpers shared by the page renderers in router.js and family.js.
-     */
-
-
-    const heading = (title, description, actions) => `<div class="page-heading"><div class="page-heading__copy"><h1>${title}</h1><p>${description}</p></div>${actions ? `<div class="page-heading__actions">${actions}</div>` : ''}</div>`;
-
-    const statCard = (label, value, glyph, color = 'blue') => `
-  <article class="stat-card stat-card--${color}">
-    ${glyph ? `<span class="stat-card__glyph">${icon(glyph)}</span>` : ''}
-    <div class="stat-card__text">
-      <span class="stat-card__label" title="${escapeHTML$1(label)}">${label}</span>
-      <div class="stat-card__number">${value}</div>
-    </div>
-  </article>
-`;
-
-    const field = (label, name, placeholder, type = 'text', hint = '', value = '', extra = '') => `<label class="field"><span class="field__label">${label}</span><input class="input" name="${name}" type="${type}" placeholder="${placeholder}" value="${escapeHTML$1(value)}" ${extra}>${hint ? `<span class="field__hint">${hint}</span>` : ''}</label>`;
-
-    function formatDateForInput(dateStr) {
-      if (!dateStr) return '';
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
-      const matchDMY = dateStr.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
-      if (matchDMY) {
-        const [_, d, m, y] = matchDMY;
-        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-      }
-      try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA'); } catch (e) { }
-      return '';
-    }
-
-    function getURLParam(key) {
-      let searchParams = new URLSearchParams(window.location.search);
-      let val = searchParams.get(key);
-      if (!val && window.location.hash.includes('?')) {
-        const hashQuery = window.location.hash.split('?')[1];
-        val = new URLSearchParams(hashQuery).get(key);
-      }
-      return val;
-    }
-
-    function getDynamicGreeting(who = String(getSession()?.displayName || '').trim().split(/\s+/)[0] || 'there') {
-      const hour = new Date().getHours();
-      return `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${escapeHTML$1(who)}`;
     }
 
     /* ═══════════════════════════════════════════════════════
@@ -39717,6 +38563,53 @@
     }
 
     /**
+     * ui.js
+     * Small markup helpers shared by the page renderers in router.js and family.js.
+     */
+
+
+    const heading = (title, description, actions) => `<div class="page-heading"><div class="page-heading__copy"><h1>${title}</h1><p>${description}</p></div>${actions ? `<div class="page-heading__actions">${actions}</div>` : ''}</div>`;
+
+    const statCard = (label, value, glyph, color = 'blue') => `
+  <article class="stat-card stat-card--${color}">
+    ${glyph ? `<span class="stat-card__glyph">${icon(glyph)}</span>` : ''}
+    <div class="stat-card__text">
+      <span class="stat-card__label" title="${escapeHTML$1(label)}">${label}</span>
+      <div class="stat-card__number">${value}</div>
+    </div>
+  </article>
+`;
+
+    const field = (label, name, placeholder, type = 'text', hint = '', value = '', extra = '') => `<label class="field"><span class="field__label">${label}</span><input class="input" name="${name}" type="${type}" placeholder="${placeholder}" value="${escapeHTML$1(value)}" ${extra}>${hint ? `<span class="field__hint">${hint}</span>` : ''}</label>`;
+
+    function formatDateForInput(dateStr) {
+      if (!dateStr) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+      const matchDMY = dateStr.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+      if (matchDMY) {
+        const [_, d, m, y] = matchDMY;
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      }
+      try { const d = new Date(dateStr); if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA'); } catch (e) { }
+      return '';
+    }
+
+    function getURLParam(key) {
+      let searchParams = new URLSearchParams(window.location.search);
+      let val = searchParams.get(key);
+      if (!val && window.location.hash.includes('?')) {
+        const hashQuery = window.location.hash.split('?')[1];
+        val = new URLSearchParams(hashQuery).get(key);
+      }
+      return val;
+    }
+
+    function getDynamicGreeting(who = String(getSession()?.displayName || '').trim().split(/\s+/)[0] || 'there') {
+      const hour = new Date().getHours();
+      return `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${escapeHTML$1(who)}`;
+    }
+
+    /**
      * clinicalSection.js
      * The "Clinical & Sheet Sync" part of a health profile: the checkup and blood
      * test form, and the history of every checkup and blood test. Shared by the
@@ -39753,6 +38646,7 @@
           ? `<span>${[
           item.temperature ? `${item.temperature}°F` : '',
           item.bp ? `BP ${item.bp}` : '',
+          family && item.height ? `${item.height}cm` : '',
           item.weight ? `${item.weight}kg` : '',
           item.pulse ? `${item.pulse}bpm` : '',
           item.spo2 ? `SpO2 ${item.spo2}%` : ''
@@ -39802,7 +38696,7 @@
           <div>
             <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
-            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
+            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             ${icon('check')}
@@ -39825,7 +38719,7 @@
           existingBlood: {},
           targetDate: todayLocal(),
           prefix: 'prof-',
-          person: { sex: child.gender || '', dob: child.dob || '' }
+          person: { sex: child.gender || '', dob: child.dob || '', relation: child.relation || '' }
         })}
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">
@@ -40246,7 +39140,7 @@
       return from;
     }
 
-    const STATUS_BADGE = {
+    const STATUS_BADGE$1 = {
       overdue: ['danger', 'Overdue'],
       due: ['warning', 'Due now'],
       upcoming: ['blue', 'Coming up'],
@@ -40257,7 +39151,7 @@
 
     function rowHTML(row, person) {
       const { dose, status } = row;
-      const [tone, text] = STATUS_BADGE[status];
+      const [tone, text] = STATUS_BADGE$1[status];
       const id = escapeHTML$1(person.id);
       const mark = status === 'done' ? '' : `<button class="button button--sm" type="button" data-vax-given="${escapeHTML$1(dose.id)}" data-person-id="${id}">Mark as given</button>`;
       const cal = (status === 'upcoming' || status === 'later' || status === 'due')
@@ -40408,6 +39302,33 @@
     function activePartners() {
       return Object.values(PARTNERS).filter(p => p.enabled && p.url);
     }
+
+    /**
+     * conditions.js
+     * What a family is offered while typing a member's medical conditions and allergies, so
+     * "diabtes" is saved as "Diabetes". Anything else can still be typed.
+     *
+     * The conditions are the ones Indian health insurers ask about as pre-existing diseases,
+     * plus common long-term ones. No commas in a name: a comma separates one from the next.
+     */
+
+    const CONDITIONS = [
+      'Diabetes', 'Pre-diabetes', 'High blood pressure (hypertension)', 'High cholesterol',
+      'Thyroid disorder', 'Hypothyroidism (underactive thyroid)', 'Hyperthyroidism (overactive thyroid)', 'Asthma', 'COPD', 'Tuberculosis', 'Sleep apnoea',
+      'Heart disease', 'Heart attack in the past', 'Congenital heart disease', 'Heart valve disease', 'Stroke', 'Varicose veins',
+      'Epilepsy', 'Migraine', 'Parkinson’s disease', 'Alzheimer’s disease', 'Multiple sclerosis', 'Depression', 'Anxiety',
+      'Chronic kidney disease', 'Kidney stones', 'Chronic liver disease', 'Fatty liver', 'Hepatitis B', 'Hepatitis C', 'HIV / AIDS',
+      'Gallstones', 'Pancreatitis', 'Acidity (GERD)', 'Stomach ulcer', 'Crohn’s disease', 'Ulcerative colitis', 'Piles', 'Hernia',
+      'Arthritis', 'Rheumatoid arthritis', 'Osteoporosis', 'Slipped disc', 'Avascular necrosis', 'Gout', 'Cancer', 'Sarcoidosis',
+      'Anaemia', 'Thalassaemia', 'Sickle cell disease', 'Haemophilia', 'PCOS', 'Endometriosis', 'Fibroids', 'Enlarged prostate',
+      'Psoriasis', 'Eczema', 'Vitiligo', 'Hearing loss', 'Cataract', 'Glaucoma', 'Obesity'
+    ];
+
+    const ALLERGIES = [
+      'Penicillin', 'Amoxicillin', 'Sulfa drugs', 'Aspirin', 'Ibuprofen', 'Diclofenac', 'Paracetamol', 'Anaesthesia', 'Contrast dye', 'Iodine',
+      'Peanuts', 'Tree nuts', 'Milk', 'Eggs', 'Wheat (gluten)', 'Soya', 'Fish', 'Prawns and shellfish', 'Sesame', 'Mustard',
+      'Dust', 'Pollen', 'Mould', 'Pets', 'Insect stings', 'Latex', 'Nickel'
+    ];
 
     /**
      * family.js
@@ -40601,7 +39522,7 @@
           <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
             ${avatar$1(m.name, 48)}
             <div style="min-width:0;">
-              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML$1(m.name)}${icon('eye')}</a></h3>
+              <h3 style="font-size:16px; font-weight: 600; margin:0;"><a class="member-card__name" href="${pagePath('child-profile')}?id=${encodeURIComponent(m.id)}">${escapeHTML$1(m.name).replace(/\S+\s*$/, last => `<span>${last}${icon('eye')}</span>`)}</a></h3>
               <p style="font-size:12.5px; color:var(--color-text-muted); margin:2px 0 0;">${escapeHTML$1(memberSubtitle(m))}</p>
             </div>
             <div class="member-card__tools">
@@ -40739,6 +39660,9 @@
       const textarea = (label, name, placeholder) =>
         `<label class="field form-span-all"><span class="field__label">${label}</span><textarea class="textarea" name="${name}" placeholder="${placeholder}">${value(name)}</textarea></label>`;
 
+      const suggestList = (label, name, options, placeholder) =>
+        `<div class="field form-span-all"><label class="field__label" for="member-${name}">${label}</label>${suggestListHTML({ name, id: `member-${name}`, options, value: member?.[name] || '', placeholder })}</div>`;
+
       const cancelHref = member ? `${pagePath('child-profile')}?id=${encodeURIComponent(member.id)}` : pagePath('children');
       const title = member ? `Edit ${escapeHTML$1(member.name)}` : 'Add family member';
 
@@ -40758,8 +39682,8 @@
     </section>
     <section class="form-section"><div class="form-section__heading"><h2 class="card__title">Health</h2><p>Anything a doctor should know.</p></div>
       <div class="form-grid--two">
-        ${textarea('Medical conditions', 'medicalConditions', 'e.g. Diabetes, High blood pressure')}
-        ${textarea('Allergies', 'allergies', 'e.g. Penicillin, Peanuts')}
+        ${suggestList('Medical conditions', 'medicalConditions', CONDITIONS, 'Type or choose, e.g. Diabetes, Asthma')}
+        ${suggestList('Allergies', 'allergies', ALLERGIES, 'Type or choose, e.g. Penicillin, Peanuts')}
         ${textarea('Current medicines', 'medications', 'e.g. Metformin 500 mg twice a day')}
         ${textarea('Notes', 'notes', 'Anything else worth remembering')}
       </div>
@@ -40803,6 +39727,935 @@
     <section class="card"><div class="card__body">${emptyState('file', 'Add a family member first', 'Reports are kept per person, so start by adding someone.', addMemberButton())}</div></section>`;
       }
       return `${heading('Medical reports', 'Reports for everyone in your family, saved to your Google Drive.', actions)}${sections}${otherSection}`;
+    }
+
+    /**
+     * googleCalendar.js
+     * Google Calendar-grade interactive appointment management.
+     * Features full-width Month View with event chips, Day View timeline grid,
+     * view toggling, and interactive modal popup with Google Calendar sync.
+     */
+
+
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const DAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+    const APPOINTMENT_TYPES = [
+      ['Doctor visit', 'Doctor Visit'],
+      ['Follow-up', 'Follow-up'],
+      ['Dental checkup', 'Dental Checkup'],
+      ['Deworming', 'Deworming'],
+      ['Vaccination', 'Vaccination'],
+      ['Monthly checkup', 'Monthly Checkup'],
+      ['Oral checkup', 'Oral Checkup']
+    ];
+    /** What a family is offered: grown-ups too, and tests as well as visits. */
+    const FAMILY_APPOINTMENT_TYPES = [
+      'Doctor visit', 'Follow-up', 'Blood test', 'Scan / X-ray / MRI', 'Health checkup',
+      'Dental checkup', 'Eye checkup', 'Vaccination', 'Physiotherapy'
+    ].map(type => [type, type]);
+
+    /** The appointment type: a family can type its own, a children's home chooses from the list. */
+    function typeFieldHTML(type) {
+      if (isFamilySpace()) {
+        return comboboxHTML({ name: 'type', id: 'appointment-type', options: FAMILY_APPOINTMENT_TYPES, value: type, placeholder: 'Doctor visit, blood test…' });
+      }
+      return `<select class="select" name="type" id="appointment-type" required>
+              ${type ? '' : '<option value="">Choose a type</option>'}
+              ${APPOINTMENT_TYPES.map(([value, label]) => `<option value="${value}" ${value.toLowerCase() === (type || '').toLowerCase() ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>`;
+    }
+
+    const HOURLY_SLOTS = [
+      { label: '08:00 AM', value: '08:00' },
+      { label: '09:00 AM', value: '09:00' },
+      { label: '10:00 AM', value: '10:00' },
+      { label: '11:00 AM', value: '11:00' },
+      { label: '12:00 PM', value: '12:00' },
+      { label: '01:00 PM', value: '13:00' },
+      { label: '02:00 PM', value: '14:00' },
+      { label: '03:00 PM', value: '15:00' },
+      { label: '04:00 PM', value: '16:00' },
+      { label: '05:00 PM', value: '17:00' },
+      { label: '06:00 PM', value: '18:00' },
+      { label: '07:00 PM', value: '19:00' },
+      { label: '08:00 PM', value: '20:00' }
+    ];
+
+    const DOCTOR_SPECIALTIES = [
+      'General Pediatrics',
+      'Pediatric Dentistry / Dental',
+      'Ophthalmology / Eye Specialist',
+      'ENT (Ear, Nose, Throat)',
+      'Dermatology / Skin Care',
+      'Pediatric Orthopedics',
+      'Cardiology',
+      'Neurology',
+      'Nutrition & Dietetics',
+      'Child Psychology / Mental Health',
+      'General Physician',
+      'Other Speciality'
+    ];
+    const FAMILY_SPECIALTIES = [
+      'General Physician', 'Paediatrics (children)', 'Dentistry', 'Ophthalmology / Eye Specialist', 'ENT (Ear, Nose, Throat)',
+      'Dermatology / Skin Care', 'Orthopaedics (bones and joints)', 'Cardiology', 'Endocrinology (diabetes, thyroid)',
+      'Gastroenterology (stomach, liver)', 'Gynaecology', 'Neurology', 'Nutrition & Dietetics', 'Mental Health', 'Other Speciality'
+    ];
+
+    /** The specialities to choose from, with the one already saved whatever list it came from. */
+    function specialtyOptionsHTML(saved = '') {
+      const list = isFamilySpace() ? FAMILY_SPECIALTIES : DOCTOR_SPECIALTIES;
+      const chosen = list.find(s => s.toLowerCase() === saved.toLowerCase()) || saved;
+      return [...new Set([...list, chosen])].filter(Boolean)
+        .map(s => `<option value="${escapeHTML(s)}" ${s === chosen ? 'selected' : ''}>${escapeHTML(s)}</option>`).join('');
+    }
+
+    /**
+     * Build Google Calendar TEMPLATE URL for instant synchronization
+     */
+    function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChildrenList = []) {
+      const base = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
+
+      let titleStr = '';
+      let detailsStr = '';
+
+      if (isGroupPlan || appointment.isGroupPlan || appointment.childId === 'ALL' || appointment.childName === 'All Children') {
+        const list = allChildrenList && allChildrenList.length > 0 ? allChildrenList : getChildren();
+        const groupCount = list.length;
+        const titlePrefix = appointment.doctor ? `${appointment.doctor.trim()} — ` : '';
+        titleStr = `${titlePrefix}${term('everyone')} (${groupCount}) — ${appointment.type}`;
+
+        const childrenNames = list.map((c, i) => `  ${i + 1}. ${c.name} (ID: ${c.id || 'N/A'})`).join('\n');
+        detailsStr =
+          `GROUP APPOINTMENT: ${term('everyone')} — ${appointment.type}\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+          `Target: All Registered Children (${groupCount} Students)\n` +
+          `Doctor / Title: ${appointment.doctor || 'Routine Healthcare Session'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
+          `Date: ${appointment.date}\n` +
+          `⏰ Time: ${formatSingleDisplayTime(appointment.time || '10:00')}\n\n` +
+          `Children Included in this Plan (${groupCount}):\n${childrenNames}\n\n` +
+          `Notes: ${appointment.notes || 'No additional notes'}\n\n` +
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+          term('calendarFooter');
+      } else {
+        titleStr = `${appointment.childName} — ${appointment.type}${appointment.vaccineName ? ` (${appointment.vaccineName})` : ''}`;
+        detailsStr =
+          `Doctor: ${appointment.doctor || 'N/A'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
+          `${term('person')}: ${appointment.childName}\n` +
+          `Type: ${appointment.type}\n` +
+          (appointment.vaccineName ? `Vaccination: ${appointment.vaccineName}\n` : '') +
+          `Notes: ${appointment.notes || 'No notes'}\n\n` +
+          term('calendarFooter');
+      }
+
+      // A family's entry holds what was filled in, and nothing that says "N/A".
+      if (isFamilySpace()) {
+        const group = appointment.childId === 'ALL';
+        detailsStr = [
+          ['For', group ? allChildrenList.map(c => c.name).join(', ') : appointment.childName],
+          ['Title', appointment.doctor],
+          ['Clinic', appointment.clinicName],
+          ['Doctor', [appointment.doctorName, appointment.specialty].filter(Boolean).join(', ')],
+          ['Vaccine', appointment.vaccineName],
+          ['Notes', appointment.notes]
+        ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n') + `\n\n${term('calendarFooter')}`;
+      }
+      const place = isFamilySpace() && appointment.clinicName ? `&location=${encodeURIComponent(appointment.clinicName)}` : '';
+
+      const title = encodeURIComponent(titleStr);
+      const details = encodeURIComponent(detailsStr);
+
+      const dateStr = (appointment.date || todayLocal()).replace(/-/g, '');
+      let startTime = '100000';
+      let endTime = '110000';
+
+      if (appointment.time) {
+        const parsed = parseTime(appointment.time);
+        if (parsed) {
+          startTime = parsed.start;
+          endTime = parsed.end;
+        }
+      }
+
+      const dates = `${dateStr}T${startTime}/${dateStr}T${endTime}`;
+      return `${base}&text=${title}&dates=${dates}&details=${details}${place}&sf=true&output=xml`;
+    }
+
+    function parseHoursAndMinutes(timeStr) {
+      if (!timeStr) return { hours: 10, minutes: 0 };
+      const str = String(timeStr).trim();
+
+      // Try 12-hour format e.g. "11:30 AM", "11:30AM", "11:30 PM", "9:00 AM"
+      const match12 = str.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+      if (match12) {
+        let hours = parseInt(match12[1], 10);
+        const minutes = parseInt(match12[2], 10);
+        const ampm = match12[3] ? match12[3].toUpperCase() : null;
+        if (ampm === 'PM' && hours !== 12) hours += 12;
+        if (ampm === 'AM' && hours === 12) hours = 0;
+        return { hours: isNaN(hours) ? 10 : hours, minutes: isNaN(minutes) ? 0 : minutes };
+      }
+
+      const parts = str.split(':');
+      const hours = parseInt(parts[0], 10);
+      const minutes = parseInt(parts[1], 10);
+      return {
+        hours: isNaN(hours) ? 10 : hours,
+        minutes: isNaN(minutes) ? 0 : minutes
+      };
+    }
+
+    function formatSingleDisplayTime(timeStr) {
+      const { hours, minutes } = parseHoursAndMinutes(timeStr);
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const h12 = hours % 12 || 12;
+      const minStr = String(minutes).padStart(2, '0');
+      return `${h12}:${minStr} ${ampm}`;
+    }
+
+    function parseTime(timeStr) {
+      if (!timeStr) return null;
+      const { hours, minutes } = parseHoursAndMinutes(timeStr);
+      const sh = String(hours).padStart(2, '0');
+      const sm = String(minutes).padStart(2, '0');
+      const eh = String((hours + 1) % 24).padStart(2, '0');
+      return { start: `${sh}${sm}00`, end: `${eh}${sm}00` };
+    }
+
+    /** After a booking: Google Calendar only has the appointment once the person presses Save there. */
+    function toastBooked(title, text, toCalendar = true) {
+      if (isFamilySpace()) toast('Appointment saved', toCalendar ? 'For a reminder in Google Calendar too, press Save in the tab that just opened.' : text);
+      else toast(title, `${text} Google Calendar synced.`);
+    }
+
+    function bookAppointment(data) {
+      const appt = addAppointment({
+        childId: data.childId,
+        childName: data.childName,
+        type: data.type,
+        specialty: data.specialty || '',
+        vaccineName: data.vaccineName || '',
+        date: data.date,
+        time: data.time || '10:00',
+        doctor: data.doctor || '',
+        clinicName: data.clinicName || '',
+        doctorName: data.doctorName || '',
+        notes: data.notes || '',
+        ...(data.checkupKind ? { checkupKind: data.checkupKind } : {}),
+        status: 'Upcoming'
+      });
+
+      if (!data.isBulk) {
+        if (data.toCalendar) window.open(buildGoogleCalendarUrl(appt), '_blank');
+        toastBooked('Appointment Scheduled', isFamilySpace() ? `${data.childName}: ${data.type}, ${longWhen(appt.date, appt.time)}.` : `${data.childName} — ${data.type} on ${data.date}.`, data.toCalendar);
+      }
+      return appt;
+    }
+
+    function daysInMonth(year, month) {
+      return new Date(year, month + 1, 0).getDate();
+    }
+
+    function firstDayOfWeek(year, month) {
+      const d = new Date(year, month, 1).getDay();
+      return d === 0 ? 6 : d - 1; // Convert to Monday start
+    }
+
+    function typeColor(type) {
+      if (!type) return 'blue';
+      const t = type.toLowerCase();
+      if (t.includes('doctor') || t.includes('general') || t.includes('monthly')) return 'blue';
+      if (t.includes('follow') || t.includes('vaccin')) return 'green';
+      if (t.includes('dental') || t.includes('oral') || t.includes('eye')) return 'amber';
+      if (t.includes('deworm') || (isFamilySpace() && /test|scan/.test(t))) return 'violet';
+      return 'blue';
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /* ═══════════════════════════════════════════════════════
+       FULL-WIDTH GOOGLE CALENDAR MONTH GRID WITH EVENT CHIPS
+       ═══════════════════════════════════════════════════════ */
+
+    function renderCalendarGrid(year, month, selectedDay = null) {
+      const today = new Date();
+      const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+      const todayDate = today.getDate();
+      const totalDays = daysInMonth(year, month);
+      const startDay = firstDayOfWeek(year, month);
+
+      // Previous month trailing days
+      const prevMonthTotalDays = daysInMonth(year, month - 1);
+
+      const appointments = getAppointments();
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+      const apptsByDay = {};
+      appointments.forEach(a => {
+        if (a.date && a.date.startsWith(monthStr)) {
+          const day = parseInt(a.date.split('-')[2]);
+          if (!apptsByDay[day]) apptsByDay[day] = [];
+          apptsByDay[day].push(a);
+        }
+      });
+
+      // Header row for weekdays
+      let headerHTML = DAY_LABELS.map(d => `<div class="gcal-header-cell">${d}</div>`).join('');
+
+      let cellsHTML = '';
+
+      // Render trailing days from previous month
+      for (let i = startDay - 1; i >= 0; i--) {
+        const prevDayNum = prevMonthTotalDays - i;
+        cellsHTML += `
+      <div class="gcal-day-cell gcal-day-cell--outside">
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${prevDayNum}</span>
+        </div>
+      </div>`;
+      }
+
+      // Render current month days
+      for (let day = 1; day <= totalDays; day++) {
+        const isToday = isCurrentMonth && day === todayDate;
+        const isSelected = selectedDay === day;
+        const dayAppts = apptsByDay[day] || [];
+
+        // Build event chips inside the calendar day cell
+        let chipsHTML = '';
+        if (dayAppts.length > 0) {
+          const visible = dayAppts.slice(0, 2);
+          chipsHTML = visible.map(a => `
+        <div class="gcal-event-chip gcal-event-chip--${typeColor(a.type)}" data-event-id="${escapeHTML(a.id)}" title="${escapeHTML(a.childName)} - ${escapeHTML(a.type)}">
+          <span class="gcal-chip-time">${a.time || '10:00'}</span>
+          <span class="gcal-chip-title">${escapeHTML(a.childName)}</span>
+        </div>
+      `).join('');
+
+          if (dayAppts.length > 2) {
+            chipsHTML += `<div class="gcal-more-chip">+${dayAppts.length - 2} more</div>`;
+          }
+        }
+
+        cellsHTML += `
+      <div class="gcal-day-cell ${isToday ? 'gcal-day-cell--today' : ''} ${isSelected ? 'gcal-day-cell--selected' : ''}"
+        data-calendar-day="${day}" role="button" tabindex="0" title="Click to open Day schedule for ${day} ${MONTH_NAMES[month]}">
+        <div class="gcal-day-top">
+          <span class="gcal-day-num ${isToday ? 'gcal-day-num--today' : ''}">${day}</span>
+        </div>
+        <div class="gcal-day-chips">
+          ${chipsHTML}
+        </div>
+      </div>`;
+      }
+
+      // Render leading days for next month to complete grid row (total 35 or 42 cells)
+      const renderedCount = startDay + totalDays;
+      const totalGridCells = renderedCount > 35 ? 42 : 35;
+      const nextMonthDays = totalGridCells - renderedCount;
+
+      for (let day = 1; day <= nextMonthDays; day++) {
+        cellsHTML += `
+      <div class="gcal-day-cell gcal-day-cell--outside">
+        <div class="gcal-day-top">
+          <span class="gcal-day-num">${day}</span>
+        </div>
+      </div>`;
+      }
+
+      return `
+    <div class="gcal-month-wrap">
+      <div class="gcal-month-grid">
+        ${headerHTML}
+        ${cellsHTML}
+      </div>
+      <div class="gcal-legend-bar">
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--blue"></span> ${isFamilySpace() ? 'Doctor visit / Checkup' : 'Doctor Visit / Monthly'}</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--green"></span> Follow-up / Vaccine</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--amber"></span> ${isFamilySpace() ? 'Dental / Eye' : 'Dental / Oral'}</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--violet"></span> ${isFamilySpace() ? 'Tests and scans' : 'Deworming'}</span>
+      </div>
+    </div>`;
+    }
+
+    function computeAppointmentStatus(appt) {
+      if (!appt) return 'Upcoming';
+      if (appt.status && appt.status !== 'Upcoming' && appt.status !== 'Pending') {
+        return appt.status;
+      }
+      const todayStr = todayLocal();
+      if (appt.date < todayStr) {
+        return 'Completed';
+      }
+      if (appt.date === todayStr) {
+        const { hours } = parseHoursAndMinutes(appt.time || '10:00');
+        const currentHour = new Date().getHours();
+        if (hours < currentHour) {
+          return 'Completed';
+        }
+      }
+      return 'Upcoming';
+    }
+
+    /* ═══════════════════════════════════════════════════════
+       DAY VIEW HOURLY GRID (Google Calendar Style)
+       ═══════════════════════════════════════════════════════ */
+
+    function renderDayView(year, month, day) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+      const appointments = getAppointments().filter(a => a.date === dateStr);
+
+      const slotRows = HOURLY_SLOTS.map(slot => {
+        const slotHour = parseInt(slot.value.split(':')[0], 10);
+        const matchingAppts = appointments.filter(a => {
+          if (!a.time) return slot.value === '10:00';
+          const { hours } = parseHoursAndMinutes(a.time);
+          return hours === slotHour;
+        });
+
+        let slotContent = '';
+        if (matchingAppts.length > 0) {
+          slotContent = matchingAppts.map(a => {
+            const currentStatus = computeAppointmentStatus(a);
+            return `
+          <div class="gcal-event-card gcal-event-card--${typeColor(a.type)}" data-event-id="${escapeHTML(a.id)}">
+            <div class="gcal-event-card-main">
+              <div class="gcal-event-title-row">
+                <span class="gcal-event-name">${escapeHTML(a.childName)}</span>
+                <span class="gcal-event-dot">·</span>
+                <span class="gcal-event-detail-text">${escapeHTML(a.type)}${a.doctor ? ` (${escapeHTML(a.doctor)})` : ''}</span>
+              </div>
+              <div class="gcal-event-time-row">${formatSingleDisplayTime(a.time || slot.label)}</div>
+            </div>
+            <span class="gcal-status-pill gcal-status-pill--${currentStatus === 'Completed' ? 'done' : 'upcoming'}">${currentStatus}</span>
+          </div>`;
+          }).join('');
+        } else {
+          slotContent = `<div class="gcal-slot-hint">+ Add appointment at ${slot.label}</div>`;
+        }
+
+        return `
+      <div class="gcal-timeline-row" data-open-booking-modal data-slot-date="${dateStr}" data-slot-time="${slot.value}">
+        <div class="gcal-time-col">${slot.label}</div>
+        <div class="gcal-slot-col">${slotContent}</div>
+      </div>`;
+      }).join('');
+
+      return `
+    <div class="gcal-day-view">
+      <div class="gcal-timeline-grid">
+        ${slotRows}
+      </div>
+    </div>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════
+       APPOINTMENT DIALOGS: book, details, edit, checkup
+       ═══════════════════════════════════════════════════════ */
+
+    /** More people than this are chosen from a list instead of tapped. */
+    const MAX_PICKS = 8;
+
+    /** "Wednesday, 23 December 2026, 10:00 AM" */
+    function longWhen(date, time) {
+      const day = new Date(`${date}T00:00:00`);
+      if (isNaN(day)) return date || '';
+      return `${day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+) /, '$1, ')}${time ? `, ${formatSingleDisplayTime(time)}` : ''}`;
+    }
+
+    /** The line under the date and time of the form: the day in words, and what happens when it has passed. */
+    function whenHint(date, time) {
+      if (!date) return '';
+      return `${longWhen(date, time)}${computeAppointmentStatus({ date, time }) === 'Completed' ? '. This has passed, so it is saved as completed.' : ''}`;
+    }
+
+    /** Clinics or doctors named before, the latest first, offered while typing. */
+    function usedBefore(key) {
+      const all = [...getAppointments(), ...getGrowthRecords()].sort((a, b) => (b.updatedAt || b.timestamp || 0) - (a.updatedAt || a.timestamp || 0));
+      return [...new Set(all.map(r => (r[key] || '').trim()).filter(Boolean))].slice(0, 8);
+    }
+
+    function whoFieldHTML(chosen, withEveryone) {
+      const people = getChildren();
+      const family = isFamilySpace();
+      if (!family || people.length > MAX_PICKS) {
+        return `<label class="field" data-missing="${term('selectPerson')}.">
+        <span class="field__label">${family ? 'Who is it for?' : term('person')}</span>
+        <select class="select" name="childId" required>
+          <option value="">${term('selectPerson')}</option>
+          ${withEveryone ? `<option value="ALL">${term('everyone')} (${people.length})</option>` : ''}
+          ${people.map(p => `<option value="${escapeHTML(p.id)}" ${p.id === chosen ? 'selected' : ''}>${escapeHTML(p.name)}${family ? '' : ` (${escapeHTML(p.id)})`}</option>`).join('')}
+        </select>
+      </label>`;
+      }
+      if (people.length === 1) chosen = people[0].id;
+      const pick = (id, name, mark) => `<label class="person-pick"><input type="radio" name="childId" value="${escapeHTML(id)}" required ${id === chosen ? 'checked' : ''}><span><i class="table-avatar" aria-hidden="true">${mark}</i>${escapeHTML(name)}</span></label>`;
+      return `<fieldset class="person-picks" data-missing="Choose who it is for.">
+      <legend class="field__label">Who is it for?</legend>
+      <div class="person-picks__row">
+        ${people.map(p => pick(p.id, p.name, escapeHTML(initials(p.name)))).join('')}
+        ${withEveryone && people.length > 1 ? pick('ALL', term('everyone'), icon('users')) : ''}
+      </div>
+    </fieldset>`;
+    }
+
+    /** The form to book an appointment, or to change one that is saved (it then has an id). */
+    function appointmentFormHTML(appt) {
+      const family = isFamilySpace();
+      const editing = Boolean(appt.id);
+      const value = key => escapeHTML(appt[key] || '');
+      const named = (key, label, placeholder) => `<label class="field">
+          <span class="field__label">${label}</span>
+          <input class="input" type="text" name="${key}" value="${value(key)}" placeholder="${placeholder}" autocomplete="off" list="used-${key}">
+          <datalist id="used-${key}">${usedBefore(key).map(v => `<option value="${escapeHTML(v)}"></option>`).join('')}</datalist>
+        </label>`;
+      const status = computeAppointmentStatus(appt);
+      return `
+    <form id="${editing ? 'cal-edit-appointment-form' : 'cal-booking-form'}" class="appt-form" novalidate>
+      ${editing ? `<input type="hidden" name="id" value="${value('id')}">` : ''}
+      ${whoFieldHTML(appt.childId, !editing)}
+      <div class="field" data-missing="Say what it is for.">
+        <label class="field__label" for="appointment-type">What is it for?</label>
+        ${typeFieldHTML(appt.type || '')}
+      </div>
+      <label class="field" data-vaccine-field ${/^vaccination$/i.test(appt.type || '') ? '' : 'hidden'}>
+        <span class="field__label">Which vaccine?</span>
+        <input class="input" type="text" name="vaccineName" value="${value('vaccineName')}" placeholder="e.g. MMR, second dose" autocomplete="off">
+      </label>
+      <div class="appt-form__pair">
+        <label class="field" data-missing="Choose a date."><span class="field__label">Date</span><input class="input" type="date" name="date" value="${value('date')}" required></label>
+        <label class="field" data-missing="Enter the full time."><span class="field__label">Time</span><input class="input" type="time" name="time" value="${escapeHTML(toInputTime(appt.time))}"></label>
+        <p class="field__hint" data-when-hint aria-live="polite">${escapeHTML(whenHint(appt.date, appt.time))}</p>
+      </div>
+      ${editing ? `<label class="field"><span class="field__label">Status</span><select class="select" name="status">${['Upcoming', 'Completed', 'Cancelled'].map(s => `<option ${s === status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : ''}
+      <div class="appt-form__pair">
+        ${named('clinicName', 'Clinic or hospital', 'Optional')}
+        ${named('doctorName', 'Doctor', 'Optional')}
+      </div>
+      <details class="appt-form__more" ${!family || appt.doctor || appt.specialty || appt.notes ? 'open' : ''}>
+        <summary>${icon('chevronDown')}Title, speciality and notes</summary>
+        <label class="field"><span class="field__label">Title</span><input class="input" type="text" name="doctor" value="${value('doctor')}" placeholder="${family ? 'e.g. Sugar follow-up' : 'Doctor or title'}" autocomplete="off"></label>
+        <label class="field"><span class="field__label">Doctor’s speciality</span><select class="select" name="specialty"><option value="">Not sure</option>${specialtyOptionsHTML(appt.specialty || '')}</select></label>
+        <label class="field"><span class="field__label">Notes</span><textarea class="textarea" name="notes" rows="3" placeholder="${family ? 'e.g. Come fasting, bring the last report' : 'Description or notes'}">${value('notes')}</textarea></label>
+      </details>
+      ${editing || !family ? '' : `<label class="checkbox appt-form__calendar"><input type="checkbox" name="toCalendar" checked><span>Add to Google Calendar too<small>It opens in a new tab. Press Save there to get a reminder.</small></span></label>`}
+    </form>`;
+    }
+
+    /** "11:30 AM" or "11:30" as a time field wants it. */
+    function toInputTime(time) {
+      if (!time) return '';
+      const { hours, minutes } = parseHoursAndMinutes(time);
+      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    }
+
+    const appointmentById = id => getAppointments().find(a => String(a.id) === String(id));
+
+    function openBookingDialog(date = todayLocal(), time) {
+      // No time picked in the calendar: ten o'clock, tomorrow when that has passed today.
+      if (!time && isFamilySpace() && date === todayLocal() && computeAppointmentStatus({ date, time: '10:00' }) === 'Completed') {
+        date = new Date(Date.now() + 864e5).toLocaleDateString('en-CA');
+      }
+      // A home mostly goes to the same clinic; a family is offered the ones it has used instead.
+      const visit = isFamilySpace() ? {} : getLastClinicDoctor();
+      modal({ title: 'Book appointment', body: appointmentFormHTML({ date, time: time || '10:00', ...visit }), confirmText: isFamilySpace() ? 'Book appointment' : 'Save', formId: 'cal-booking-form' });
+    }
+
+    function openEditAppointmentDialog(id) {
+      const appt = appointmentById(id);
+      if (!appt) return;
+      modal({ title: 'Edit appointment', body: appointmentFormHTML(appt), confirmText: 'Save changes', formId: 'cal-edit-appointment-form' });
+    }
+
+    const STATUS_BADGE = { Upcoming: 'badge--success', Completed: 'badge--neutral', Cancelled: 'badge--danger' };
+
+    function openAppointmentDialog(id) {
+      const appt = appointmentById(id);
+      if (!appt) return;
+      const family = isFamilySpace();
+      const status = computeAppointmentStatus(appt);
+      const key = escapeHTML(String(appt.id));
+      const link = (text, attribute) => `<button class="link-button" type="button" ${attribute}="${key}">${text}</button>`;
+      const recorded = Boolean(appt.childId) && getGrowthRecords(appt.childId).some(g => g.date === appt.date);
+      const rows = [
+        ['When', `${escapeHTML(longWhen(appt.date, appt.time || (family ? '' : '10:00')))}${link('Add to Google Calendar', 'data-sync-event-id')}`],
+        ['Clinic', escapeHTML(appt.clinicName)],
+        ['Doctor', escapeHTML([appt.doctorName || (family ? '' : appt.doctor), appt.specialty].filter(Boolean).join(', '))],
+        ['Vaccine', escapeHTML(appt.vaccineName)],
+        ['Notes', `<div class="appt-notes" data-appt-notes>
+        <p data-notes-text>${escapeHTML(appt.notes)}</p>${link(appt.notes ? 'Edit note' : 'Add a note', 'data-toggle-notes-edit')}
+        <div data-notes-edit hidden><textarea class="textarea" rows="3" aria-label="Notes">${escapeHTML(appt.notes)}</textarea><div class="appt-notes__actions"><button class="button button--sm" type="button" data-cancel-notes-edit>Cancel</button><button class="button button--primary button--sm" type="button" data-save-notes-inline="${key}">Save note</button></div></div>
+      </div>`],
+        // Values can be written down once the day has come.
+        ['Checkup', recorded || appt.date <= todayLocal() ? `<span>${recorded ? 'Saved for this day' : 'Nothing saved for this day'}</span>${link(recorded ? 'See or change values' : 'Add checkup values', 'data-open-clinical-modal')}` : '']
+      ];
+      modal({
+        title: appt.type || 'Appointment',
+        body: `
+      <div class="appt-person">
+        <span class="table-avatar" aria-hidden="true">${escapeHTML(initials(appt.childName || '?'))}</span>
+        <div><b>${escapeHTML(appt.childName)}</b>${family ? (appt.doctor ? `<span>${escapeHTML(appt.doctor)}</span>` : '') : `<span>${escapeHTML(appt.childId || '')}</span>`}</div>
+        <span class="badge ${STATUS_BADGE[status] || 'badge--neutral'}">${escapeHTML(status)}</span>
+      </div>
+      <dl class="appt-facts">${rows.filter(([, html]) => html).map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`,
+        closeText: 'Close',
+        confirmText: 'Edit',
+        onConfirm: () => { openEditAppointmentDialog(id); return false; },
+        aside: `<button class="button button--ghost button--delete" type="button" data-delete-event-id="${key}">${icon('trash')}Delete</button>`
+      });
+    }
+
+    /**
+     * Render Clinical Vitals & Blood Test Report Data Entry Modal
+     * Exactly matches the NGO Google Sheet Child Tab format:
+     * - Row 3: DATE, TEMP(F), B/P, WEIGHT, P/R, SPO2, COMPLAINT, PRESCRIPTION, EYE CHECK UP
+     * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
+     */
+    function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {}, visit = getLastClinicDoctor() } = {}) {
+      const dateVal = targetDate || todayLocal();
+      // A new checkup starts with the clinic and doctor of its appointment, or of last time; an existing one shows its own.
+      const { clinicName: clinicVal = '', doctorName: doctorVal = '' } = existingGrowth.id ? existingGrowth : visit;
+      const family = isFamilySpace();
+      return `
+    <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
+    <div class="clinical-section-card clinical-section-card--checkup">
+      <div class="clinical-section-header">
+        <div class="clinical-section-title">
+          <span>Checkup</span>
+        </div>
+      </div>
+
+      <div class="clinical-grid-3">
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-date">Date${family ? ' *' : ''}</label>
+          <input class="clinical-input" id="${prefix}checkup-date" type="date" name="checkup_date" value="${existingGrowth.date || dateVal}" required />
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-temp">Temperature</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-temp" type="text" name="temperature" placeholder="98.6" value="${escapeHTML(existingGrowth.temperature || existingGrowth.temp || '')}" />
+            <span class="clinical-input-unit">°F</span>
+          </div>
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-bp">Blood pressure</label>
+          <input class="clinical-input" id="${prefix}checkup-bp" type="text" name="bp" placeholder="110/70" value="${escapeHTML(existingGrowth.bp || existingGrowth.bloodPressure || '')}" />
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-weight">Weight</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-weight" type="number" step="0.1" name="weight" placeholder="32.5" value="${escapeHTML(existingGrowth.weight || '')}" />
+            <span class="clinical-input-unit">kg</span>
+          </div>
+        </div>
+
+        ${family && !isAdult(person) ? `<div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-height">Height</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-height" type="number" step="0.1" min="0" name="height" placeholder="140" value="${escapeHTML(existingGrowth.height || '')}" />
+            <span class="clinical-input-unit">cm</span>
+          </div>
+        </div>` : ''}
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-pulse">Pulse</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-pulse" type="number" name="pulse" placeholder="78" value="${escapeHTML(existingGrowth.pulse || existingGrowth.pulseRate || '')}" />
+            <span class="clinical-input-unit">bpm</span>
+          </div>
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-spo2">SpO₂</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-spo2" type="number" name="spo2" placeholder="99" value="${escapeHTML(existingGrowth.spo2 || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+        </div>
+
+        <div class="clinical-grid-full" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px 14px;">
+          <div class="clinical-field-group">
+            <label class="clinical-field-label" for="${prefix}checkup-clinic">Clinic name</label>
+            <input class="clinical-input" id="${prefix}checkup-clinic" type="text" name="clinicName" placeholder="Clinic or hospital visited" value="${escapeHTML(clinicVal)}" autocomplete="off" />
+          </div>
+          <div class="clinical-field-group">
+            <label class="clinical-field-label" for="${prefix}checkup-doctor">Doctor name</label>
+            <input class="clinical-input" id="${prefix}checkup-doctor" type="text" name="doctorName" placeholder="${term('doctorPlaceholder')}" value="${escapeHTML(doctorVal)}" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="clinical-field-group clinical-grid-full">
+          <label class="clinical-field-label" for="${prefix}checkup-eye">Eye check up</label>
+          <input class="clinical-input" id="${prefix}checkup-eye" type="text" name="eyeCheckup" placeholder="e.g. Normal 6/6, Clear vision" value="${escapeHTML(existingGrowth.eyeCheckup || existingGrowth.eyeRemarks || '')}" />
+        </div>
+
+        <div class="clinical-field-group clinical-grid-full">
+          <label class="clinical-field-label" for="${prefix}checkup-complaint">Complaint</label>
+          <textarea class="clinical-textarea" id="${prefix}checkup-complaint" name="complaint" rows="2" placeholder="Presenting complaint or symptoms...">${escapeHTML(existingGrowth.complaint || existingGrowth.symptoms || '')}</textarea>
+        </div>
+
+        <div class="clinical-field-group clinical-grid-full">
+          <label class="clinical-field-label" for="${prefix}checkup-prescription">Prescription</label>
+          <textarea class="clinical-textarea" id="${prefix}checkup-prescription" name="prescription" rows="2" placeholder="Prescription, medicines advised, treatment given...">${escapeHTML(existingGrowth.prescription || existingGrowth.medication || '')}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: BLOOD TEST REPORT -->
+    <div class="clinical-section-card clinical-section-card--blood">
+      <div class="clinical-section-header">
+        <div class="clinical-section-title">
+          <span>Blood test</span>
+        </div>
+      </div>
+
+      <div class="clinical-grid-4">
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-date">Date${family ? ' *' : ''}</label>
+          <input class="clinical-input" id="${prefix}blood-date" type="date" name="blood_date" value="${existingBlood.date || dateVal}" ${family ? 'required' : ''} />
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-hb">Haemoglobin</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-hb" type="text" name="hemoglobin" placeholder="13.2" value="${escapeHTML(existingBlood.hemoglobin || existingBlood.hb || '')}" />
+            <span class="clinical-input-unit">g/dL</span>
+          </div>
+          ${bloodCountLoincHTML('hemoglobin')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-wbc">WBC</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-wbc" type="text" name="wbc" placeholder="7500" value="${escapeHTML(existingBlood.wbc || '')}" />
+            <span class="clinical-input-unit">/cumm</span>
+          </div>
+          ${bloodCountLoincHTML('wbc')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-platelets">Platelets</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-platelets" type="text" name="platelets" placeholder="2.5" value="${escapeHTML(existingBlood.platelets || '')}" />
+            <span class="clinical-input-unit">Lakhs</span>
+          </div>
+          ${bloodCountLoincHTML('platelets')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-rbc">RBC</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-rbc" type="text" name="rbc" placeholder="4.5" value="${escapeHTML(existingBlood.rbc || '')}" />
+            <span class="clinical-input-unit">M/µL</span>
+          </div>
+          ${bloodCountLoincHTML('rbc')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-pcv">PCV</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-pcv" type="text" name="pcv" placeholder="38" value="${escapeHTML(existingBlood.pcv || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('pcv')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-neutrophil">Neutrophil</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-neutrophil" type="text" name="neutrophil" placeholder="62" value="${escapeHTML(existingBlood.neutrophil || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('neutrophil')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-lymphocytes">Lymphocytes</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-lymphocytes" type="text" name="lymphocytes" placeholder="30" value="${escapeHTML(existingBlood.lymphocytes || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('lymphocytes')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-eosinophils">Eosinophils</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-eosinophils" type="text" name="eosinophils" placeholder="4" value="${escapeHTML(existingBlood.eosinophils || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('eosinophils')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-monocytes">Monocytes</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-monocytes" type="text" name="monocytes" placeholder="3" value="${escapeHTML(existingBlood.monocytes || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('monocytes')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-basophils">Basophils</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}blood-basophils" type="text" name="basophils" placeholder="1" value="${escapeHTML(existingBlood.basophils || '')}" />
+            <span class="clinical-input-unit">%</span>
+          </div>
+          ${bloodCountLoincHTML('basophils')}
+        </div>
+
+        <div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}blood-platelets-adequacy">Platelets adequacy</label>
+          <input class="clinical-input" id="${prefix}blood-platelets-adequacy" type="text" name="plateletsAdequacy" placeholder="Adequate on smear" value="${escapeHTML(existingBlood.plateletsAdequacy || '')}" />
+        </div>
+
+        <div class="clinical-field-group" style="grid-column: span 2;">
+          <label class="clinical-field-label" for="${prefix}blood-rbc-morph">RBC morphology</label>
+          <input class="clinical-input" id="${prefix}blood-rbc-morph" type="text" name="rbcMorphology" placeholder="e.g. Normocytic Normochromic" value="${escapeHTML(existingBlood.rbcMorphology || '')}" />
+        </div>
+
+        <div class="clinical-field-group" style="grid-column: span 2;">
+          <label class="clinical-field-label" for="${prefix}blood-wbc-morph">WBC morphology</label>
+          <input class="clinical-input" id="${prefix}blood-wbc-morph" type="text" name="wbcMorphology" placeholder="e.g. Normal in number and morphology" value="${escapeHTML(existingBlood.wbcMorphology || '')}" />
+        </div>
+      </div>
+    </div>
+
+    ${labResultsSectionHTML({ prefix, rows: Array.isArray(existingBlood.labResults) ? existingBlood.labResults : [], person })}
+  `;
+    }
+
+    /** Sex, date of birth and relation of a person: which printed reference range applies, and whether height is asked. */
+    function personFor(childId) {
+      const person = childId ? getChildren().find(c => c.id === childId) : null;
+      return { sex: person?.gender || '', dob: person?.dob || '', relation: person?.relation || '' };
+    }
+
+    /** Checkup and blood test values: for an appointment, or for a person when there is none. */
+    function openCheckupDialog(eventId, childId, childName) {
+      const appt = eventId ? appointmentById(eventId) : null;
+      if (appt) childId = appt.childId;
+      if (!childId && !appt) return;
+      const name = appt?.childName || getChildren().find(c => c.id === childId)?.name || childName || 'Child';
+      const targetDate = appt?.date || todayLocal();
+      // What is already saved for this person on this day is changed, not added again.
+      const onDay = list => (childId && list(childId).find(r => r.date === targetDate)) || {};
+      const existingGrowth = onDay(getGrowthRecords);
+      const existingBlood = onDay(getHealthRecords);
+      const about = appt ? `${appt.type || 'Appointment'} on ${longWhen(appt.date)}` : longWhen(targetDate);
+      modal({
+        title: 'Checkup and blood test',
+        body: `
+      <form id="clinical-data-form">
+        <input type="hidden" name="appointmentId" value="${escapeHTML(String(appt?.id || ''))}">
+        <input type="hidden" name="childId" value="${escapeHTML(childId || '')}">
+        <input type="hidden" name="childName" value="${escapeHTML(name)}">
+        <input type="hidden" name="existingGrowthId" value="${escapeHTML(String(existingGrowth.id || ''))}">
+        <input type="hidden" name="existingBloodId" value="${escapeHTML(String(existingBlood.id || ''))}">
+        <p class="appt-lead"><b>${escapeHTML(name)}</b>, ${escapeHTML(about)}. Fill in only what you have.</p>
+        ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId), ...(appt?.clinicName || appt?.doctorName ? { visit: appt } : {}) })}
+      </form>`,
+        confirmText: 'Save',
+        formId: 'clinical-data-form',
+        wide: true
+      });
+    }
+
+    /* ═══════════════════════════════════════════════════════
+       FULL CALENDAR CONTAINER & VIEW CONTROLLER
+       ═══════════════════════════════════════════════════════ */
+
+    function calendarCard(viewMode = 'month', initialYear, initialMonth, initialDay) {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const day = now.getDate();
+
+      const isMonthView = viewMode === 'month';
+      const monthName = MONTH_NAMES[month];
+      const dateObj = new Date(year, month, day);
+      const dayName = DAY_NAMES[dateObj.getDay()];
+
+      const titleText = isMonthView ? `${monthName} ${year}` : `${dayName}, ${day} ${monthName} ${year}`;
+      const dateVal = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+      return `
+    <section class="card cal-card" data-calendar-root data-cal-view-mode="${viewMode}" data-cal-year="${year}" data-cal-month="${month}" data-cal-day="${day}">
+      <header class="card__header gcal-header">
+        <div class="gcal-header-left">
+          <div class="gcal-brand-icon">
+            ${icon('calendar')}
+          </div>
+          <h2 class="gcal-title" data-calendar-title>${titleText}</h2>
+        </div>
+
+        <div class="gcal-header-right">
+          <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}">
+            ${icon('plus')}
+            Book appointment
+          </button>
+
+          <button class="gcal-btn gcal-btn--secondary" type="button" data-calendar-today>Today</button>
+          
+          <div class="gcal-nav-group">
+            <button class="gcal-nav-btn" type="button" data-calendar-prev title="Previous">&lsaquo;</button>
+            <button class="gcal-nav-btn" type="button" data-calendar-next title="Next">&rsaquo;</button>
+          </div>
+
+          <div class="gcal-toggle-group">
+            <button class="gcal-toggle-btn ${isMonthView ? 'active' : ''}" type="button" data-cal-view="month">Month</button>
+            <button class="gcal-toggle-btn ${!isMonthView ? 'active' : ''}" type="button" data-cal-view="day">Day</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="card__body gcal-body">
+        <div class="gcal-container" data-calendar-container>
+          ${isMonthView ? renderCalendarGrid(year, month, day) : renderDayView(year, month, day)}
+        </div>
+      </div>
+    </section>`;
+    }
+
+    function updateCalendarView(root, viewMode, year, month, day) {
+      if (!root) return;
+
+      const mode = viewMode || 'month';
+      const isMonthView = mode === 'month';
+      const monthName = MONTH_NAMES[month];
+      const dateObj = new Date(year, month, day);
+      const dayName = DAY_NAMES[dateObj.getDay()];
+
+      root.setAttribute('data-cal-view-mode', mode);
+      root.setAttribute('data-cal-year', String(year));
+      root.setAttribute('data-cal-month', String(month));
+      root.setAttribute('data-cal-day', String(day));
+
+      const titleEl = root.querySelector('[data-calendar-title]');
+      if (titleEl) {
+        titleEl.textContent = isMonthView ? `${monthName} ${year}` : `${dayName}, ${day} ${monthName} ${year}`;
+      }
+
+      root.querySelectorAll('[data-cal-view]').forEach(btn => {
+        if (btn.getAttribute('data-cal-view') === mode) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      const container = root.querySelector('[data-calendar-container]');
+      if (container) {
+        container.innerHTML = isMonthView ? renderCalendarGrid(year, month, day) : renderDayView(year, month, day);
+      }
     }
 
     /**
@@ -41647,7 +41500,7 @@
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML$1(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon(family ? 'chevronLeft' : 'menu')}</button></div>
       <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
-      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(roleLabel())}</span></span></div></div>
+      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${family ? escapeHTML$1(initials(ngoName)) : userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML$1(ngoName)}</span><span class="workspace-user__role">${escapeHTML$1(roleLabel())}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
       <header class="topbar">
@@ -42677,7 +42530,10 @@
       const upcomingCount = appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming').length;
       const completedCount = appointments.filter(a => computeAppointmentStatus(a) === 'Completed').length;
 
-      // All appointments list sorted by date
+      // What is coming, soonest first, then what is past, latest first.
+      const when = a => `${a.date} ${a.time || ''}`;
+      const isUpcoming = a => computeAppointmentStatus(a) === 'Upcoming';
+      const byDate = [...appointments].sort((a, b) => isUpcoming(b) - isUpcoming(a) || when(a).localeCompare(when(b)) * (isUpcoming(a) ? 1 : -1));
       const allApptsHTML = appointments.length === 0
         ? `<div class="empty-state" style="padding:40px 16px; text-align:center;">
         
@@ -42698,10 +42554,9 @@
             </tr>
           </thead>
           <tbody>
-            ${appointments.map(a => {
+            ${byDate.map(a => {
               const currentStatus = computeAppointmentStatus(a);
               const isCompleted = currentStatus === 'Completed';
-              const typeClass = a.type?.toLowerCase().includes('doctor') ? 'blue' : a.type?.toLowerCase().includes('follow') ? 'green' : a.type?.toLowerCase().includes('dental') ? 'amber' : 'violet';
               const formattedTime = formatSingleDisplayTime(a.time || '10:00 AM');
               const dateObj = new Date(a.date + 'T00:00:00');
               const formattedDate = !isNaN(dateObj) ? dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : (a.date || '—');
@@ -42718,14 +42573,14 @@
                     </div>
                   </td>
                   <td>
-                    <span class="gcal-event-chip gcal-event-chip--${typeClass}" style="display:inline-flex; width:auto; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer;" data-event-id="${a.id}">
+                    <span class="gcal-event-chip gcal-event-chip--${typeColor(a.type)}" style="display:inline-flex; width:auto; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer;" data-event-id="${a.id}">
                       ${escapeHTML$1(a.type || 'General')}
                     </span>
                   </td>
                   <td>
                     <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text);">
                       ${icon('activity')}
-                      <span>${escapeHTML$1(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML$1(a.specialty)}</span>` : ''}</span>
+                      <span>${escapeHTML$1(a.doctor || [a.doctorName, a.clinicName].filter(Boolean).join(', ') || (isFamilySpace() ? 'Not given' : 'General Clinic'))}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML$1(a.specialty)}</span>` : ''}</span>
                     </div>
                   </td>
                   <td>
@@ -42743,7 +42598,7 @@
                         ${icon('eye')}
                         View
                       </button>
-                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
+                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="${isFamilySpace() ? 'Add to Google Calendar' : 'Sync Google Calendar'}" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
                         ${icon('calendar')}
                       </button>
                       <button class="button button--danger-outline button--sm" type="button" data-delete-event-id="${a.id}" title="Delete Appointment" style="padding:6px 8px; color:#d93025;">
@@ -42757,7 +42612,7 @@
         </table>
       </div>`;
 
-      return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${todayLocal()}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
+      return shell('appointments', `${heading('Appointments', isFamilySpace() ? 'Doctor visits and tests for the whole family.' : 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal>${icon('plus')}Book appointment</button>`)}
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
     ${statCard('Total', appointments.length.toLocaleString(), 'calendar', 'blue')}
     ${statCard('Upcoming', upcomingCount.toLocaleString(), 'clock', 'amber')}
@@ -42846,6 +42701,15 @@
         (a.doctor && a.doctor.toLowerCase().includes(term)) ||
         (a.notes && a.notes.toLowerCase().includes(term)) ||
         (a.date && a.date.includes(term))
+      );
+    }
+
+    /** A family's reports, found by name, person, kind or date; only once something is typed. */
+    function searchReports(query = '') {
+      const term = query.trim().toLowerCase();
+      if (!term || !isFamilySpace()) return [];
+      return getUploadedDocs().filter(d =>
+        [d.name, d.childName || d.child, d.docType || d.category, d.date, formatDate(d.date)].some(value => String(value || '').toLowerCase().includes(term))
       );
     }
 
@@ -42946,6 +42810,8 @@
         targetUrl: `${pagePath('appointments')}`
       }));
 
+      const reports = searchReports(query).map(d => ({ ...d, spotlightType: 'report', targetUrl: pagePath('documents') }));
+
       const alerts = searchAlerts(query).map(al => ({
         ...al,
         spotlightType: 'alert',
@@ -42968,11 +42834,11 @@
         alerts,
         commands,
         // A family's search has no tabs to find the rest under, so its one list leaves nothing out.
-        all: isFamilySpace() ? [...students, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
+        all: isFamilySpace() ? [...students, ...reports, ...appointments, ...alerts, ...commands] : [...students.slice(0, 5), ...appointments.slice(0, 3), ...commands.slice(0, 3), ...alerts.slice(0, 2)]
       };
     }
 
-    const FAMILY_GROUPS = { student: 'Family members', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
+    const FAMILY_GROUPS = { student: 'Family members', report: 'Medical reports', appointment: 'Appointments', alert: 'Reminders', command: 'Shortcuts' };
 
     /** A family's results: one list, with a heading where the kind of result changes. */
     function familyResultsHTML(items, activeIndex) {
@@ -42981,6 +42847,7 @@
         const kind = item.spotlightType;
         const [mark, title, detail] = {
           student: () => [initials(item.name), item.name, [item.relation, calculateAge(item.dob), item.blood && `Blood group ${item.blood}`]],
+          report: () => [icon('file'), item.name || 'Report', [item.childName || item.child, item.docType || item.category, item.date && formatDate(item.date)]],
           appointment: () => [icon('calendar'), item.type || 'Appointment', [item.childName, `${formatDate(item.date)}${item.time ? `, ${item.time}` : ''}`, item.doctor]],
           alert: () => [icon('bell'), item.childName || 'Reminder', [item.message]],
           command: () => [item.iconSvg, item.title, []]
@@ -43470,8 +43337,9 @@
         // Health baseline fields
         height: values.height ? String(values.height).replace(/[^0-9.]/g, '').trim() : '',
         weight: values.weight ? String(values.weight).replace(/[^0-9.]/g, '').trim() : '',
-        medicalConditions: values.medicalConditions || '',
-        allergies: values.allergies || '',
+        // Choosing from the list leaves ", " behind, ready for the next one.
+        medicalConditions: (values.medicalConditions || '').replace(/[\s,]+$/, ''),
+        allergies: (values.allergies || '').replace(/[\s,]+$/, ''),
         medications: values.medications || '',
         dentalRemarks: values.dentalRemarks || '',
         hygieneIndex: values.hygieneIndex || '',
@@ -44273,6 +44141,736 @@
     }
 
     /**
+     * imagePrep.js
+     * Makes a photographed report look like a scan before its text is recognised: evens out
+     * shadows, finds how far the page is turned, and takes out the ruled lines of a table
+     * (Tesseract reads a line beside a number as part of it, or gives up on the whole table).
+     * Works on plain greyscale arrays, one byte a pixel, so it can be tested without a browser.
+     */
+
+    /** Greyscale of canvas image data (RGBA). */
+    function toGray(rgba) {
+      const gray = new Uint8ClampedArray(rgba.length / 4);
+      for (let i = 0, p = 0; i < gray.length; i++, p += 4) gray[i] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+      return gray;
+    }
+
+    /** Each pixel averaged with its eight neighbours (the nearest ones counting more), against camera grain. */
+    function smooth(gray, width, height) {
+      const across = new Uint8ClampedArray(gray);
+      for (let i = 1; i < gray.length - 1; i++) across[i] = (gray[i - 1] + 2 * gray[i] + gray[i + 1]) / 4;
+      const out = new Uint8ClampedArray(across);
+      for (let i = width; i < gray.length - width; i++) out[i] = (across[i - width] + 2 * across[i] + across[i + width]) / 4;
+      return out;
+    }
+
+    /**
+     * A folded page has a dark line across it, through whatever is printed there. Along such a crease
+     * nearly everything is bare paper, only darker than the paper beside it. Brightened by as much,
+     * it is gone and the print on it stays. The page comes cut to its text and a margin: a fold runs
+     * on through the margin at both ends, the lines of a table end before it.
+     */
+    function brightenCreases(gray, width, height) {
+      const size = Math.max(width, height);
+      const side = Math.round(size / 130); // as far as its shadow reaches
+      const half = side >> 1;
+      const margin = Math.round(size / 125);
+      const nearest = [...Array(half + 1).keys()].flatMap(d => (d ? [-d, d] : [0]));
+      const out = gray.slice();
+      const pass = (count, length, step, across, strip) => {
+        const samples = new Uint8Array(24);
+        /** How bright this line of pixels is where nothing is printed; print covers less than three quarters of nearly every line. */
+        const paper = (from, stretch, line) => {
+          for (let k = 0; k < samples.length; k++) {
+            const i = from + Math.floor(k * stretch / samples.length);
+            samples[k] = gray[line(i) * across + i * step];
+          }
+          return samples.sort()[18];
+        };
+        const beside = (row, n) => [Math.max(...row.slice(n - side, n - half)), Math.max(...row.slice(n + half + 1, n + side + 1))];
+        const share = (row, n) => row[n] / Math.min(...beside(row, n));
+        const darkSpots = from => {
+          const row = Uint8Array.from({ length: count }, (_, n) => paper(from, margin, () => n));
+          return [...row.keys()].filter(n => n >= side && n < count - side && row[n] < 0.95 * Math.min(row[n - side], row[n + side])
+            && row[n] === Math.min(...row.subarray(n - half, n + half + 1)) && share(row, n) < 0.95).map(n => [n, share(row, n)]);
+        };
+        const strips = Math.ceil(length / strip);
+        const folds = [];
+        const starts = darkSpots(0);
+        const ends = starts.length ? darkSpots(length - margin) : [];
+        starts.forEach(([start, first]) => ends.forEach(([end, last]) => {
+          if (Math.abs(end - start) > length * 0.05) return;
+          const line = (i, d) => Math.max(0, Math.min(count - 1, Math.round(start + (end - start) * i / length) + d));
+          const rowAt = (b, reach, off) => {
+            const from = Math.max(0, Math.min(length - 4 * strip, Math.round((b - 1.5) * strip)));
+            return Array.from({ length: 2 * reach + 1 }, (_, k) => paper(from, 4 * strip, i => line(i, off + k - reach)));
+          };
+          // Between the two margins it may bend a little.
+          const bends = [];
+          let missed = 0;
+          let shares = 0;
+          for (let b = 0; b < strips; b++) {
+            const row = rowAt(b, side + half, 0);
+            const bend = nearest.find(d => share(row, side + half + d) < 0.93);
+            if (bend === undefined && ++missed > strips * 0.1) return;
+            bends.push(bend ?? bends[b - 1] ?? 0);
+            shares += share(row, side + half + bends[b]);
+          }
+          // Any spot in the margin of a grainy photo is a little darker; a fold is at least half as dark there as elsewhere.
+          const mean = shares / strips;
+          if (mean < 0.88 && Math.max(first, last) < (1 + mean) / 2) folds.push({ start, end, mean, bends, line, rowAt });
+        }));
+        // The darkest first; what then starts or ends beside one of them was the same fold, less well followed.
+        folds.sort((a, b) => a.mean - b.mean).filter((f, i) => !folds.slice(0, i).some(o => Math.abs(o.start - f.start) < 3 * side || Math.abs(o.end - f.end) < 3 * side)).forEach(({ bends, line, rowAt }) => {
+          bends.forEach((_, b) => {
+            const near = bends.slice(Math.max(0, b - 1), b + 2);
+            const off = Math.round(near.reduce((sum, d) => sum + d, 0) / near.length);
+            const row = rowAt(b, side, off);
+            const [left, right] = beside(row, side);
+            for (let d = -side; d <= side; d++) {
+              const dark = row[d + side] / (d < 0 ? left : right);
+              if (dark >= 1) continue;
+              for (let i = b * strip; i < Math.min(length, (b + 1) * strip); i++) out[line(i, off + d) * across + i * step] /= dark;
+            }
+          });
+        });
+      };
+      pass(width, height, width, 1, Math.round(size / 80));
+      pass(height, width, 1, width, Math.round(size / 40));
+      return out;
+    }
+
+    /**
+     * Paper to white, ink to black, whatever the light and however faint the print. Block by block,
+     * the paper is the bright end (ink covers little of it) and the ink the darkest part.
+     */
+    function evenLight(gray, width, height) {
+      const size = Math.max(8, Math.round(Math.max(width, height) / 110));
+      const cols = Math.ceil(width / size);
+      const rows = Math.ceil(height / size);
+      const paper = new Float32Array(cols * rows);
+      const ink = new Float32Array(cols * rows);
+      const grain = new Float32Array(cols * rows);
+      const counts = new Uint32Array(256);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          counts.fill(0);
+          let n = 0;
+          for (let y = r * size; y < Math.min(height, (r + 1) * size); y += 2) {
+            for (let x = c * size; x < Math.min(width, (c + 1) * size); x += 2) { counts[gray[y * width + x]]++; n++; }
+          }
+          let bright = 255;
+          for (let above = 0; bright > 0 && (above += counts[bright]) < n * 0.2; bright--);
+          let half = bright;
+          for (let above = 0; half > 0 && (above += counts[half]) < n * 0.3; half--);
+          let dark = 0;
+          for (let below = 0; dark < 255 && (below += counts[dark]) < n * 0.01; dark++);
+          paper[r * cols + c] = Math.max(bright, 12);
+          ink[r * cols + c] = dark;
+          grain[r * cols + c] = (bright - half) / Math.max(bright, 12);
+        }
+      }
+      const around = (map, i, share) => {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const near = [];
+        for (let y = Math.max(0, r - 1); y <= Math.min(rows - 1, r + 1); y++) for (let x = Math.max(0, c - 1); x <= Math.min(cols - 1, c + 1); x++) near.push(map[y * cols + x]);
+        near.sort((a, b) => a - b);
+        return near[Math.floor(near.length * share)];
+      };
+      // A block full of ink takes the paper of its neighbours, an empty one their ink.
+      // White begins below the paper by a few times its grain: lower, and thin print turns white
+      // too; higher, and the grain of a dim photo is left as dirt.
+      const white = paper.map((v, i) => around(paper, i, 0.6) * (1 - Math.min(0.13, Math.max(0.03, 4 * around(grain, i, 0.5)))));
+      const black = ink.map((v, i) => white[i] * Math.min(0.68, Math.max(0.4, around(ink, i, 0.2) / white[i])));
+      const out = new Uint8ClampedArray(gray.length);
+      for (let y = 0; y < height; y++) {
+        const fy = Math.min(Math.max(y / size - 0.5, 0), rows - 1);
+        const r0 = Math.floor(fy) * cols;
+        const r1 = Math.min(Math.floor(fy) + 1, rows - 1) * cols;
+        const down = fy - Math.floor(fy);
+        for (let x = 0; x < width; x++) {
+          const fx = Math.min(Math.max(x / size - 0.5, 0), cols - 1);
+          const c0 = Math.floor(fx);
+          const c1 = Math.min(c0 + 1, cols - 1);
+          const over = fx - c0;
+          const between = map => (map[r0 + c0] * (1 - over) + map[r0 + c1] * over) * (1 - down) + (map[r1 + c0] * (1 - over) + map[r1 + c1] * over) * down;
+          const w = between(white);
+          const k = between(black);
+          out[y * width + x] = (gray[y * width + x] - k) * 255 / (w - k);
+        }
+      }
+      return out;
+    }
+
+    const INK = 140;
+
+    /**
+     * The boxes [left, right, top, bottom] around pieces of ink the size of a letter.
+     * @param {Uint8ClampedArray} gray evened out, about 2,200 pixels on the long side
+     */
+    function letterBoxes(gray, width, height) {
+      const size = Math.max(width, height);
+      const seen = new Uint8Array(gray.length);
+      const stack = [];
+      const boxes = [];
+      for (let i = 0; i < gray.length; i++) {
+        if (seen[i] || gray[i] >= INK) continue;
+        seen[i] = 1;
+        stack.push(i);
+        let [left, right, top, bottom, area] = [width, 0, height, 0, 0];
+        while (stack.length) {
+          const k = stack.pop();
+          const x = k % width;
+          const y = (k - x) / width;
+          area++;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+          for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
+            for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+              const j = ny * width + nx;
+              if (!seen[j] && gray[j] < INK) { seen[j] = 1; stack.push(j); }
+            }
+          }
+        }
+        const longest = Math.max(right - left, bottom - top) + 1;
+        if (area >= 8 && longest >= size / 200 && longest <= size / 28) boxes.push([left, right, top, bottom]);
+      }
+      return boxes;
+    }
+
+    /** The slope, in degrees, along which most letters stand on shared lines. */
+    function lineSlope(feet, size) {
+      let best = { score: -1, angle: 0 };
+      const attempt = angle => {
+        const slope = Math.tan(angle * Math.PI / 180);
+        const rows = new Float64Array(size * 2);
+        feet.forEach(([x, y]) => { rows[Math.round(y - x * slope + size / 2)]++; });
+        let score = 0;
+        for (let i = 1; i < rows.length; i++) score += (rows[i] + rows[i - 1]) ** 2;
+        if (score > best.score) best = { score, angle };
+      };
+      for (let a = -10; a <= 10; a += 0.25) attempt(a);
+      const near = best.angle;
+      for (let a = near - 0.2; a <= near + 0.21; a += 0.05) attempt(a);
+      return best.angle;
+    }
+
+    /**
+     * How far the page is turned, in degrees clockwise: a tilt of up to 10, plus 90 when it lies
+     * on its side, which shows in the letters: upright, most are taller than wide. Upside down
+     * looks the same as upright here (see reportReader.js).
+     */
+    function pageAngle(boxes, width, height) {
+      const size = Math.max(width, height);
+      const wide = boxes.filter(([l, r, t, b]) => r - l + 1 > (b - t + 1) * 1.15).length;
+      const tall = boxes.filter(([l, r, t, b]) => b - t + 1 > (r - l + 1) * 1.15).length;
+      return wide > tall
+        ? 90 + lineSlope(boxes.map(([l, , t, b]) => [(t + b) / 2, width - 1 - l]), size)
+        : lineSlope(boxes.map(([l, r, , b]) => [(l + r) / 2, b]), size);
+    }
+
+    /**
+     * The part of the straightened page that holds text, so that the table the page lies on is not
+     * read: { left, right, top, bottom } from the page's centre, as shares of its long side.
+     * A letter counts when two more stand close beside it; dirt and edges seldom do.
+     */
+    function textArea(boxes, width, height, degrees) {
+      const size = Math.max(width, height);
+      const cos = Math.cos(-degrees * Math.PI / 180);
+      const sin = Math.sin(-degrees * Math.PI / 180);
+      const letters = boxes.map(([l, r, t, b]) => {
+        const x = (l + r - width) / 2;
+        const y = (t + b - height) / 2;
+        return { x: x * cos - y * sin, y: x * sin + y * cos, h: Math.max(r - l, b - t) + 1 };
+      }).sort((a, b) => a.y - b.y);
+      const inLine = letters.filter((p, i) => {
+        let near = 0;
+        for (const step of [-1, 1]) {
+          for (let j = i + step; letters[j] && Math.abs(letters[j].y - p.y) < p.h * 0.6 && near < 2; j += step) {
+            if (Math.abs(letters[j].x - p.x) < p.h * 2) near++;
+          }
+        }
+        return near >= 2;
+      });
+      if (!inLine.length) return { left: -0.5, right: 0.5, top: -0.5, bottom: 0.5 };
+      const margin = 0.025;
+      return {
+        left: Math.min(...inLine.map(p => p.x)) / size - margin,
+        right: Math.max(...inLine.map(p => p.x)) / size + margin,
+        top: inLine[0].y / size - margin,
+        bottom: inLine[inLine.length - 1].y / size + margin
+      };
+    }
+
+    /** Lighter than this is paper, also at the soft edge of a line. */
+    const PAPER = 215;
+
+    /**
+     * Whiten the ruled lines of a table: straight, longer than any stroke of a letter, and thin all
+     * along (a row of letters whose feet nearly touch is thick wherever a letter stands).
+     */
+    function removeLines(gray, width, height) {
+      const long = Math.round(Math.max(width, height) / 50);
+      const thick = Math.max(4, Math.round(Math.max(width, height) / 320));
+      const out = gray.slice();
+      const pass = (count, length, step, across) => {
+        // How thick the ink is across the line here, or 0 on paper; the line may wander by a pixel.
+        const from = new Int32Array(length);
+        const to = new Int32Array(length);
+        const measure = (n, i) => {
+          const at = n * across + i * step;
+          let mid = 0;
+          if (gray[at - across] < gray[at + mid]) mid = -across;
+          if (gray[at + across] < gray[at + mid]) mid = across;
+          if (!(gray[at + mid] < PAPER - 25)) return 0;
+          let a = at + mid;
+          let b = at + mid;
+          let t = 1;
+          while (t <= thick && gray[a - across] < PAPER) { a -= across; t++; }
+          while (t <= thick && gray[b + across] < PAPER) { b += across; t++; }
+          from[i] = a;
+          to[i] = b;
+          return t;
+        };
+        for (let n = 1; n < count - 1; n++) {
+          let start = 0;
+          let thin = 0;
+          for (let i = 0; i <= length; i++) {
+            const t = i < length ? measure(n, i) : 0;
+            if (t) { if (t <= thick) thin++; else from[i] = -1; continue; }
+            if (i - start >= long && thin >= (i - start) * 0.85) {
+              let k = start;
+              while (from[k] < 0) k++;
+              for (; k < i; k++) {
+                // Where another line or a letter meets this one, only this line's own width goes.
+                if (from[k] < 0) { from[k] = from[k - 1] + step; to[k] = to[k - 1] + step; }
+                for (let j = from[k]; j <= to[k]; j += across) out[j] = 255;
+                if (gray[from[k] - across] >= PAPER) out[from[k] - across] = 255;
+                if (gray[to[k] + across] >= PAPER) out[to[k] + across] = 255;
+              }
+            }
+            start = i + 1;
+            thin = 0;
+          }
+        }
+      };
+      pass(height, width, 1, width);
+      pass(width, height, width, 1);
+      return out;
+    }
+
+    /** The separate pieces of ink in a word's box, with a small margin around it. */
+    function inkPieces({ gray, width, height }, box) {
+      const margin = 6;
+      const x0 = Math.max(0, box.x0 - margin);
+      const y0 = Math.max(0, box.y0 - margin);
+      const w = Math.min(width - 1, box.x1 + margin) - x0 + 1;
+      const h = Math.min(height - 1, box.y1 + margin) - y0 + 1;
+      const dark = k => gray[(y0 + Math.floor(k / w)) * width + x0 + (k % w)] < INK;
+      const seen = new Uint8Array(w * h);
+      const pieces = [];
+      for (let i = 0; i < seen.length; i++) {
+        if (seen[i] || !dark(i)) continue;
+        seen[i] = 1;
+        const stack = [i];
+        const p = { left: w, right: 0, top: h, bottom: 0, area: 0 };
+        while (stack.length) {
+          const k = stack.pop();
+          const x = k % w;
+          const y = (k - x) / w;
+          p.area++;
+          p.left = Math.min(p.left, x);
+          p.right = Math.max(p.right, x);
+          p.top = Math.min(p.top, y);
+          p.bottom = Math.max(p.bottom, y);
+          for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+            for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+              const j = ny * w + nx;
+              if (!seen[j] && dark(j)) { seen[j] = 1; stack.push(j); }
+            }
+          }
+        }
+        pieces.push({ left: x0 + p.left, right: x0 + p.right, top: y0 + p.top, bottom: y0 + p.bottom, area: p.area });
+      }
+      return pieces;
+    }
+
+    /**
+     * Two digits with a decimal point between them, seen or wiped out, are this many times the usual
+     * step apart, with this much white between them, in digit heights. Bold digits are only wider.
+     */
+    const POINT_GAP = 1.2;
+    const POINT_WHITE = 0.33;
+
+    /**
+     * The pieces of a number from left to right, and which of them are digits. count: how many digits
+     * touch in one, going by the step from one digit to the next.
+     */
+    function lineUp(inked, usual = 0.8) {
+      // Faint print breaks a digit into parts that stand above each other: one digit.
+      const pieces = inked.slice().sort((a, b) => a.left - b.left).reduce((all, p) => {
+        const last = all[all.length - 1];
+        if (last && Math.min(last.right, p.right) - Math.max(last.left, p.left) >= 0.5 * (Math.min(last.right - last.left, p.right - p.left) + 1)) {
+          last.right = Math.max(last.right, p.right);
+          last.top = Math.min(last.top, p.top);
+          last.bottom = Math.max(last.bottom, p.bottom);
+          last.area += p.area;
+        } else all.push({ ...p });
+        return all;
+      }, []);
+      const tall = Math.max(...inked.map(p => p.bottom - p.top + 1));
+      const digits = pieces.filter(p => p.bottom - p.top + 1 >= tall * 0.7);
+      digits.forEach(p => {
+        const [w, h] = [p.right - p.left + 1, p.bottom - p.top + 1];
+        p.count = w < h * 0.95 ? 1 : Math.round((w / h + 0.1) / usual);
+      });
+      return { pieces, tall, digits };
+    }
+
+    /** From the middle of a piece's last digit to the middle of the next one's first. */
+    const stepBetween = (a, b) => (b.left + (b.right - b.left) / (2 * (b.count || 1))) - (a.right - (a.right - a.left) / (2 * (a.count || 1)));
+
+    /** How far apart the digits of a number stand where nothing is between them, in digit heights. */
+    function digitSteps(inked) {
+      const { pieces, tall, digits } = lineUp(inked);
+      return pieces.slice(1).flatMap((p, i) => (digits.includes(p) && digits.includes(pieces[i]) ? stepBetween(pieces[i], p) / tall : []));
+    }
+
+    /**
+     * What the pieces of a printed number look like: "0" for a digit, "." for a decimal point,
+     * "," for a comma, "-" for a dash and "x" for anything else ("14.9" is "00.0"). Digits that
+     * touch count by their width. "_" is a gap where a point was, going by the usual step between
+     * two digits on this page (see digitSteps), but none is left to see.
+     */
+    function inkShape(inked, usual) {
+      const { pieces, tall, digits } = lineUp(inked, usual);
+      const top = Math.min(...inked.map(p => p.top));
+      const foot = Math.max(...digits.map(p => p.bottom));
+      const apart = (a, b) => stepBetween(a, b) > usual * tall * POINT_GAP && b.left - a.right > tall * POINT_WHITE;
+      let shape = '';
+      let last = null; // the digit just before, with nothing but specks after it
+      let speck = false;
+      pieces.forEach((p, i) => {
+        const pw = p.right - p.left + 1;
+        const ph = p.bottom - p.top + 1;
+        if (digits.includes(p)) {
+          if (last && apart(last, p)) shape += speck ? '.' : '_';
+          shape += '0'.repeat(p.count);
+          last = p;
+          speck = false;
+          return;
+        }
+        const onFoot = pw <= tall * 0.35 && ph <= tall * 0.42 && p.top > foot - tall * 0.4 && p.bottom >= foot - tall * 0.13;
+        if (p.area < tall * tall * 0.004) { // dust, or a point faded to a speck
+          speck = speck || onFoot;
+          return;
+        }
+        const [before, after] = [pieces[i - 1], pieces[i + 1]];
+        if (onFoot && !(digits.includes(before) && digits.includes(after))) return;
+        last = null;
+        // A point pushes the digits beside it apart; a broken-off part of a digit does not.
+        if (onFoot) shape += !apart(before, after) ? 'x' : p.bottom > foot + tall * 0.1 ? ',' : '.';
+        else shape += ph <= tall * 0.3 && p.top > top + tall * 0.25 && p.bottom < foot - tall * 0.13 ? '-' : 'x';
+      });
+      return shape;
+    }
+
+    const PICTURE = { width: 12, height: 18 };
+
+    /**
+     * A printed digit as a small picture, for comparing it with others by multiplying them: its ink
+     * stretched to 12 by 18, with the average taken out. Null when the box holds no digit.
+     */
+    function digitPicture({ gray, width, height }, box) {
+      const inside = (x, y) => x >= 0 && y >= 0 && x < width && y < height;
+      const ink = (x, y) => (inside(x, y) ? (255 - gray[y * width + x]) / 255 : 0);
+      let [left, right, top, bottom] = [Infinity, -1, Infinity, -1];
+      for (let y = box.y0; y <= box.y1; y++) {
+        for (let x = box.x0 - 1; x <= box.x1 + 1; x++) {
+          if (ink(x, y) < 0.35) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+      if (bottom - top < 6) return null;
+      const across = Math.max(right - left + 1, (bottom - top + 1) * 0.55); // a 1 stays thin
+      const start = (left + right - across) / 2;
+      const picture = new Float32Array(PICTURE.width * PICTURE.height);
+      for (let i = 0; i < picture.length * 9; i++) {
+        const [cell, part] = [Math.floor(i / 9), i % 9];
+        const x = start + (cell % PICTURE.width + (part % 3 + 0.5) / 3) * across / PICTURE.width;
+        const y = top + (Math.floor(cell / PICTURE.width) + (Math.floor(part / 3) + 0.5) / 3) * (bottom - top) / PICTURE.height;
+        picture[cell] += ink(Math.round(x), Math.round(y)) / 9;
+      }
+      const average = picture.reduce((a, b) => a + b) / picture.length;
+      const size = Math.hypot(...picture.map(v => v - average)) || 1;
+      return picture.map(v => (v - average) / size);
+    }
+
+    /**
+     * ocrWords.js
+     * Decides which words from OCR go into a report's text. OCR loses decimal points (14.9 read as
+     * 149) and garbles names that small print runs into, so numbers are held against the ink they
+     * were read from, and whatever stays doubtful is read a second time on its own (reportReader.js).
+     * A misread digit (8000 read as 2000) comes back the same every time, so each digit is also
+     * compared with the others on the page, which the same typeface printed.
+     * A number still in doubt becomes "?": a misread value is worse than a blank the person fills in.
+     * Pure functions: a page is { gray, width, height }, the image OCR read.
+     */
+
+
+    /** Least confidence in a word, and in the least sure digit of a number, set from tests on photographed reports. */
+    const SURE_WORD = 85;
+    const SURE_DIGIT = 95;
+    /** The digit's, when the ink cannot confirm the number. */
+    const SURE_LONE_DIGIT = 98;
+    /** The digit's, when two readings and the ink agree. */
+    const SURE_TWICE = 88;
+    /** A name read with less than this is read again. */
+    const SURE_NAME = 80;
+    /** Below this share of numbers agreeing with their ink, the print is too broken for the ink to count. */
+    const INK_AGREES = 0.85;
+    /** How alike (1 is the same) a digit and the page's digits of another kind are when it was misread, and by how much more than its own kind. */
+    const LOOKALIKE = 0.75;
+    const MORE_ALIKE = 0.15;
+
+    /** A value or a range, whose ink can be checked; and any other word made of digits (a date, "10^3"). */
+    const VALUE_WORD = /^[^a-z\d/:]*\d[\d.,]*(?:[-–—~]+\d[\d.,]*)?[^a-z\d/:]*[hl]?[^a-z\d/:]*$/i;
+    /** A number with nothing stuck to it but a bracket, a limit or a high/low mark: "2.8¢" is a 2.86 with its 6 misread. */
+    const BARE_NUMBER = /^[<>≤≥([]*\d[\d.,–—~-]*[)\]]*[HL*]*$/i;
+    // "B12" and "T3" are names; "l2.5" is a number with a misread 1.
+    const NUMBER_WORD = /^(?!.*[a-z]{2})(?![a-hj-km-z]).*\d/i;
+    /** Ink closer to a number than this many letter heights is part of it: "11" has a gap of 0.41, a space is at least 0.5. */
+    const TOUCHING = 0.45;
+    const GAP = 1.2; // a wider gap than this many letter heights starts a new column
+
+    const onlyDigits = text => text.replace(/\D/g, '');
+    const middle = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)];
+    /** The one most others are close to. */
+    const commonest = list => list.map(a => [list.filter(b => Math.abs(b - a) < a * 0.08).length, a]).sort((a, b) => b[0] - a[0])[0]?.[1];
+    const heightOf = w => w.bbox.y1 - w.bbox.y0;
+    const digitsOf = w => (w.symbols || []).filter(s => /\d/.test(s.text));
+    const surestDigit = w => Math.min(...digitsOf(w).map(s => s.confidence));
+
+    /**
+     * Takes the digits standing right beside a number into its box: OCR saw only part of it (324 read
+     * as 24 when a crease runs through the 3). Its ink then no longer agrees, and it is read again.
+     * Beyond a dash at its end stands another number: "17.0" and "-43.0".
+     */
+    function takeInCutOff(w, page) {
+      const height = heightOf(w);
+      const [endsLeft, endsRight] = [/^[-–—~]/.test(w.text), /[-–—~]$/.test(w.text)];
+      for (let grown = true; grown;) {
+        const { x0, x1, y0, y1 } = w.bbox;
+        const beside = inkPieces(page, { x0: x0 - height, x1: x1 + height, y0, y1 }).filter(p => {
+          const middle = (p.left + p.right) / 2;
+          const gap = middle < x0 && !endsLeft ? x0 - p.right : middle > x1 && !endsRight ? p.left - x1 : Infinity;
+          return gap < height * TOUCHING && p.bottom - p.top + 1 >= height * 0.75 && p.right - p.left < height;
+        });
+        grown = beside.length > 0;
+        if (grown) w.bbox = { ...w.bbox, x0: Math.min(x0, ...beside.map(p => p.left)), x1: Math.max(x1, ...beside.map(p => p.right)) };
+      }
+    }
+
+    /** Every printed line OCR found, as its words. */
+    function ocrLines(data) {
+      return (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || [])
+        .map(l => (l.words || []).filter(w => w.text && w.text.trim()))))
+        .filter(words => words.length);
+    }
+
+    /**
+     * The word's text when its ink agrees, with a lost decimal point put back, or "" when it does
+     * not. "_" in the ink is a gap where only the reading can say that a point stood.
+     */
+    function fromInk(text, gaps) {
+      const shape = text.replace(/\d/g, '0').replace(/[–—~]/g, '-').replace(/[^0.,-]/g, 'x');
+      // A high or low mark, "8.5 H", stands a gap away from its number and is as tall as a digit.
+      if (/[HL]$/i.test(text)) gaps = gaps.replace(/_0$/, 'x');
+      const ink = [...gaps].map((c, i) => (c === '_' && /[.,]/.test(shape[i]) ? shape[i] : c)).join('');
+      if (shape === ink) return text;
+      if (ink.replace(/\./g, '') !== shape.replace(/\./g, '') || ink.length < shape.length) return '';
+      let at = 0;
+      return [...ink].map(c => (c === '.' && text[at] !== '.' ? '.' : text[at++])).join('');
+    }
+
+    /**
+     * What each number's digits look like next to the page's other digits: looks is the number as
+     * those would have it ("8000" for a misread "2000"), plain is true when every digit clearly
+     * looks like what it was read as.
+     */
+    function compareDigits(numbers, page) {
+      const kinds = {};
+      const digits = numbers.flatMap(word => digitsOf(word).map(s => ({ word, kind: s.text, picture: digitPicture(page, s.bbox) })));
+      digits.filter(d => d.picture).forEach(({ kind, picture }) => {
+        const k = kinds[kind] = kinds[kind] || { count: 0, sum: new Float32Array(picture.length) };
+        k.count++;
+        picture.forEach((v, i) => { k.sum[i] += v; });
+      });
+      numbers.forEach(w => { w.looks = ''; w.plain = true; });
+      digits.forEach(({ word, kind, picture }) => {
+        const alike = Object.entries(kinds).map(([other, { count, sum }]) => {
+          const own = other === kind ? 1 : 0; // compared with the rest of its kind, not with itself
+          if (!picture || count - own < 2) return { other, score: -1 };
+          const rest = sum.map((v, i) => v - own * picture[i]);
+          return { other, score: rest.reduce((t, v, i) => t + v * picture[i], 0) / (Math.hypot(...rest) || 1) };
+        }).sort((a, b) => b.score - a.score);
+        const mine = alike.find(a => a.other === kind)?.score ?? -1;
+        const best = alike.find(a => a.other !== kind) || { score: -1 };
+        // -1: the page has too few digits of its kind to say.
+        word.looks += mine > -1 && best.score >= LOOKALIKE && best.score - mine >= MORE_ALIKE ? best.other : kind;
+        if (mine - best.score < 0.1) word.plain = false;
+      });
+    }
+
+    /**
+     * Sets each number's text from its reading and its ink, and marks the ones that can be trusted.
+     * Returns true when the print is so broken that other results will be missing altogether.
+     */
+    function checkNumbers(lines, page) {
+      const numbers = lines.flat().filter(w => NUMBER_WORD.test(w.text));
+      numbers.forEach(w => { w.number = true; w.sure = w.confidence >= SURE_WORD; });
+      const values = numbers.filter(w => VALUE_WORD.test(w.text));
+      values.forEach(w => takeInCutOff(w, page));
+      const inked = values.map(w => inkPieces(page, w.bbox));
+      const usual = commonest(inked.flatMap(digitSteps)) || 0.8;
+      values.forEach((w, i) => {
+        w.ink = inkShape(inked[i], usual);
+        w.fixed = fromInk(w.text, w.ink);
+      });
+      compareDigits(values, page);
+      const broken = values.filter(w => w.fixed).length < values.length * INK_AGREES;
+      values.forEach(w => {
+        w.broken = broken;
+        w.sure = w.looks === onlyDigits(w.text) && (!broken || w.plain)
+          && (w.fixed ? surestDigit(w) >= SURE_DIGIT : broken && w.sure && BARE_NUMBER.test(w.text) && surestDigit(w) >= SURE_LONE_DIGIT);
+        if (w.sure && w.fixed) w.text = w.fixed;
+      });
+      return broken;
+    }
+
+    /**
+     * What to read a second time: { words, box } for each doubtful number, and for each doubtful
+     * column of words on a line that has a number. The box holds only the line's own letters.
+     */
+    function doubts(lines, page) {
+      const sure = lines.flat().filter(w => w.sure).map(heightOf);
+      if (!sure.length) return [];
+      const height = middle(sure);
+      const found = [];
+      const add = words => {
+        const box = { x0: words[0].bbox.x0, x1: words[words.length - 1].bbox.x1, y0: Math.min(...words.map(w => w.bbox.y0)), y1: Math.max(...words.map(w => w.bbox.y1)) };
+        // Letters as tall as a digit stand on this line; the small print around it is lower.
+        const feet = inkPieces(page, box).filter(p => p.bottom - p.top + 1 >= height * 0.75 && p.bottom - p.top + 1 <= height * 1.4).map(p => p.bottom);
+        if (feet.length) {
+          const foot = middle(feet);
+          box.y0 = Math.round(foot - height * 1.2);
+          box.y1 = Math.round(foot + height * 0.35);
+        }
+        found.push({ words, box });
+      };
+      lines.filter(words => words.some(w => w.number)).forEach(words => {
+        let column = [];
+        const close = () => {
+          if (column.some(w => w.confidence < SURE_NAME || heightOf(w) > height * 1.5)) add(column);
+          column = [];
+        };
+        words.forEach((w, i) => {
+          if (w.number) { close(); if (!w.sure) add([w]); return; }
+          if (i && w.bbox.x0 - words[i - 1].bbox.x1 > height * GAP) close();
+          column.push(w);
+        });
+        close();
+      });
+      return found;
+    }
+
+    /** Takes over the second reading of a doubt where it is the better one. */
+    function settle({ words }, again) {
+      if (!again.length) return;
+      const [first, ...rest] = words;
+      const least = list => Math.min(...list.map(w => w.confidence));
+      if (first.number) {
+        const text = again.map(w => w.text).join('');
+        const digit = Math.min(...again.map(surestDigit));
+        if (first.ink === undefined) {
+          if (least(again) >= SURE_WORD) Object.assign(first, { text, sure: true });
+          return;
+        }
+        const digits = onlyDigits(text);
+        const agree = text === first.text;
+        // Which digits they are, the page's own digits decide.
+        if (digits === first.looks ? first.broken && agree && !first.plain : first.broken || digits.length === first.looks.length) return;
+        const fixed = fromInk(text, first.ink);
+        if (fixed && digit >= (agree ? SURE_TWICE : SURE_DIGIT)) Object.assign(first, { text: fixed, sure: true });
+        // No help from the ink: both readings are the same, or this one is what the page's digits said.
+        else if (first.broken && BARE_NUMBER.test(text) && digit >= SURE_DIGIT && (agree ? surestDigit(first) >= SURE_DIGIT : digits !== onlyDigits(first.text))) Object.assign(first, { text, sure: true });
+        return;
+      }
+      if (least(again) <= least(words)) return;
+      first.text = again.map(w => w.text).join(' ');
+      first.bbox = { ...first.bbox, x1: words[words.length - 1].bbox.x1 };
+      rest.forEach(w => { w.text = ''; });
+    }
+
+    /** Words in the names of tests, to put right the ones OCR misspelt. */
+    const NAME_WORDS = `
+  patient haemoglobin hemoglobin haematocrit hematocrit packed volume corpuscular platelet platelets
+  neutrophil neutrophils lymphocyte lymphocytes monocyte monocytes eosinophil eosinophils basophil basophils
+  leucocyte leucocytes leukocyte leukocytes erythrocyte erythrocytes sedimentation reticulocyte
+  glucose fasting random prandial sugar glycated glycosylated cholesterol triglyceride triglycerides lipoprotein
+  urea nitrogen uric acid creatinine creatine kinase bilirubin direct indirect total albumin globulin protein
+  alkaline phosphatase transferase transaminase aspartate alanine gamma glutamyl amylase lipase
+  sodium potassium chloride calcium phosphorus magnesium bicarbonate iron ferritin transferrin vitamin folate
+  thyroid stimulating hormone thyroxine triiodothyronine testosterone prolactin cortisol insulin homocysteine
+`.trim().split(/\s+/);
+
+    /** Short names and units, which have too few letters for that, as OCR misreads them time and again. */
+    const FIXES = [
+      [/\b[HI]{1,2}[bB8][A-Z]{0,2} ?[A4] ?[1lItT|]{1,2} ?[cC]\b/g, 'HbA1c'],
+      [/\b25[- ]?[O0]{1,2}H\b/g, '25-OH'],
+      [/^S[CGO][O0]T\b/i, 'SGOT'],
+      [/^S[CGO]PT\b/i, 'SGPT'],
+      [/^L[DO0](?:L\b|[TI][.,])/i, 'LDL'],
+      [/^H[DO0](?:L\b|[TI][.,])/i, 'HDL'],
+      [/^[RK][BE8]C\b/, 'RBC'],
+      [/^MC[I1lT|]{1,2}\b/, 'MCH'],
+      [/^\w{1,2}r[il1t]c acid\b/i, 'Uric Acid'],
+      // Units, each a word of its own after the number.
+      [/(?<=\s)m[a-z9] ?\/ ?(?!day)[da][a-z1|]{0,3}[.,]*(?=\s|$)/gi, 'mg/dL'],
+      [/(?<=\s)[ag9] ?\/ ?d[a-z1|]{0,2}[.,]*(?=\s|$)/gi, 'g/dL'],
+      [/(?<=\s)[uµp4][Il1][UIl1] ?\/ ?m[a-zL1|][.,]*(?=\s|$)/g, 'uIU/mL'],
+      [/(?<=\s)u ?\/ ?[ltim1|][.,]*(?=\s|$)/gi, 'U/L'],
+      [/(?<=\/ ?[a-z]{1,4})[.,]+(?=\s|$)/gi, ''],
+      // A dash between two numbers.
+      [/(?<=[\d?]) *[=~] *(?=[\d?])/g, ' - ']
+    ];
+
+    /**
+     * The lines as text: a wide gap between words becomes a run of spaces, keeping table columns
+     * apart, and a doubtful number becomes "?", which the value finder treats as unreadable.
+     */
+    function linesText(lines) {
+      return lines.map(all => {
+        const words = all.filter(w => w.text);
+        const height = middle(words.map(heightOf)) || 10;
+        let text = '';
+        let end = null;
+        words.forEach(w => {
+          if (end !== null) text += w.bbox.x0 - end > height * GAP ? '   ' : ' ';
+          text += w.number && !w.sure ? '?' : w.text;
+          end = w.bbox.x1;
+        });
+        return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), correctWords(text, NAME_WORDS));
+      }).join('\n');
+    }
+
+    /**
      * reportReader.js
      * Turns an uploaded report (PDF or photo) into text, in the browser, so the
      * report never leaves the device for this step.
@@ -44282,6 +44880,7 @@
      * served from this site (/vendor, see scripts/copy-vendor.mjs) and loaded only
      * when someone asks for a report to be read.
      */
+
 
     const PDFJS_URL = '/vendor/pdfjs/pdf.min.mjs';
     const PDFJS_WORKER_URL = '/vendor/pdfjs/pdf.worker.min.mjs';
@@ -44293,8 +44892,9 @@
       gzip: true
     };
 
-    /** Pages read from one PDF; lab reports are short, and OCR takes seconds a page. */
-    const MAX_PAGES = 6;
+    /** Pages read from one PDF, and how many of them may be scans: OCR takes seconds a page. */
+    const MAX_PAGES = 40;
+    const MAX_SCANNED_PAGES = 6;
 
     /** Fewer characters than this on a PDF page means it is a scan with no text to read. */
     const MIN_TEXT_PER_PAGE = 60;
@@ -44368,15 +44968,11 @@
         .join('\n');
     }
 
-    /**
-     * Numbers Tesseract recognised with less confidence than this are not used:
-     * a misread number (a lost decimal point, a 3 read as 8) is worse than a blank
-     * the person fills in. Set from tests on photographed reports.
-     */
-    const MIN_NUMBER_CONFIDENCE = 85;
-
     /** Photos less sharp than this are not read (see photoSharpness). */
     const MIN_SHARPNESS = 47;
+
+    /** Average confidence below which a page may be upside down; the right way up reads at 80 or more. */
+    const UPSIDE_DOWN_CONFIDENCE = 60;
 
     /**
      * Long side of the image handed to OCR. Enlarging phone photos to about this
@@ -44384,32 +44980,6 @@
      * 16.7-megapixel canvas limit of phone browsers.
      */
     const OCR_LONG_SIDE = 4400;
-
-    /**
-     * OCR output as printed lines. Words come with their position and confidence:
-     * a wide gap between words becomes a run of spaces, keeping table columns
-     * apart, and a number below the confidence floor becomes "?", which the value
-     * finder treats as unreadable.
-     */
-    function ocrLines(data, minConfidence = MIN_NUMBER_CONFIDENCE) {
-      const lines = [];
-      (data.blocks || []).forEach(block => (block.paragraphs || []).forEach(paragraph => (paragraph.lines || []).forEach(line => {
-        const words = (line.words || []).filter(w => w.text && w.text.trim());
-        if (!words.length) return;
-        const heights = words.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b);
-        const height = heights[Math.floor(heights.length / 2)] || 10;
-        let text = '';
-        let end = null;
-        words.forEach(w => {
-          const word = /\d/.test(w.text) && w.confidence < minConfidence ? '?' : w.text;
-          if (end !== null) text += w.bbox.x0 - end > height * 1.2 ? '   ' : ' ';
-          text += word;
-          end = w.bbox.x1;
-        });
-        lines.push(text);
-      })));
-      return lines.join('\n');
-    }
 
     /**
      * How sharp a photo is: the strength of the strongest edges (top 1% of the
@@ -44451,17 +45021,86 @@
       return taken ? sum / taken : 0;
     }
 
-    /** A canvas holding the image, enlarged when small and in greyscale: both help OCR. */
-    function preparedImage(bitmap) {
-      const scale = OCR_LONG_SIDE / Math.max(bitmap.width, bitmap.height);
+    const WHOLE = { left: -0.5, right: 0.5, top: -0.5, bottom: 0.5 };
+
+    /** The image on a canvas, turned back by this many degrees, enlarged to this long side and cut to the area. */
+    function drawn(bitmap, longSide, degrees = 0, area = null) {
+      const scale = longSide / Math.max(bitmap.width, bitmap.height);
+      const across = Math.abs(Math.round(degrees / 90)) % 2 ? bitmap.height : bitmap.width;
+      const down = bitmap.width + bitmap.height - across;
+      const clip = (at, side) => Math.round(Math.max(-side * scale / 2, Math.min(side * scale / 2, at * longSide)));
+      const [left, right] = [clip((area || WHOLE).left, across), clip((area || WHOLE).right, across)];
+      const [top, bottom] = [clip((area || WHOLE).top, down), clip((area || WHOLE).bottom, down)];
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
+      canvas.width = right - left;
+      canvas.height = bottom - top;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.imageSmoothingQuality = 'high';
-      ctx.filter = 'grayscale(1) contrast(1.15)';
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return canvas;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.translate(-left, -top);
+      ctx.rotate(-degrees * Math.PI / 180);
+      ctx.drawImage(bitmap, -bitmap.width * scale / 2, -bitmap.height * scale / 2, bitmap.width * scale, bitmap.height * scale);
+      return { canvas, ctx, image: ctx.getImageData(0, 0, canvas.width, canvas.height) };
+    }
+
+    /** How far the photographed page is turned, and where on it the text is, measured on a small copy. */
+    function layoutOf(bitmap) {
+      const { canvas: { width, height }, image } = drawn(bitmap, 2200);
+      const boxes = letterBoxes(evenLight(toGray(image.data), width, height), width, height);
+      const degrees = pageAngle(boxes, width, height);
+      return { degrees, area: textArea(boxes, width, height, degrees) };
+    }
+
+    /** The page as OCR reads it best (large, straight, evenly lit and without table lines), on a canvas and as greyscale. */
+    function preparedPage(bitmap, { degrees, area }) {
+      const { canvas, ctx, image } = drawn(bitmap, OCR_LONG_SIDE, degrees, area);
+      const { width, height } = canvas;
+      const gray = removeLines(evenLight(brightenCreases(smooth(toGray(image.data), width), width, height), width, height), width, height);
+      for (let i = 0, p = 0; i < gray.length; i++, p += 4) image.data[p] = image.data[p + 1] = image.data[p + 2] = gray[i];
+      ctx.putImageData(image, 0, 0);
+      return { canvas, gray, width, height };
+    }
+
+    const recognise = async (worker, canvas) => (await worker.recognize(canvas, {}, { text: true, blocks: true })).data;
+
+    /**
+     * Doubtful words again, each cut out of the page and set on a line of its own, away from the
+     * small print and table around it that spoilt the first reading.
+     */
+    async function secondLook(worker, page, found) {
+      const space = 40;
+      const strip = document.createElement('canvas');
+      strip.width = Math.max(...found.map(({ box }) => box.x1 - box.x0)) + 2 * space;
+      strip.height = found.reduce((y, d) => { d.y = y + space; return d.y + d.box.y1 - d.box.y0; }, 0) + space;
+      const ctx = strip.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, strip.width, strip.height);
+      found.forEach(({ box: { x0, x1, y0, y1 }, y }) => ctx.drawImage(page.canvas, x0, y0, x1 - x0, y1 - y0, space, y, x1 - x0, y1 - y0));
+      const lines = ocrLines(await recognise(worker, strip));
+      found.forEach(d => {
+        const height = d.box.y1 - d.box.y0;
+        settle(d, lines.filter(([w]) => Math.abs((w.bbox.y0 + w.bbox.y1) / 2 - d.y - height / 2) < height / 2).flat());
+      });
+    }
+
+    /** One page's text, and whether its print is too damaged for all of it to be read. */
+    async function readPage(worker, bitmap) {
+      const layout = layoutOf(bitmap);
+      let page = preparedPage(bitmap, layout);
+      let data = await recognise(worker, page.canvas);
+      // Hardly a word recognised: the page is upside down.
+      if (data.confidence < UPSIDE_DOWN_CONFIDENCE) {
+        const { degrees, area: { left, right, top, bottom } } = layout;
+        const turned = preparedPage(bitmap, { degrees: degrees + 180, area: { left: -right, right: -left, top: -bottom, bottom: -top } });
+        const other = await recognise(worker, turned.canvas);
+        if (other.confidence > data.confidence) [page, data] = [turned, other];
+      }
+      const lines = ocrLines(data);
+      const unclear = checkNumbers(lines, page);
+      const found = doubts(lines, page);
+      if (found.length) await secondLook(worker, page, found);
+      return { text: linesText(lines), unclear };
     }
 
     /** The error for a photo too blurred to read; the caller asks for a sharper one. */
@@ -44483,21 +45122,42 @@
       return worker;
     }
 
+    /** The text of these pages, how many of them were left out (blurred, or too many for a slow phone), and whether one was hard to read. */
     async function ocrImages(images, onProgress) {
       const worker = await createOcrWorker(onProgress);
+      const start = Date.now();
       try {
         const pages = [];
         for (let i = 0; i < images.length; i++) {
+          // A page begun after half the time might not finish, and would lose the pages before it.
+          if (i && Date.now() - start > READ_TIME_LIMIT_MS / 2) break;
           onProgress({ stage: 'ocr', page: i + 1, pages: images.length, progress: 0 });
           const bitmap = images[i] instanceof HTMLCanvasElement ? images[i] : await createImageBitmap(images[i]);
-          if (photoSharpness(bitmap) < MIN_SHARPNESS) throw tooBlurry();
-          const { data } = await worker.recognize(preparedImage(bitmap), {}, { text: true, blocks: true });
-          pages.push(ocrLines(data));
+          if (photoSharpness(bitmap) >= MIN_SHARPNESS) pages.push(await readPage(worker, bitmap));
         }
-        return pages.join('\n');
+        if (!pages.length) throw tooBlurry();
+        return { text: pages.map(p => p.text).join('\n'), skipped: images.length - pages.length, unclear: pages.some(p => p.unclear) };
       } finally {
         await worker.terminate().catch(() => {});
       }
+    }
+
+    /**
+     * True when none of a page's text shows: a scanner app laid its own reading, unchecked, behind
+     * the photo. Such a page is read here like any other scan.
+     */
+    async function textIsHidden(pdfjs, page) {
+      const { fnArray, argsArray } = await page.getOperatorList();
+      const { setTextRenderingMode, showText, save, restore } = pdfjs.OPS;
+      const INVISIBLE = 3;
+      const outer = [];
+      let mode = 0;
+      return !fnArray.some((fn, i) => {
+        if (fn === save) outer.push(mode);
+        if (fn === restore) mode = outer.pop() || 0;
+        if (fn === setTextRenderingMode) [mode] = argsArray[i];
+        return fn === showText && mode !== INVISIBLE;
+      });
     }
 
     async function readPdf(file, onProgress) {
@@ -44508,13 +45168,20 @@
         const count = Math.min(pdf.numPages, MAX_PAGES);
         const texts = [];
         const scanned = [];
+        let skipped = pdf.numPages - count;
+        let unclear = false;
+        let typed = false; // once a page's own text shows, the PDF is not a scanner app's
         for (let n = 1; n <= count; n++) {
           onProgress({ stage: 'pdf', page: n, pages: count });
           const page = await pdf.getPage(n);
           const content = await page.getTextContent();
           const text = pageLines(content.items);
-          if (text.replace(/\s/g, '').length >= MIN_TEXT_PER_PAGE) {
+          const hasText = text.replace(/\s/g, '').length >= MIN_TEXT_PER_PAGE;
+          typed = typed || (hasText && !(await textIsHidden(pdfjs, page)));
+          if (hasText && typed) {
             texts.push(text);
+          } else if (scanned.length === MAX_SCANNED_PAGES) {
+            skipped++;
           } else {
             const viewport = page.getViewport({ scale: 2.5 });
             const canvas = document.createElement('canvas');
@@ -44525,8 +45192,14 @@
             scanned.push(canvas);
           }
         }
-        if (scanned.length) texts.push(await ocrImages(scanned, onProgress));
-        return { text: texts.join('\n'), source: scanned.length ? (texts.length > 1 ? 'pdf+ocr' : 'ocr') : 'pdf' };
+        if (scanned.length) {
+          // A page without text in a digital report may be a cover or a picture: no reason to fail.
+          const ocr = await ocrImages(scanned, onProgress).catch(err => { if (texts.length) return { text: '', skipped: scanned.length }; throw err; });
+          texts.push(ocr.text);
+          skipped += ocr.skipped;
+          unclear = !!ocr.unclear;
+        }
+        return { text: texts.join('\n'), source: scanned.length ? (texts.length > 1 ? 'pdf+ocr' : 'ocr') : 'pdf', skipped, unclear };
       } finally {
         Promise.resolve().then(() => task.destroy()).catch(() => {});
       }
@@ -44536,7 +45209,8 @@
      * Read a report's text.
      * @param {File} file PDF, JPG or PNG
      * @param {(p: {stage: string, page?: number, pages?: number, progress?: number}) => void} [onProgress]
-     * @returns {Promise<{text: string, source: 'pdf'|'ocr'|'pdf+ocr'}>}
+     * @returns {Promise<{text: string, source: 'pdf'|'ocr'|'pdf+ocr', skipped: number, unclear: boolean}>}
+     *   skipped: pages not read; unclear: a photo so poor that results may be missing
      */
     async function readReportText(file, onProgress = () => {}) {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
@@ -44544,7 +45218,7 @@
       if (!isPdf && !isImage) throw new Error('Only PDF, JPG and PNG reports can be read.');
       const reading = isPdf
         ? readPdf(file, onProgress)
-        : ocrImages([file], onProgress).then(text => ({ text, source: 'ocr' }));
+        : ocrImages([file], onProgress).then(ocr => ({ ...ocr, source: 'ocr' }));
       // Never leave the person waiting: past this, the report is saved without values.
       let timer;
       const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Reading the report took too long')), READ_TIME_LIMIT_MS); });
@@ -44786,8 +45460,11 @@
      * single lost decimal point explains it, that is fixed; otherwise none of them
      * can be trusted and all are left blank.
      */
-    function checkDifferential(found, ocr) {
+    function checkDifferential(found, ocr, lines) {
       const keys = DIFFERENTIAL.filter(k => found[k]);
+      // One is on the report but could not be read ("?"): the others can only add up to too much.
+      const unread = lines.some(line => /\s\?(?=\s|$)/.test(line) && TESTS.some(t => DIFFERENTIAL.includes(t.key) && !found[t.key] && t.names.test(line)));
+      if (unread && keys.reduce((s, k) => s + found[k].value, 0) <= 101) return;
       if (keys.length < 3) {
         // From OCR, one or two values alone means the rest could not be read, and
         // they cannot be checked. A PDF's own text is exact; it only must not exceed 100.
@@ -44878,42 +45555,19 @@
       'mild', 'moderate', 'severe', 'predominantly', 'smear', 'parasites', 'hemoparasites', 'haemoparasites'
     ];
 
-    function editDistance(a, b) {
-      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-      for (let j = 1; j <= b.length; j++) d[0][j] = j;
-      for (let i = 1; i <= a.length; i++) {
-        for (let j = 1; j <= b.length; j++) {
-          d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-        }
-      }
-      return d[a.length][b.length];
-    }
-
-    /** Replace a long word one or two letters away from exactly one known smear word with that word. */
-    function correctSmearText(text) {
-      return text.replace(/[A-Za-z]{5,}/g, word => {
-        const lower = word.toLowerCase();
-        if (SMEAR_WORDS.includes(lower)) return word;
-        const close = SMEAR_WORDS.filter(w => Math.abs(w.length - lower.length) <= 2 && editDistance(w, lower) <= (lower.length >= 10 ? 2 : 1));
-        if (close.length !== 1) return word;
-        const fixed = close[0];
-        return word[0] === word[0].toUpperCase() ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
-      });
-    }
-
     function findSmear(lines, finding) {
       for (const line of lines) {
         const m = finding.names.exec(line);
         if (!m) continue;
         const text = line.slice(m.index + m[0].length).replace(/^[\s:\-–]+/, '').replace(/\s{2,}.*$/, '').trim().replace(/[.;,]+$/, '');
-        if (text && /[a-z]/i.test(text) && text.length <= 120 && !/^\d/.test(text)) return { value: correctSmearText(text), line };
+        if (text && /[a-z]/i.test(text) && text.length <= 120 && !/^\d/.test(text)) return { value: correctWords(text, SMEAR_WORDS), line };
       }
       return null;
     }
 
     const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 
-    function isoDate(y, mo, d) {
+    function isoDate$1(y, mo, d) {
       y = Number(y); mo = Number(mo); d = Number(d);
       if (y < 100) y += 2000;
       if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1990 && y <= 2100)) return null;
@@ -44928,10 +45582,10 @@
       let m;
       while ((m = re.exec(text))) {
         let iso = null;
-        if (m[1]) iso = isoDate(m[1], m[2], m[3]);
-        else if (m[4]) iso = isoDate(m[6], m[5], m[4]);
-        else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
-        else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
+        if (m[1]) iso = isoDate$1(m[1], m[2], m[3]);
+        else if (m[4]) iso = isoDate$1(m[6], m[5], m[4]);
+        else if (m[7]) iso = MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()] ? isoDate$1(m[9], MONTHS[m[8].slice(0, 4).toLowerCase()] || MONTHS[m[8].slice(0, 3).toLowerCase()], m[7]) : null;
+        else if (m[10]) iso = MONTHS[m[10].slice(0, 3).toLowerCase()] ? isoDate$1(m[12], MONTHS[m[10].slice(0, 3).toLowerCase()], m[11]) : null;
         if (iso) out.push(iso);
       }
       return out;
@@ -44989,7 +45643,7 @@
         const hit = findTest(lines, index);
         if (hit && !hit.recovered) indices[index.key] = hit.value;
       });
-      checkDifferential(found, ocr);
+      checkDifferential(found, ocr, lines);
       checkRedCellValues(found, indices);
 
       const values = {};
@@ -45007,15 +45661,159 @@
       return { values, found: Object.keys(values), date: findReportDate(lines), lines: sources, recovered };
     }
 
+    /** Which blood count value a printed test name is ('hemoglobin' for "Hb"), or ''. */
+    function bloodCountKey(name) {
+      const text = String(name || '');
+      const test = TESTS.find(t => t.names.test(text) && !(t.not && t.not.test(text)))
+        || SMEAR_FINDINGS.find(f => f.names.test(text));
+      return test ? test.key : '';
+    }
+
     /**
      * True when a printed test name is one of the blood count values this file
      * reads. The reader for other tests skips these, so a value this file left
      * blank as unsafe is never filled in another way.
      */
-    function isBloodCountName(name) {
-      const text = String(name || '');
-      return TESTS.some(t => t.names.test(text) && !(t.not && t.not.test(text)))
-        || SMEAR_FINDINGS.some(f => f.names.test(text));
+    const isBloodCountName = name => !!bloodCountKey(name);
+
+    /**
+     * reportPerson.js
+     * Who a lab report is for: the name, age, sex and (rarely) date of birth
+     * printed in its header, and which family member that is (US-ONB-605).
+     *
+     * Most Indian lab reports print age, not date of birth ("Age/Sex : 42 Y / M"),
+     * so a new member made from a report usually has an age only, and the person
+     * is asked for the date of birth. Nothing here saves anything: the upload
+     * dialog shows what was read and the person confirms each match.
+     */
+
+
+    const HONORIFIC = /^(?:mr|mrs|ms|miss|master|mstr|baby|b\/o|dr|smt|shri|sri|kum|kumari|km|md|mx)\.?\s+/i;
+
+    /** Words that end a name on the same line: the next label in the header. */
+    const NEXT_LABEL = /\s{2,}|\s+(?=(?:age|sex|gender|ref(?:erred)?\.?(?:\s+by)?|lab\s*no|uhid|reg(?:istration)?\.?\s*(?:no|id|date)?|sample|d\.?o\.?b|date|collected|received|reported|id\b|patient\s*id|mobile|phone|visit|client|centre|center|bill)\b\s*[:\-./])/i;
+
+    const NAME_LABEL = /(?:^|\s)(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient|name)\s*[:\-]\s*(.+)$/i;
+
+    function titleCase(text) {
+      return text.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+    }
+
+    /** A name as printed, cleaned; '' when it does not look like a person's name. */
+    function cleanName(raw) {
+      let name = String(raw || '').split(NEXT_LABEL)[0];
+      name = name.replace(/\(.*$/, '').replace(/[,;|]+.*$/, '').trim();
+      while (HONORIFIC.test(name)) name = name.replace(HONORIFIC, '');
+      name = name.replace(/\.+$/, '').replace(/\s+/g, ' ').trim();
+      if (!/^[\p{L}][\p{L} .'-]*$/u.test(name)) return '';
+      const words = name.split(' ').filter(Boolean);
+      if (words.length > 5 || name.replace(/[^\p{L}]/gu, '').length < 3 || name.length > 60) return '';
+      if (/^(?:self|na|n\/a|unknown|test|report|sample)$/i.test(name)) return '';
+      return name === name.toUpperCase() || name === name.toLowerCase() ? titleCase(name) : name;
+    }
+
+    function sexFrom(token) {
+      const t = String(token || '').trim().toLowerCase();
+      if (/^(?:m|male)\b/.test(t)) return 'Male';
+      if (/^(?:f|female)\b/.test(t)) return 'Female';
+      return '';
+    }
+
+    /** "12/03/1980", "12-03-1980", "1980-03-12" → "1980-03-12", or ''. */
+    function isoDate(text) {
+      let m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+      if (m) return valid(+m[1], +m[2], +m[3]);
+      m = /(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(text);
+      if (m) return valid(+m[3], +m[2], +m[1]);
+      return '';
+    }
+
+    function valid(y, mo, d) {
+      if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+      const date = new Date(Date.UTC(y, mo - 1, d));
+      if (date.getUTCDate() !== d || date > new Date()) return '';
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    /**
+     * Read the patient's details from a report's text. Only the top of the report
+     * is searched, where the header is.
+     * @param {string} text the report text, one printed line per line
+     * @returns {{name: string, age: number|null, sex: string, dob: string}}
+     */
+    function readPerson(text) {
+      const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\t/g, '  ').trim()).filter(Boolean).slice(0, 40);
+      const person = { name: '', age: null, sex: '', dob: '' };
+
+      for (const line of lines) {
+        if (!person.name) {
+          const m = NAME_LABEL.exec(line);
+          if (m && !/^(?:of|id|no)\b/i.test(m[1])) person.name = cleanName(m[1]);
+        }
+        if (person.age === null) {
+          // "Age/Sex : 42 Y / M", "Age : 42 Years", "Age/Gender: 42Y/Female", "(35Y/M)"
+          const m = /\bage\b[^:\d]{0,12}[:\-]?\s*(\d{1,3})\s*(?:y(?:ea)?r?s?|yrs?)?\b(?:\s*\d{1,2}\s*m(?:onths?)?)?(?:\s*[\/,]\s*(male|female|m|f)\b)?/i.exec(line)
+            || /\((\d{1,3})\s*y(?:rs?|ears?)?\s*\/\s*(male|female|m|f)\)/i.exec(line);
+          if (m && +m[1] > 0 && +m[1] < 120) {
+            person.age = +m[1];
+            if (!person.sex && m[2]) person.sex = sexFrom(m[2]);
+          }
+        }
+        if (!person.sex) {
+          const m = /\b(?:sex|gender)\b[^:]{0,6}[:\-]\s*(?:\d{1,3}\s*y\w*\s*\/\s*)?(male|female|m|f)\b/i.exec(line);
+          if (m) person.sex = sexFrom(m[1]);
+        }
+        if (!person.dob) {
+          const m = /\b(?:d\.?o\.?b\.?|date\s+of\s+birth|birth\s*date)\b\s*[:\-]?\s*(.{6,12})/i.exec(line);
+          if (m) person.dob = isoDate(m[1]);
+        }
+      }
+      return person;
+    }
+
+    /** A name reduced for comparing: lower case, no honorifics or punctuation. */
+    function nameKey(name) {
+      let n = String(name || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+      while (HONORIFIC.test(n + ' ') && HONORIFIC.exec(n + ' ')[0].trim() !== n) n = n.replace(HONORIFIC, '');
+      return n;
+    }
+
+    /**
+     * The family member a report belongs to, if any.
+     * 'exact': the same name. 'close': the same words in another order, or the
+     * same first name with one name a shorter form of the other ("Asha" and
+     * "Asha Pandya"), and only when one member fits. Anything less is no match,
+     * so the person chooses.
+     * @param {{name: string}} person from readPerson
+     * @param {Array<{id: string, name: string}>} members
+     * @returns {{member: object, how: 'exact'|'close'} | null}
+     */
+    function matchMember(person, members) {
+      const key = nameKey(person && person.name);
+      if (!key) return null;
+      const list = Array.isArray(members) ? members : [];
+      const exact = list.filter(m => nameKey(m.name) === key);
+      if (exact.length === 1) return { member: exact[0], how: 'exact' };
+      if (exact.length > 1) return null;
+
+      const words = key.split(' ');
+      const sorted = [...words].sort().join(' ');
+      const close = list.filter(m => {
+        const other = nameKey(m.name).split(' ').filter(Boolean);
+        if (!other.length) return false;
+        if ([...other].sort().join(' ') === sorted) return true;
+        if (other[0] !== words[0]) return false;
+        const [short, long] = other.length < words.length ? [other, words] : [words, other];
+        return short.length < long.length && short.every(w => long.includes(w));
+      });
+      return close.length === 1 ? { member: close[0], how: 'close' } : null;
+    }
+
+    /** The name printed on a report when it is not this person's, give or take two letters misread. */
+    function otherName(text, name) {
+      const person = readPerson(text);
+      if (!person.name || !name || matchMember(person, [{ id: '', name }])) return '';
+      return editDistance(nameKey(person.name), nameKey(name)) > 2 ? person.name : '';
     }
 
     /**
@@ -45032,6 +45830,9 @@
 
 
     const PREFILL_KEY = 'chm-report-prefill';
+
+    /** Shown where a result is on the report but could not be read (also in labResultsForm.js). */
+    const NOT_READ = 'Not read';
 
     /** Upload categories that hold blood test results. */
     function isBloodReportType(docType) {
@@ -45054,8 +45855,6 @@
       rbcMorphology: 'blood-rbc-morph',
       wbcMorphology: 'blood-wbc-morph'
     };
-
-    const FIELD_COUNT = Object.keys(FIELD_IDS).length;
 
     /** The choice shown in the upload dialogs when the category is a blood or lab report. */
     function readingChoiceHTML(docType) {
@@ -45156,6 +45955,8 @@
       });
     }
 
+    const NOT_CLEAR = 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.';
+
     /**
      * Read the report and keep the values for the person's blood test form.
      * Never throws.
@@ -45164,7 +45965,7 @@
     async function readReportForForm(file, { childId, childName, title, date: typedDate }) {
       const progress = progressWindow(file && file.name);
       try {
-        const { text, source } = await readReportText(file, p => progress.update(p));
+        const { text, source, skipped, unclear } = await readReportText(file, p => progress.update(p));
         const { values, found, date: printedDate, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
         // A family has already typed the day on the report.
         const date = typedDate || printedDate;
@@ -45176,16 +45977,23 @@
           skipName: isBloodCountName,
           skipLines: Object.values(lines)
         }));
-        if (!found.length && !labResults.length) {
-          return { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
+        if (!found.length && !labResults.some(r => r.value)) {
+          return labResults.length
+            ? { ok: false, title: 'The numbers in this file are not clear enough to read', message: NOT_CLEAR }
+            : { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
         }
-        sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
+        // Blood count values that are on the report but could not be read.
+        const unread = [...new Set(parseLabResults(text).filter(r => !r.value).map(r => bloodCountKey(r.name)))].filter(key => key && !(key in values));
+        sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, unread, skipped, unclear, otherName: otherName(text, childName), date, lines, source, at: Date.now() }));
         sessionStorage.setItem('chm_active_profile_tab', 'clinical');
         return { ok: true };
       } catch (err) {
         console.warn('[Report reading]', err);
         if (err && err.code === 'blurry') {
-          return { ok: false, title: 'This photo is too blurry to read', message: 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.' };
+          return { ok: false, title: 'This photo is not clear enough to read', message: NOT_CLEAR };
+        }
+        if (err && err.name === 'PasswordException') {
+          return { ok: false, title: 'This PDF is locked with a password', message: 'Open it with the password, choose Print, then “Save as PDF”, and upload that copy.' };
         }
         return { ok: false, title: 'This report could not be read', message: 'Try the lab’s PDF, or a clearer photo of each page.' };
       } finally {
@@ -45298,6 +46106,7 @@
           filled.push(input);
         } else {
           input.value = '';
+          if (pending.unread?.includes(key)) input.placeholder = NOT_READ;
         }
       });
       const dateInput = form.querySelector('#prof-blood-date');
@@ -45314,23 +46123,31 @@
       setLabRows(form, otherTests);
       const unmatched = otherTests.filter(r => !r.loinc).length;
       const toCheck = otherTests.filter(r => r.how === 'similar').length;
+      const others = otherTests.filter(r => r.value).length;
+      const unread = otherTests.length - others + (pending.unread || []).length;
 
+      const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
       const count = Object.keys(pending.values).length;
       const readParts = [
-        count ? `${count} of ${FIELD_COUNT} blood count values` : '',
-        otherTests.length ? `${otherTests.length} other test${otherTests.length === 1 ? '' : 's'}` : ''
+        count ? some(count, 'blood count value') : '',
+        others ? some(others, 'other test') : ''
       ].filter(Boolean).join(' and ');
-      const matchNote = [
-        unmatched ? `${unmatched} test${unmatched === 1 ? '' : 's'} could not be matched: use “Which test is this?”.` : '',
-        toCheck ? `${toCheck} match${toCheck === 1 ? '' : 'es'} marked “Check this match” need a look.` : ''
-      ].filter(Boolean).join(' ');
+      const notes = [
+        pending.otherName ? `The name on this report is ${pending.otherName}. Check that it is ${pending.childName}’s.` : '',
+        unread ? `${some(unread, 'result was', 'results were')} not clear enough to read. Look for “${NOT_READ}” and type ${unread === 1 ? 'it' : 'them'} in from the report.` : '',
+        pending.unclear ? 'This photo is hard to read, so some results may be missing. The original photo or the lab’s PDF reads better than a forwarded one.' : '',
+        pending.skipped ? `${some(pending.skipped, 'page was', 'pages were')} not read. Look there for more results.` : '',
+        unmatched ? `${some(unmatched, 'test')} could not be matched: use “Which test is this?”.` : '',
+        toCheck ? `${some(toCheck, 'match', 'matches')} marked “Check this match” need a look.` : ''
+      ].filter(Boolean);
       const banner = document.createElement('div');
       banner.className = 'report-read-banner';
       banner.setAttribute('role', 'status');
       banner.innerHTML = `
     <div>
       <b>${readParts} read from “${escapeHTML$1(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
-      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML$1(matchNote)} Nothing is saved until you press <b>Save</b>.</p>
+      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. Nothing is saved until you press <b>Save</b>.</p>
+      ${notes.length ? `<ul>${notes.map(n => `<li>${escapeHTML$1(n)}</li>`).join('')}</ul>` : ''}
     </div>
     <button type="button" class="button button--ghost button--sm" data-clear-report-read>Clear these values</button>`;
       const anchor = form.querySelector('#prof-edit-banner') || form.firstElementChild;
@@ -45338,6 +46155,7 @@
 
       const clearMarks = () => {
         form.querySelectorAll('.clinical-input--read').forEach(el => { el.classList.remove('clinical-input--read'); el.removeAttribute('title'); });
+        form.querySelectorAll(`[placeholder="${NOT_READ}"]`).forEach(el => { el.placeholder = ''; });
         banner.remove();
       };
       banner.querySelector('[data-clear-report-read]').addEventListener('click', () => {
@@ -46960,11 +47778,11 @@
       },
       {
         title: 'Book a visit',
-        text: 'Pick a date for a doctor visit or a test. It goes into your Google Calendar with a reminder.',
+        text: 'Pick a date for a doctor visit or a test. Save it in Google Calendar too if you want a reminder.',
         screen: win(`
       <div class="t4-cal"><b>December</b><div class="t4-grid">${Array.from({ length: 21 }, (_, i) => `<span class="${i === 11 ? 't4-day' : ''}">${i + 8}</span>`).join('')}</div></div>
       <div class="t4-chip">Dr. Mehta · 19 Dec, 10:30</div>
-      <span class="tour__toast t4-toast">Added to Google Calendar</span>`, 4)
+      <span class="tour__toast t4-toast">Appointment saved</span>`, 4)
       },
       {
         title: 'Follow the history',
@@ -47040,9 +47858,18 @@
      */
     function refreshPage() {
       if (!isSessionActive()) { window.location.reload(); return; }
-      drawPage(page, { animate: false, keepScroll: true }).then(enableColumnResize);
+      // The calendar stays on the month or day it was showing.
+      const calendar = () => document.querySelector('[data-calendar-root]');
+      const shown = calendar() && ['view-mode', 'year', 'month', 'day'].map(key => calendar().getAttribute(`data-cal-${key}`));
+      drawPage(page, { animate: false, keepScroll: true }).then(() => {
+        enableColumnResize();
+        if (shown && calendar()) updateCalendarView(calendar(), shown[0], ...shown.slice(1).map(Number));
+      });
     }
     window.addEventListener('ayusha:refresh-page', refreshPage);
+
+    /** What a family reads after a change: it names their Google Sheet only when Google is connected. */
+    const familySaved = text => `${text}${getSheetsConfig()?.connected ? ' Your Google Sheet updates too.' : ''}`;
 
     /** True once this tab holds the space's records, so a page can be drawn before syncing. */
     function hasLocalRecords() {
@@ -47066,7 +47893,7 @@
     function userIsBusy() {
       const el = document.activeElement;
       if (el && el.closest('#app') && el.matches('input, textarea, select, [contenteditable="true"]')) return true;
-      if (document.querySelector('#modal-root .modal, .gcal-popup-backdrop')) return true;
+      if (document.querySelector('#modal-root .modal')) return true;
       return !!document.querySelector('[data-profile-dropdown]:not([hidden]), [data-notif-dropdown]:not([hidden])');
     }
 
@@ -47391,7 +48218,7 @@
     });
 
     document.addEventListener('click', (event) => {
-      const target = event.target.closest('button, a, input[data-global-search], [data-close-sidebar], [data-topbar-back], [data-calendar-day], [data-open-booking-modal], [data-close-cal-modal], [data-toggle-cal-more], [data-open-child-sheet], [data-open-clinical-modal], [data-event-id], [data-delete-event-id], [data-edit-event-id], [data-sync-event-id], .modal-backdrop, .gcal-popup-backdrop');
+      const target = event.target.closest('button, a, input[data-global-search], [data-close-sidebar], [data-topbar-back], [data-calendar-day], [data-open-booking-modal], [data-open-child-sheet], [data-open-clinical-modal], [data-event-id], [data-delete-event-id], [data-sync-event-id], .modal-backdrop');
       if (!target) return;
 
       // Buttons in a hand-built modal that just close it (the link still navigates).
@@ -47564,106 +48391,36 @@
           onConfirm: () => {
             deleteAppointment(id);
             toast('Appointment Deleted', 'Appointment removed permanently from schedule.');
-
-            // 1. Remove popover modal if open
-            document.querySelector('#cal-booking-modal')?.remove();
-
-            // 2. Remove table row if deleted from data table
-            deleteBtn.closest('tr.gcal-appt-row')?.remove();
-
-            // 3. Remove all matching event chips and cards from DOM
-            document.querySelectorAll(`[data-event-id="${id}"]`).forEach(el => el.remove());
-
-            // 4. Refresh calendar grid view dynamically if present
-            const calRoot = document.querySelector('[data-calendar-root]');
-            if (calRoot) {
-              const mode = calRoot.getAttribute('data-cal-view-mode') || 'month';
-              const year = parseInt(calRoot.getAttribute('data-cal-year')) || new Date().getFullYear();
-              const month = parseInt(calRoot.getAttribute('data-cal-month')) || new Date().getMonth();
-              const day = parseInt(calRoot.getAttribute('data-cal-day')) || new Date().getDate();
-              updateCalendarView(calRoot, mode, year, month, day);
-            }
+            window.setTimeout(refreshPage, 250);
           }
         });
         return;
       }
 
-      const editBtn = target.closest('[data-edit-event-id]');
-      if (editBtn) {
-        const id = editBtn.getAttribute('data-edit-event-id');
-        const appt = getAppointments().find(a => String(a.id) === String(id));
-        if (appt) {
-          const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-          modalContainer.innerHTML = renderEditAppointmentModalMarkup(appt.id);
-        }
-        return;
-      }
-
       const clinicalBtn = target.closest('[data-open-clinical-modal]');
       if (clinicalBtn) {
-        const id = clinicalBtn.getAttribute('data-open-clinical-modal');
-        const childId = clinicalBtn.getAttribute('data-child-id');
-        const childName = clinicalBtn.getAttribute('data-child-name');
-        const appt = id ? getAppointments().find(a => String(a.id) === String(id)) : null;
-        const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-        if (appt) {
-          modalContainer.innerHTML = renderClinicalDataModalMarkup(appt.id);
-        } else if (childId) {
-          modalContainer.innerHTML = renderClinicalDataModalMarkup(null, childId, childName);
-        }
+        openCheckupDialog(clinicalBtn.dataset.openClinicalModal, clinicalBtn.dataset.childId, clinicalBtn.dataset.childName);
         return;
       }
 
-      const toggleNotesBtn = target.closest('[data-toggle-notes-edit]');
-      if (toggleNotesBtn) {
-        const id = toggleNotesBtn.getAttribute('data-toggle-notes-edit');
-        const viewEl = document.querySelector(`#notes-view-${id}`);
-        const editEl = document.querySelector(`#notes-edit-${id}`);
-        const inputEl = document.querySelector(`#notes-input-${id}`);
-        const btnEl = document.querySelector(`#notes-btn-${id}`);
-        if (viewEl && editEl) {
-          viewEl.style.display = 'none';
-          editEl.style.display = 'block';
-          if (btnEl) btnEl.style.display = 'none';
-          inputEl?.focus();
-        }
-        return;
-      }
-
-      const cancelNotesBtn = target.closest('[data-cancel-notes-edit]');
-      if (cancelNotesBtn) {
-        const id = cancelNotesBtn.getAttribute('data-cancel-notes-edit');
-        const viewEl = document.querySelector(`#notes-view-${id}`);
-        const editEl = document.querySelector(`#notes-edit-${id}`);
-        const btnEl = document.querySelector(`#notes-btn-${id}`);
-        if (viewEl && editEl) {
-          viewEl.style.display = 'block';
-          editEl.style.display = 'none';
-          if (btnEl) btnEl.style.display = 'inline-flex';
-        }
-        return;
-      }
-
-      const saveNotesBtn = target.closest('[data-save-notes-inline]');
-      if (saveNotesBtn) {
-        const id = saveNotesBtn.getAttribute('data-save-notes-inline');
-        const inputEl = document.querySelector(`#notes-input-${id}`);
-        const viewEl = document.querySelector(`#notes-view-${id}`);
-        const editEl = document.querySelector(`#notes-edit-${id}`);
-        const btnEl = document.querySelector(`#notes-btn-${id}`);
-        const newNotes = inputEl ? inputEl.value : '';
-
-        const appt = getAppointments().find(a => String(a.id) === String(id));
-        if (appt) {
-          appt.notes = newNotes;
+      const notesBox = target.closest('[data-appt-notes]');
+      if (notesBox) {
+        const text = notesBox.querySelector('[data-notes-text]');
+        const open = notesBox.querySelector('[data-toggle-notes-edit]');
+        const editor = notesBox.querySelector('[data-notes-edit]');
+        const input = editor.querySelector('textarea');
+        const show = editing => { text.hidden = open.hidden = editing; editor.hidden = !editing; (editing ? input : open).focus(); };
+        if (target === open) show(true);
+        if (target.matches('[data-cancel-notes-edit]')) { input.value = text.textContent; show(false); }
+        if (target.matches('[data-save-notes-inline]')) {
+          const appt = getAppointments().find(a => String(a.id) === target.dataset.saveNotesInline);
+          if (!appt) return;
+          appt.notes = input.value.trim();
           updateAppointment(appt);
-          if (viewEl) {
-            viewEl.textContent = newNotes || 'No specific clinical instructions provided.';
-            viewEl.style.display = 'block';
-          }
-          if (editEl) editEl.style.display = 'none';
-          if (btnEl) btnEl.style.display = 'inline-flex';
-          toast('Notes Saved', `Updated clinical notes for ${appt.childName}.`);
+          text.textContent = appt.notes;
+          open.textContent = appt.notes ? 'Edit note' : 'Add a note';
+          show(false);
+          toast('Note saved', `For ${appt.childName}'s appointment.`);
         }
         return;
       }
@@ -47685,19 +48442,14 @@
 
       const eventCard = target.closest('[data-event-id]');
       if (eventCard) {
-        const eventId = eventCard.getAttribute('data-event-id');
-        const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-        modalContainer.innerHTML = renderEventDetailsModalMarkup(eventId);
+        openAppointmentDialog(eventCard.dataset.eventId);
         return;
       }
 
       // ─── Open Booking Popup Modal (from any button or time slot row) ───
       const slotBtn = target.closest('[data-open-booking-modal]');
       if (slotBtn) {
-        const slotDate = slotBtn.getAttribute('data-slot-date') || todayLocal();
-        const slotTime = slotBtn.getAttribute('data-slot-time') || '10:00';
-        const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-        modalContainer.innerHTML = renderBookingModalMarkup(slotDate, slotTime);
+        openBookingDialog(slotBtn.dataset.slotDate, slotBtn.dataset.slotTime);
         return;
       }
 
@@ -47767,29 +48519,9 @@
 
 
 
-      // Modal Close Button or Overlay Backdrop Click
-      const isExplicitClose = target.closest('[data-close-cal-modal]');
-      const isDirectBackdrop = event.target && event.target.classList && (event.target.classList.contains('modal-backdrop') || event.target.classList.contains('gcal-popup-backdrop') || event.target.dataset.closeCalModalBg !== undefined);
-
-      if (isExplicitClose || isDirectBackdrop) {
-        const modalRoot = document.querySelector('#modal-root');
-        if (modalRoot) modalRoot.replaceChildren();
-        const calModal = document.querySelector('#cal-booking-modal');
-        if (calModal) calModal.remove();
-        return;
-      }
-
-      // "More options" toggle in calendar booking modal
-      if (target.closest('[data-toggle-cal-more]')) {
-        const notesRow = document.querySelector('.gcal-popup-row textarea[name="notes"]');
-        if (notesRow) {
-          const section = notesRow.closest('.gcal-popup-row');
-          if (section) {
-            const isHidden = section.style.display === 'none';
-            section.style.display = isHidden ? '' : 'none';
-            target.textContent = isHidden ? 'Fewer options' : 'More options';
-          }
-        }
+      // The backdrop of a hand-built dialog; modal() closes its own.
+      if (event.target.matches('.modal-backdrop')) {
+        closeModal();
         return;
       }
 
@@ -47996,7 +48728,7 @@
       }
 
       const uploadProfileBtn = target.closest('[data-upload-profile-doc]');
-      if (uploadProfileBtn) {
+      if (uploadProfileBtn && !askForGoogle()) {
         const childId = uploadProfileBtn.dataset.uploadProfileDoc;
         const childName = uploadProfileBtn.dataset.childName || 'Child';
 
@@ -48196,6 +48928,7 @@
               setVal('checkup-date', item.date);
               setVal('checkup-temp', item.temperature || item.temp);
               setVal('checkup-bp', item.bp || item.bloodPressure);
+              setVal('checkup-height', item.height);
               setVal('checkup-weight', item.weight);
               setVal('checkup-pulse', item.pulse || item.pulseRate);
               setVal('checkup-spo2', item.spo2);
@@ -48276,8 +49009,10 @@
         const id = deleteClinicalBtn.getAttribute('data-delete-clinical-item');
         const type = deleteClinicalBtn.getAttribute('data-clinical-type') || 'checkup';
         modal({
-          title: 'Delete Clinical Record?',
-          body: '<p>Are you sure you want to permanently delete this clinical record? This change will automatically sync to Google Sheets.</p>',
+          title: isFamilySpace() ? 'Delete this record?' : 'Delete Clinical Record?',
+          body: isFamilySpace()
+            ? '<p>This removes it from the history. It cannot be undone.</p>'
+            : '<p>Are you sure you want to permanently delete this clinical record? This change will automatically sync to Google Sheets.</p>',
           confirmText: 'Delete Record',
           confirmClass: 'button--danger',
           onConfirm: async () => {
@@ -48287,7 +49022,8 @@
               deleteHealthRecord(id);
             }
             await syncWithServer();
-            toast('Record Deleted', 'Clinical record deleted and syncing to Google Sheet.');
+            if (isFamilySpace()) toast('Deleted', familySaved('The record is removed.'));
+            else toast('Record Deleted', 'Clinical record deleted and syncing to Google Sheet.');
             sessionStorage.setItem('chm_active_profile_tab', 'clinical');
             if (renderCurrentPage) await renderCurrentPage();
           }
@@ -48409,7 +49145,7 @@
       }
 
       // Open Direct Document Upload Modal
-      if (target.closest('[data-open-upload-modal]')) {
+      if (target.closest('[data-open-upload-modal]') && !askForGoogle()) {
         const family = isFamilySpace();
         // A family's "Upload" buttons beside a person say who to preselect; a home's page has a filter.
         const { personId } = target.closest('[data-open-upload-modal]').dataset;
@@ -48489,14 +49225,16 @@
         const childName = targetDoc?.child || targetDoc?.childName || '';
 
         modal({
-          title: 'Delete Document?',
-          body: `Are you sure you want to remove <strong>${escapeHTML$1(docName)}</strong>${childName ? ` for ${escapeHTML$1(childName)}` : ''} from records?`,
-          confirmText: 'Delete',
+          title: isFamilySpace() ? 'Delete this report?' : 'Delete Document?',
+          body: isFamilySpace()
+            ? `<p><strong>${escapeHTML$1(docName)}</strong> will be removed from ${childName ? `${escapeHTML$1(childName)}’s` : 'your family’s'} records in Ayusha.${targetDoc?.driveFileId ? ' The file itself stays in your Google Drive.' : ''}</p>`
+            : `Are you sure you want to remove <strong>${escapeHTML$1(docName)}</strong>${childName ? ` for ${escapeHTML$1(childName)}` : ''} from records?`,
+          confirmText: isFamilySpace() ? 'Delete report' : 'Delete',
           confirmClass: 'button--danger',
           onConfirm: async () => {
             const identifier = (targetDoc && targetDoc.id) ? targetDoc.id : (docId || docIdx);
             deleteUploadedDoc(identifier);
-            toast('Document removed', `${docName} deleted from records.`);
+            toast(isFamilySpace() ? 'Report deleted' : 'Document removed', `${docName} deleted from records.`);
 
             // Visually remove the card from the UI immediately
             const card = deleteDocBtn.closest('article.document-card');
@@ -48628,23 +49366,30 @@
     }
 
     /**
-     * Save a family's report. It goes to Google Drive first and the record keeps
-     * only the Drive link, so a large PDF never has to fit in the tab's working
-     * copy. Only when Drive cannot take it is the file kept in the record, to be
-     * sent once Google is connected.
+     * Files live only in the space's own Google Drive, never in the app or the browser. Without Google,
+     * say so before a form is filled in or a report is read.
+     * @returns {boolean} true when Google is missing
      */
-    async function saveFamilyReport(file, { title, childName, childId = null, docType, date }, { reload = true, quiet = false } = {}) {
-      const say = (...args) => { if (!quiet) toast(...args); };
+    function askForGoogle() {
+      if (getSheetsConfig()?.connected !== false) return false;
+      const canConnect = isAdmin$1();
+      modal({
+        title: 'Connect Google first',
+        body: canConnect
+          ? '<p>Reports are kept in your own Google Drive, not in Ayusha. Connect your Google account once, then upload.</p>'
+          : '<p>Reports are kept in your family’s Google Drive. Ask the person who started this family space to connect Google in Settings.</p>',
+        confirmText: canConnect ? 'Connect Google' : 'OK',
+        onConfirm: () => { if (canConnect) window.location.href = `/api/google/connect?ngo=${encodeURIComponent(getNgoSlug())}`; }
+      });
+      return true;
+    }
+
+    /** Save a report in Google Drive; the record keeps only the link to it. */
+    async function saveFamilyReport(file, { title, childName, childId = null, docType, date }) {
       // Drive replaces a file of the same name in the person's folder. A home sends the same document again on purpose.
       if (isFamilySpace()) title = freeName(title, getUploadedDocs().filter(d => (d.childName || d.child) === childName).map(d => d.name));
-      // Files live only in the family's own Google Drive, never in the app or the browser.
-      if (getSheetsConfig()?.connected === false) {
-        say('Connect Google first', isFamilySpace() && !isAdmin$1()
-          ? 'Reports are kept in your family\'s Google Drive. Ask the person who started this family space to connect Google in Settings.'
-          : 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
-        return false;
-      }
-      say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
+      if (askForGoogle()) return;
+      toast('Uploading report...', 'Saving it to your Google Drive...', 'info');
       let driveRes = null;
       try {
         driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
@@ -48652,17 +49397,15 @@
         console.warn('[Drive Upload]', err);
       }
 
-      if (driveRes && driveRes.success && driveRes.driveUrl) {
-        const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
-        updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
-        logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-        say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
-      } else {
-        say('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
-        return false;
+      if (!driveRes?.success || !driveRes.driveUrl) {
+        toast('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
+        return;
       }
-      if (reload) window.setTimeout(reloadAfterUpload, 300);
-      return true;
+      const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
+      updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
+      logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
+      toast('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
+      window.setTimeout(reloadAfterUpload, 300);
     }
 
     // ─── Drag-and-Drop Row Reorder (Apple-style) ───
@@ -49033,22 +49776,32 @@
         window.setTimeout(refreshPage, 250);
       });
 
-      // Appointment form (legacy & calendar widget)
+      /** Says what is missing under the field itself. The browser's own bubble would cover the next field. */
+      const nothingMissing = (form) => {
+        form.querySelectorAll('.field__error').forEach(error => error.remove());
+        const missing = [...form.querySelectorAll('[data-missing]')].filter(field => field.querySelector(':invalid'));
+        missing.forEach(field => {
+          const input = field.querySelector(':invalid');
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', `missing-${input.name}`);
+          field.insertAdjacentHTML('beforeend', `<p class="field__error" id="missing-${input.name}">${escapeHTML$1(field.dataset.missing)}</p>`);
+        });
+        missing[0]?.querySelector(':invalid').focus();
+        return !missing.length;
+      };
+      const isVaccination = type => /^vaccination$/i.test(type.trim());
+
+      // Appointment form
       let isBookingSubmitting = false;
       const handleBookingSubmit = (form) => {
-        if (isBookingSubmitting) return;
-        if (!form.reportValidity()) return;
+        if (isBookingSubmitting || !nothingMissing(form)) return;
         isBookingSubmitting = true;
 
-        const submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Scheduling...';
-        }
-
         const values = Object.fromEntries(new FormData(form));
-        const vaccineName = values.type === 'Vaccination' ? (values.vaccineName || '').trim() : '';
-        const isAllChildren = values.childId === 'ALL' || values.selectAllChildren === 'true';
+        const vaccineName = isVaccination(values.type) ? (values.vaccineName || '').trim() : '';
+        const isAllChildren = values.childId === 'ALL';
+        // A home always gets the Google Calendar tab; a family can untick it.
+        const toCalendar = !isFamilySpace() || Boolean(values.toCalendar);
 
         if (isAllChildren) {
           const allChildren = getChildren();
@@ -49077,14 +49830,16 @@
               date: values.date,
               time: values.time || '10:00',
               doctor: values.doctor || '',
+              clinicName: (values.clinicName || '').trim(),
+              doctorName: (values.doctorName || '').trim(),
               specialty: values.specialty || '',
               vaccineName,
               notes: values.notes || '',
               isGroupPlan: true
             }, true, allChildren);
 
-            window.open(groupCalUrl, '_blank');
-            toast('Group Appointment Scheduled', `Scheduled ${values.type} for all ${allChildren.length} records on ${values.date}. Google Calendar synced.`);
+            if (toCalendar) window.open(groupCalUrl, '_blank');
+            toastBooked('Group Appointment Scheduled', isFamilySpace() ? `${values.type} for all ${allChildren.length} members.` : `Scheduled ${values.type} for all ${allChildren.length} records on ${values.date}.`, toCalendar);
           } else {
             toast('No Records Yet', 'Please add records before booking group appointments.');
           }
@@ -49101,14 +49856,12 @@
             doctorName: (values.doctorName || '').trim(),
             specialty: values.specialty || '',
             vaccineName,
-            notes: values.notes || ''
+            notes: values.notes || '',
+            toCalendar
           });
         }
 
-        const modalRoot = document.querySelector('#modal-root');
-        if (modalRoot) modalRoot.replaceChildren();
-        const calModal = document.querySelector('#cal-booking-modal');
-        if (calModal) calModal.remove();
+        closeModal();
 
         window.setTimeout(() => {
           isBookingSubmitting = false;
@@ -49118,7 +49871,7 @@
 
       document.addEventListener('submit', (event) => {
         const form = event.target;
-        if (form && (form.getAttribute('id') === 'cal-booking-form' || form.getAttribute('id') === 'appointment-form' || form.classList.contains('cal-booking-form'))) {
+        if (form?.getAttribute('id') === 'cal-booking-form') {
           event.preventDefault();
           handleBookingSubmit(form);
         }
@@ -49129,19 +49882,20 @@
         const form = event.target;
         if (!form || form.getAttribute('id') !== 'cal-edit-appointment-form') return;
         event.preventDefault();
-        if (!form.reportValidity()) return;
+        if (!nothingMissing(form)) return;
 
         const values = Object.fromEntries(new FormData(form));
         const child = getChild(values.childId);
         const existing = getAppointments().find(a => String(a.id) === String(values.id));
 
         const updatedAppt = {
+          ...existing, // what the form does not show, such as the yearly plan it belongs to
           id: values.id,
           childId: values.childId,
           childName: child ? child.name : (existing ? existing.childName : 'Unknown'),
           type: values.type,
           specialty: values.specialty || '',
-          vaccineName: values.type === 'Vaccination' ? (values.vaccineName || '').trim() : '',
+          vaccineName: isVaccination(values.type) ? (values.vaccineName || '').trim() : '',
           date: values.date,
           time: values.time || '10:00',
           doctor: values.doctor || '',
@@ -49153,12 +49907,8 @@
         };
 
         updateAppointment(updatedAppt);
-        toast('Appointment Updated', `${updatedAppt.childName} — ${updatedAppt.type} saved.`);
-
-        const modalRoot = document.querySelector('#modal-root');
-        if (modalRoot) modalRoot.replaceChildren();
-        const calModal = document.querySelector('#cal-booking-modal');
-        if (calModal) calModal.remove();
+        toast('Appointment updated', `${updatedAppt.childName}, ${updatedAppt.type}.`);
+        closeModal();
 
         window.setTimeout(refreshPage, 250);
       });
@@ -49178,7 +49928,7 @@
         const bloodDate = values.blood_date || checkupDate;
         const rawGrowthId = (values.existingGrowthId || '').trim();
         const rawBloodId = (values.existingBloodId || '').trim();
-        const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
+        const hasGrowthData = values.temperature || values.bp || values.height || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
         let labResults = [];
         try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
         if (!Array.isArray(labResults)) labResults = [];
@@ -49189,7 +49939,7 @@
           return;
         }
 
-        const saveBtns = form.querySelectorAll('button[type="submit"]');
+        const saveBtns = [...form.elements].filter(el => el.type === 'submit'); // the dialog's is outside the form
         saveBtns.forEach(btn => {
           btn.disabled = true;
           btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg> Saving &amp; Syncing...`;
@@ -49208,6 +49958,7 @@
               date: checkupDate,
               temperature: (values.temperature || '').trim(),
               bp: (values.bp || '').trim(),
+              height: (values.height || '').trim(),
               weight: (values.weight || '').trim(),
               pulse: (values.pulse || '').trim(),
               spo2: (values.spo2 || '').trim(),
@@ -49249,7 +50000,8 @@
           // 3. Immediately trigger server & sheets sync (serialized on backend)
           await syncWithServer();
 
-          toast('Clinical Details Saved', `Vitals and lab report saved & syncing to ${childName}'s Google Sheet.`);
+          if (isFamilySpace()) toast('Saved', familySaved(`${childName}'s record is saved.`));
+          else toast('Clinical Details Saved', `Vitals and lab report saved & syncing to ${childName}'s Google Sheet.`);
 
           // Reset hidden IDs and edit banner
           const growthIdInput = form.querySelector('#prof-growth-id');
@@ -49259,11 +50011,7 @@
           const banner = form.querySelector('#prof-edit-banner');
           if (banner) banner.style.display = 'none';
 
-          // Close modal if open
-          const modalRoot = document.querySelector('#modal-root');
-          if (modalRoot) modalRoot.replaceChildren();
-          const calModal = document.querySelector('#cal-booking-modal');
-          if (calModal) calModal.remove();
+          closeModal();
 
           // If from child profile, re-render current page keeping clinical tab active
           if (isProfileForm || window.location.hash.includes('child-profile')) {
@@ -49274,15 +50022,7 @@
             return;
           }
 
-          // Refresh calendar view if present
-          const calRoot = document.querySelector('[data-calendar-root]');
-          if (calRoot) {
-            const mode = calRoot.getAttribute('data-cal-view-mode') || 'month';
-            const year = parseInt(calRoot.getAttribute('data-cal-year')) || new Date().getFullYear();
-            const month = parseInt(calRoot.getAttribute('data-cal-month')) || new Date().getMonth();
-            const day = parseInt(calRoot.getAttribute('data-cal-day')) || new Date().getDate();
-            updateCalendarView(calRoot, mode, year, month, day);
-          }
+          window.setTimeout(refreshPage, 250);
         } catch (err) {
           console.error('Error saving clinical details:', err);
           toast('Save Error', 'Failed to save clinical details. Please try again.');
@@ -49293,75 +50033,28 @@
         }
       });
 
-      // Sync Child Select & All Children Pill toggle
-      document.addEventListener('change', (event) => {
-        const target = event.target;
-        if (target && target.id === 'cal-all-children-check') {
-          const select = document.querySelector('#cal-child-select');
-          const pill = document.querySelector('#cal-all-pill');
-          if (target.checked) {
-            if (select) select.value = 'ALL';
-            pill?.classList.add('gcal-all-pill--active');
-            pill?.setAttribute('aria-pressed', 'true');
-          } else {
-            if (select && select.value === 'ALL') select.value = '';
-            pill?.classList.remove('gcal-all-pill--active');
-            pill?.setAttribute('aria-pressed', 'false');
-          }
+      // Appointment form: the vaccine's name only for a vaccination, and the date in words
+      const onAppointmentInput = ({ target }) => {
+        const form = target.closest?.('.appt-form');
+        if (!form) return;
+        if (target.name === 'type') form.querySelector('[data-vaccine-field]').hidden = !isVaccination(target.value);
+        const { date, time, status } = form.elements;
+        if (target === date || target === time) {
+          form.querySelector('[data-when-hint]').textContent = whenHint(date.value, time.value);
+          // A past visit moved to a later day is upcoming again.
+          if (status && status.value !== 'Cancelled') status.value = computeAppointmentStatus({ date: date.value, time: time.value });
         }
-
-        if (target && target.name === 'type' && target.closest('#cal-booking-form, #cal-edit-appointment-form')) {
-          const vaccineRow = target.closest('form').querySelector('#cal-vaccine-row');
-          if (vaccineRow) vaccineRow.hidden = target.value !== 'Vaccination';
+        const field = target.closest('[data-missing]');
+        if (field && !field.querySelector(':invalid')) {
+          field.querySelector('.field__error')?.remove();
+          field.querySelectorAll('[aria-invalid]').forEach(el => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
         }
-
-        if (target && target.id === 'cal-child-select') {
-          const checkbox = document.querySelector('#cal-all-children-check');
-          const pill = document.querySelector('#cal-all-pill');
-          if (target.value === 'ALL') {
-            if (checkbox) checkbox.checked = true;
-            pill?.classList.add('gcal-all-pill--active');
-            pill?.setAttribute('aria-pressed', 'true');
-          } else {
-            if (checkbox) checkbox.checked = false;
-            pill?.classList.remove('gcal-all-pill--active');
-            pill?.setAttribute('aria-pressed', 'false');
-          }
-        }
-      });
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === ' ' || event.key === 'Enter') {
-          const pill = event.target.closest?.('#cal-all-pill');
-          if (pill) {
-            event.preventDefault();
-            const checkbox = pill.querySelector('#cal-all-children-check');
-            if (checkbox) {
-              checkbox.checked = !checkbox.checked;
-              checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-          }
-        }
-      });
+      };
+      document.addEventListener('input', onAppointmentInput);
+      document.addEventListener('change', onAppointmentInput);
 
       // ── Custom Combobox Dropdown ──
       initCombobox();
-
-      // Live date & time text update in booking popup
-      document.addEventListener('input', (event) => {
-        const form = event.target.closest('#cal-booking-form');
-        if (!form) return;
-        const dateInput = form.querySelector('[name="date"]');
-        const timeInput = form.querySelector('[name="time"]');
-        const displayEl = form.querySelector('.gcal-popup-date-display');
-        if (displayEl && dateInput && dateInput.value) {
-          const dateObj = new Date(dateInput.value + 'T00:00:00');
-          const displayDate = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-          const rawTime = timeInput ? timeInput.value : '';
-          const displayTime = rawTime ? formatSingleDisplayTime(rawTime) : '';
-          displayEl.textContent = `${displayDate}${displayTime ? ` · ${displayTime}` : ''}`;
-        }
-      });
     }
 
     document.addEventListener('keydown', (event) => {

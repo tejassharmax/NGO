@@ -11,15 +11,19 @@
  */
 
 import { readReportText } from './reportReader.js';
-import { parseBloodReport, isBloodCountName } from './bloodReportParser.js';
+import { parseBloodReport, isBloodCountName, bloodCountKey } from './bloodReportParser.js';
 import { parseLabResults } from './labReportParser.js';
 import { setLabRows } from './labResultsForm.js';
+import { otherName } from './reportPerson.js';
 import { getChildren } from '../core/storage.js';
 import { apiFetch } from '../core/apiClient.js';
 import { escapeHTML, pagePath } from '../core/utils.js';
 import { closeModal } from '../ui/modal.js';
 
 const PREFILL_KEY = 'chm-report-prefill';
+
+/** Shown where a result is on the report but could not be read (also in labResultsForm.js). */
+const NOT_READ = 'Not read';
 
 /** Upload categories that hold blood test results. */
 export function isBloodReportType(docType) {
@@ -42,8 +46,6 @@ const FIELD_IDS = {
   rbcMorphology: 'blood-rbc-morph',
   wbcMorphology: 'blood-wbc-morph'
 };
-
-const FIELD_COUNT = Object.keys(FIELD_IDS).length;
 
 /** The choice shown in the upload dialogs when the category is a blood or lab report. */
 export function readingChoiceHTML(docType) {
@@ -144,6 +146,8 @@ async function matchTests(rows) {
   });
 }
 
+const NOT_CLEAR = 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.';
+
 /**
  * Read the report and keep the values for the person's blood test form.
  * Never throws.
@@ -152,7 +156,7 @@ async function matchTests(rows) {
 export async function readReportForForm(file, { childId, childName, title, date: typedDate }) {
   const progress = progressWindow(file && file.name);
   try {
-    const { text, source } = await readReportText(file, p => progress.update(p));
+    const { text, source, skipped, unclear } = await readReportText(file, p => progress.update(p));
     const { values, found, date: printedDate, lines } = parseBloodReport(text, { ocr: source !== 'pdf' });
     // A family has already typed the day on the report.
     const date = typedDate || printedDate;
@@ -164,16 +168,23 @@ export async function readReportForForm(file, { childId, childName, title, date:
       skipName: isBloodCountName,
       skipLines: Object.values(lines)
     }));
-    if (!found.length && !labResults.length) {
-      return { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
+    if (!found.length && !labResults.some(r => r.value)) {
+      return labResults.length
+        ? { ok: false, title: 'The numbers in this file are not clear enough to read', message: NOT_CLEAR }
+        : { ok: false, title: 'No test values found in this file', message: 'It may not be a lab report, or the results are not in a table the app can read.' };
     }
-    sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, date, lines, source, at: Date.now() }));
+    // Blood count values that are on the report but could not be read.
+    const unread = [...new Set(parseLabResults(text).filter(r => !r.value).map(r => bloodCountKey(r.name)))].filter(key => key && !(key in values));
+    sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ childId, childName, title, values, labResults, unread, skipped, unclear, otherName: otherName(text, childName), date, lines, source, at: Date.now() }));
     sessionStorage.setItem('chm_active_profile_tab', 'clinical');
     return { ok: true };
   } catch (err) {
     console.warn('[Report reading]', err);
     if (err && err.code === 'blurry') {
-      return { ok: false, title: 'This photo is too blurry to read', message: 'Take it again with the page flat, in good light and the phone held steady, or upload the lab’s PDF instead.' };
+      return { ok: false, title: 'This photo is not clear enough to read', message: NOT_CLEAR };
+    }
+    if (err && err.name === 'PasswordException') {
+      return { ok: false, title: 'This PDF is locked with a password', message: 'Open it with the password, choose Print, then “Save as PDF”, and upload that copy.' };
     }
     return { ok: false, title: 'This report could not be read', message: 'Try the lab’s PDF, or a clearer photo of each page.' };
   } finally {
@@ -286,6 +297,7 @@ export function applyReportPrefill() {
       filled.push(input);
     } else {
       input.value = '';
+      if (pending.unread?.includes(key)) input.placeholder = NOT_READ;
     }
   });
   const dateInput = form.querySelector('#prof-blood-date');
@@ -302,23 +314,31 @@ export function applyReportPrefill() {
   setLabRows(form, otherTests);
   const unmatched = otherTests.filter(r => !r.loinc).length;
   const toCheck = otherTests.filter(r => r.how === 'similar').length;
+  const others = otherTests.filter(r => r.value).length;
+  const unread = otherTests.length - others + (pending.unread || []).length;
 
+  const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const count = Object.keys(pending.values).length;
   const readParts = [
-    count ? `${count} of ${FIELD_COUNT} blood count values` : '',
-    otherTests.length ? `${otherTests.length} other test${otherTests.length === 1 ? '' : 's'}` : ''
+    count ? some(count, 'blood count value') : '',
+    others ? some(others, 'other test') : ''
   ].filter(Boolean).join(' and ');
-  const matchNote = [
-    unmatched ? `${unmatched} test${unmatched === 1 ? '' : 's'} could not be matched: use “Which test is this?”.` : '',
-    toCheck ? `${toCheck} match${toCheck === 1 ? '' : 'es'} marked “Check this match” need a look.` : ''
-  ].filter(Boolean).join(' ');
+  const notes = [
+    pending.otherName ? `The name on this report is ${pending.otherName}. Check that it is ${pending.childName}’s.` : '',
+    unread ? `${some(unread, 'result was', 'results were')} not clear enough to read. Look for “${NOT_READ}” and type ${unread === 1 ? 'it' : 'them'} in from the report.` : '',
+    pending.unclear ? 'This photo is hard to read, so some results may be missing. The original photo or the lab’s PDF reads better than a forwarded one.' : '',
+    pending.skipped ? `${some(pending.skipped, 'page was', 'pages were')} not read. Look there for more results.` : '',
+    unmatched ? `${some(unmatched, 'test')} could not be matched: use “Which test is this?”.` : '',
+    toCheck ? `${some(toCheck, 'match', 'matches')} marked “Check this match” need a look.` : ''
+  ].filter(Boolean);
   const banner = document.createElement('div');
   banner.className = 'report-read-banner';
   banner.setAttribute('role', 'status');
   banner.innerHTML = `
     <div>
       <b>${readParts} read from “${escapeHTML(pending.title || 'the report')}”${pending.date ? '' : ' (date not found: set it below)'}</b>
-      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. ${escapeHTML(matchNote)} Nothing is saved until you press <b>Save</b>.</p>
+      <p>Check each highlighted value against the report and correct anything that is wrong. Hover a value to see the line it was read from. Nothing is saved until you press <b>Save</b>.</p>
+      ${notes.length ? `<ul>${notes.map(n => `<li>${escapeHTML(n)}</li>`).join('')}</ul>` : ''}
     </div>
     <button type="button" class="button button--ghost button--sm" data-clear-report-read>Clear these values</button>`;
   const anchor = form.querySelector('#prof-edit-banner') || form.firstElementChild;
@@ -326,6 +346,7 @@ export function applyReportPrefill() {
 
   const clearMarks = () => {
     form.querySelectorAll('.clinical-input--read').forEach(el => { el.classList.remove('clinical-input--read'); el.removeAttribute('title'); });
+    form.querySelectorAll(`[placeholder="${NOT_READ}"]`).forEach(el => { el.placeholder = ''; });
     banner.remove();
   };
   banner.querySelector('[data-clear-report-read]').addEventListener('click', () => {

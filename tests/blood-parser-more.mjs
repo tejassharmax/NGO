@@ -28,6 +28,14 @@ Haematocrit            0.41 L/L         (0.37-0.47)
 Platelets              262 x10^9/L      (150-400)
 `, { hemoglobin: 12.8, wbc: 6900, rbc: 4.38, pcv: 41, platelets: 2.62 }, '2026-02-03');
 
+check('the result centred between the name and the method', `
+Haemoglobin (Hb)
+(Photometric)   13.2   g/dL   13.0 - 17.0
+Total WBC Count
+7,500   /cumm   4000 - 11000
+(Impedance)
+`, { hemoglobin: 13.2, wbc: 7500 });
+
 check('manual hospital report with compact DLC', `
 Date: 15/06/2026
 Hb : 10.2 gm%

@@ -9,6 +9,8 @@
  * dialog shows what was read and the person confirms each match.
  */
 
+import { editDistance } from '../core/utils.js';
+
 const HONORIFIC = /^(?:mr|mrs|ms|miss|master|mstr|baby|b\/o|dr|smt|shri|sri|kum|kumari|km|md|mx)\.?\s+/i;
 
 /** Words that end a name on the same line: the next label in the header. */
@@ -128,4 +130,11 @@ export function matchMember(person, members) {
     return short.length < long.length && short.every(w => long.includes(w));
   });
   return close.length === 1 ? { member: close[0], how: 'close' } : null;
+}
+
+/** The name printed on a report when it is not this person's, give or take two letters misread. */
+export function otherName(text, name) {
+  const person = readPerson(text);
+  if (!person.name || !name || matchMember(person, [{ id: '', name }])) return '';
+  return editDistance(nameKey(person.name), nameKey(name)) > 2 ? person.name : '';
 }

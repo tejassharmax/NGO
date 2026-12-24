@@ -11,8 +11,10 @@ import { isFamilySpace, term } from '../core/space.js';
 import { toast } from '../ui/toast.js';
 import { labResultsSectionHTML } from '../reports/labResultsForm.js';
 import { bloodCountLoincHTML } from '../reports/bloodCountLoinc.js';
-import { icon, todayLocal } from '../core/utils.js';
+import { icon, initials, todayLocal } from '../core/utils.js';
 import { comboboxHTML } from '../ui/combobox.js';
+import { modal } from '../ui/modal.js';
+import { isAdult } from '../people/family.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -27,14 +29,19 @@ const APPOINTMENT_TYPES = [
   ['Monthly checkup', 'Monthly Checkup'],
   ['Oral checkup', 'Oral Checkup']
 ];
+/** What a family is offered: grown-ups too, and tests as well as visits. */
+const FAMILY_APPOINTMENT_TYPES = [
+  'Doctor visit', 'Follow-up', 'Blood test', 'Scan / X-ray / MRI', 'Health checkup',
+  'Dental checkup', 'Eye checkup', 'Vaccination', 'Physiotherapy'
+].map(type => [type, type]);
 
 /** The appointment type: a family can type its own, a children's home chooses from the list. */
 function typeFieldHTML(type) {
   if (isFamilySpace()) {
-    return comboboxHTML({ name: 'type', id: 'appointment-type', options: APPOINTMENT_TYPES, value: type, placeholder: 'Appointment type', inputClass: 'gcal-popup-text-input' });
+    return comboboxHTML({ name: 'type', id: 'appointment-type', options: FAMILY_APPOINTMENT_TYPES, value: type, placeholder: 'Doctor visit, blood test…' });
   }
-  return `<select class="gcal-popup-select" name="type" required>
-              ${type === undefined ? '<option value="">Appointment type</option>' : ''}
+  return `<select class="select" name="type" id="appointment-type" required>
+              ${type ? '' : '<option value="">Choose a type</option>'}
               ${APPOINTMENT_TYPES.map(([value, label]) => `<option value="${value}" ${value.toLowerCase() === (type || '').toLowerCase() ? 'selected' : ''}>${label}</option>`).join('')}
             </select>`;
 }
@@ -69,6 +76,19 @@ export const DOCTOR_SPECIALTIES = [
   'General Physician',
   'Other Speciality'
 ];
+const FAMILY_SPECIALTIES = [
+  'General Physician', 'Paediatrics (children)', 'Dentistry', 'Ophthalmology / Eye Specialist', 'ENT (Ear, Nose, Throat)',
+  'Dermatology / Skin Care', 'Orthopaedics (bones and joints)', 'Cardiology', 'Endocrinology (diabetes, thyroid)',
+  'Gastroenterology (stomach, liver)', 'Gynaecology', 'Neurology', 'Nutrition & Dietetics', 'Mental Health', 'Other Speciality'
+];
+
+/** The specialities to choose from, with the one already saved whatever list it came from. */
+function specialtyOptionsHTML(saved = '') {
+  const list = isFamilySpace() ? FAMILY_SPECIALTIES : DOCTOR_SPECIALTIES;
+  const chosen = list.find(s => s.toLowerCase() === saved.toLowerCase()) || saved;
+  return [...new Set([...list, chosen])].filter(Boolean)
+    .map(s => `<option value="${escapeHTML(s)}" ${s === chosen ? 'selected' : ''}>${escapeHTML(s)}</option>`).join('');
+}
 
 /**
  * Build Google Calendar TEMPLATE URL for instant synchronization
@@ -89,11 +109,11 @@ export function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChil
     detailsStr =
       `GROUP APPOINTMENT: ${term('everyone')} — ${appointment.type}\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-      (isFamilySpace() ? `Everyone in the family (${groupCount})\n` : `Target: All Registered Children (${groupCount} Students)\n`) +
+      `Target: All Registered Children (${groupCount} Students)\n` +
       `Doctor / Title: ${appointment.doctor || 'Routine Healthcare Session'}${appointment.specialty ? ` (${appointment.specialty})` : ''}\n` +
       `Date: ${appointment.date}\n` +
       `⏰ Time: ${formatSingleDisplayTime(appointment.time || '10:00')}\n\n` +
-      `${isFamilySpace() ? 'Family members included' : 'Children Included in this Plan'} (${groupCount}):\n${childrenNames}\n\n` +
+      `Children Included in this Plan (${groupCount}):\n${childrenNames}\n\n` +
       `Notes: ${appointment.notes || 'No additional notes'}\n\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
       term('calendarFooter');
@@ -107,6 +127,20 @@ export function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChil
       `Notes: ${appointment.notes || 'No notes'}\n\n` +
       term('calendarFooter');
   }
+
+  // A family's entry holds what was filled in, and nothing that says "N/A".
+  if (isFamilySpace()) {
+    const group = appointment.childId === 'ALL';
+    detailsStr = [
+      ['For', group ? allChildrenList.map(c => c.name).join(', ') : appointment.childName],
+      ['Title', appointment.doctor],
+      ['Clinic', appointment.clinicName],
+      ['Doctor', [appointment.doctorName, appointment.specialty].filter(Boolean).join(', ')],
+      ['Vaccine', appointment.vaccineName],
+      ['Notes', appointment.notes]
+    ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n') + `\n\n${term('calendarFooter')}`;
+  }
+  const place = isFamilySpace() && appointment.clinicName ? `&location=${encodeURIComponent(appointment.clinicName)}` : '';
 
   const title = encodeURIComponent(titleStr);
   const details = encodeURIComponent(detailsStr);
@@ -124,7 +158,7 @@ export function buildGoogleCalendarUrl(appointment, isGroupPlan = false, allChil
   }
 
   const dates = `${dateStr}T${startTime}/${dateStr}T${endTime}`;
-  return `${base}&text=${title}&dates=${dates}&details=${details}&sf=true&output=xml`;
+  return `${base}&text=${title}&dates=${dates}&details=${details}${place}&sf=true&output=xml`;
 }
 
 export function parseHoursAndMinutes(timeStr) {
@@ -183,6 +217,12 @@ function parseTime(timeStr) {
   return { start: `${sh}${sm}00`, end: `${eh}${sm}00` };
 }
 
+/** After a booking: Google Calendar only has the appointment once the person presses Save there. */
+export function toastBooked(title, text, toCalendar = true) {
+  if (isFamilySpace()) toast('Appointment saved', toCalendar ? 'For a reminder in Google Calendar too, press Save in the tab that just opened.' : text);
+  else toast(title, `${text} Google Calendar synced.`);
+}
+
 export function bookAppointment(data) {
   const appt = addAppointment({
     childId: data.childId,
@@ -200,13 +240,9 @@ export function bookAppointment(data) {
     status: 'Upcoming'
   });
 
-  if (!data.isBulk || data.openCal) {
-    const calUrl = buildGoogleCalendarUrl(appt);
-    window.open(calUrl, '_blank');
-  }
-
   if (!data.isBulk) {
-    toast('Appointment Scheduled', `${data.childName} — ${data.type} on ${data.date}. Google Calendar synced.`);
+    if (data.toCalendar) window.open(buildGoogleCalendarUrl(appt), '_blank');
+    toastBooked('Appointment Scheduled', isFamilySpace() ? `${data.childName}: ${data.type}, ${longWhen(appt.date, appt.time)}.` : `${data.childName} — ${data.type} on ${data.date}.`, data.toCalendar);
   }
   return appt;
 }
@@ -220,13 +256,13 @@ function firstDayOfWeek(year, month) {
   return d === 0 ? 6 : d - 1; // Convert to Monday start
 }
 
-function typeColor(type) {
+export function typeColor(type) {
   if (!type) return 'blue';
   const t = type.toLowerCase();
   if (t.includes('doctor') || t.includes('general') || t.includes('monthly')) return 'blue';
   if (t.includes('follow') || t.includes('vaccin')) return 'green';
   if (t.includes('dental') || t.includes('oral') || t.includes('eye')) return 'amber';
-  if (t.includes('deworm')) return 'violet';
+  if (t.includes('deworm') || (isFamilySpace() && /test|scan/.test(t))) return 'violet';
   return 'blue';
 }
 
@@ -331,10 +367,10 @@ export function renderCalendarGrid(year, month, selectedDay = null) {
         ${cellsHTML}
       </div>
       <div class="gcal-legend-bar">
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--blue"></span> Doctor Visit / Monthly</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--blue"></span> ${isFamilySpace() ? 'Doctor visit / Checkup' : 'Doctor Visit / Monthly'}</span>
         <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--green"></span> Follow-up / Vaccine</span>
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--amber"></span> Dental / Oral</span>
-        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--violet"></span> Deworming</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--amber"></span> ${isFamilySpace() ? 'Dental / Eye' : 'Dental / Oral'}</span>
+        <span class="gcal-legend-tag"><span class="gcal-dot gcal-dot--violet"></span> ${isFamilySpace() ? 'Tests and scans' : 'Deworming'}</span>
       </div>
     </div>`;
 }
@@ -412,305 +448,159 @@ export function renderDayView(year, month, day) {
 }
 
 /* ═══════════════════════════════════════════════════════
-   BOOKING FORM & MODAL — Google Calendar Style Popup
+   APPOINTMENT DIALOGS: book, details, edit, checkup
    ═══════════════════════════════════════════════════════ */
 
-export function renderBookingForm(preselectedDate, preselectedTime = '10:00') {
-  const children = getChildren();
-  const childOptions = children.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${escapeHTML(c.id)})`}</option>`).join('');
-  const specialtyOptions = DOCTOR_SPECIALTIES.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
-  const dateVal = preselectedDate || todayLocal();
-  const lastUsed = getLastClinicDoctor();
+/** More people than this are chosen from a list instead of tapped. */
+const MAX_PICKS = 8;
 
-  // Format display date
-  const dateObj = new Date(dateVal + 'T00:00:00');
-  const displayDate = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+/** "Wednesday, 23 December 2026, 10:00 AM" */
+function longWhen(date, time) {
+  const day = new Date(`${date}T00:00:00`);
+  if (isNaN(day)) return date || '';
+  return `${day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+) /, '$1, ')}${time ? `, ${formatSingleDisplayTime(time)}` : ''}`;
+}
 
-  // Format display time
-  const displayTime = formatSingleDisplayTime(preselectedTime);
+/** The line under the date and time of the form: the day in words, and what happens when it has passed. */
+export function whenHint(date, time) {
+  if (!date) return '';
+  return `${longWhen(date, time)}${computeAppointmentStatus({ date, time }) === 'Completed' ? '. This has passed, so it is saved as completed.' : ''}`;
+}
 
+/** Clinics or doctors named before, the latest first, offered while typing. */
+function usedBefore(key) {
+  const all = [...getAppointments(), ...getGrowthRecords()].sort((a, b) => (b.updatedAt || b.timestamp || 0) - (a.updatedAt || a.timestamp || 0));
+  return [...new Set(all.map(r => (r[key] || '').trim()).filter(Boolean))].slice(0, 8);
+}
+
+function whoFieldHTML(chosen, withEveryone) {
+  const people = getChildren();
+  const family = isFamilySpace();
+  if (!family || people.length > MAX_PICKS) {
+    return `<label class="field" data-missing="${term('selectPerson')}.">
+        <span class="field__label">${family ? 'Who is it for?' : term('person')}</span>
+        <select class="select" name="childId" required>
+          <option value="">${term('selectPerson')}</option>
+          ${withEveryone ? `<option value="ALL">${term('everyone')} (${people.length})</option>` : ''}
+          ${people.map(p => `<option value="${escapeHTML(p.id)}" ${p.id === chosen ? 'selected' : ''}>${escapeHTML(p.name)}${family ? '' : ` (${escapeHTML(p.id)})`}</option>`).join('')}
+        </select>
+      </label>`;
+  }
+  if (people.length === 1) chosen = people[0].id;
+  const pick = (id, name, mark) => `<label class="person-pick"><input type="radio" name="childId" value="${escapeHTML(id)}" required ${id === chosen ? 'checked' : ''}><span><i class="table-avatar" aria-hidden="true">${mark}</i>${escapeHTML(name)}</span></label>`;
+  return `<fieldset class="person-picks" data-missing="Choose who it is for.">
+      <legend class="field__label">Who is it for?</legend>
+      <div class="person-picks__row">
+        ${people.map(p => pick(p.id, p.name, escapeHTML(initials(p.name)))).join('')}
+        ${withEveryone && people.length > 1 ? pick('ALL', term('everyone'), icon('users')) : ''}
+      </div>
+    </fieldset>`;
+}
+
+/** The form to book an appointment, or to change one that is saved (it then has an id). */
+function appointmentFormHTML(appt) {
+  const family = isFamilySpace();
+  const editing = Boolean(appt.id);
+  const value = key => escapeHTML(appt[key] || '');
+  const named = (key, label, placeholder) => `<label class="field">
+          <span class="field__label">${label}</span>
+          <input class="input" type="text" name="${key}" value="${value(key)}" placeholder="${placeholder}" autocomplete="off" list="used-${key}">
+          <datalist id="used-${key}">${usedBefore(key).map(v => `<option value="${escapeHTML(v)}"></option>`).join('')}</datalist>
+        </label>`;
+  const status = computeAppointmentStatus(appt);
   return `
-    <form class="gcal-popup-form" id="cal-booking-form">
-      <!-- Title row (Google Calendar style borderless input) -->
-      <div class="gcal-popup-title-row">
-        <input class="gcal-popup-title-input" name="doctor" type="text" placeholder="Add title" autocomplete="off" />
+    <form id="${editing ? 'cal-edit-appointment-form' : 'cal-booking-form'}" class="appt-form" novalidate>
+      ${editing ? `<input type="hidden" name="id" value="${value('id')}">` : ''}
+      ${whoFieldHTML(appt.childId, !editing)}
+      <div class="field" data-missing="Say what it is for.">
+        <label class="field__label" for="appointment-type">What is it for?</label>
+        ${typeFieldHTML(appt.type || '')}
       </div>
-
-      <!-- Icon rows -->
-      <div class="gcal-popup-rows">
-        <!-- Date & Time -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('clock')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <div class="gcal-popup-datetime">
-              <input class="gcal-popup-date-input" name="date" type="date" value="${escapeHTML(dateVal)}" required />
-              <input class="gcal-popup-time-input" name="time" type="time" value="${escapeHTML(preselectedTime)}" />
-            </div>
-            <div class="gcal-popup-date-display">${escapeHTML(displayDate)} · ${escapeHTML(displayTime)}</div>
-          </div>
-        </div>
-
-        <!-- Child selector with All Children toggle pill -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('users')}
-          </div>
-          <div class="gcal-popup-row-content" style="display: flex; align-items: center; gap: 8px; width: 100%;">
-            <select class="gcal-popup-select" name="childId" id="cal-child-select" required style="flex: 1; min-width: 0;">
-              <option value="">${term('selectPerson')}</option>
-              <option value="ALL">${term('everyone')} (${children.length})</option>
-              ${childOptions}
-            </select>
-            <label class="gcal-all-pill" id="cal-all-pill" title="Toggle all ${children.length} ${isFamilySpace() ? 'family members' : 'registered children'}" role="button" aria-pressed="false" tabindex="0">
-              <input type="checkbox" id="cal-all-children-check" name="selectAllChildren" value="true" />
-              <svg class="gcal-all-pill-check" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" style="display:none; flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>
-              <svg class="gcal-all-pill-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              <span>${term('everyone')}</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Appointment type -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('activity')}
-          </div>
-          <div class="gcal-popup-row-content">
-            ${typeFieldHTML()}
-          </div>
-        </div>
-
-        <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
-        <div class="gcal-popup-row" id="cal-vaccine-row" hidden>
-          <div class="gcal-popup-icon">
-            ${icon('stethoscope')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" autocomplete="off" />
-          </div>
-        </div>
-
-        <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('building')}
-          </div>
-          <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(lastUsed.clinicName)}" autocomplete="off" style="flex:1; min-width:130px;" />
-            <input class="gcal-popup-text-input" name="doctorName" type="text" placeholder="Doctor name" value="${escapeHTML(lastUsed.doctorName)}" autocomplete="off" style="flex:1; min-width:130px;" />
-          </div>
-        </div>
-
-        <!-- Speciality of doctor (Optional, can be empty) -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('stethoscope')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <select class="gcal-popup-select" name="specialty" id="cal-specialty-select">
-              <option value="">Speciality of doctor</option>
-              ${specialtyOptions}
-            </select>
-          </div>
-        </div>
-
-        <!-- Notes -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('file')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or notes"></textarea>
-          </div>
-        </div>
-
-        <!-- Google Calendar badge -->
-        <div class="gcal-popup-row">
-          <div class="gcal-popup-icon">
-            ${icon('calendar')}
-          </div>
-          <div class="gcal-popup-row-content">
-            <span class="gcal-popup-cal-label">
-              <span class="gcal-popup-cal-dot"></span>
-              ${term('calendarName')}
-            </span>
-          </div>
-        </div>
+      <label class="field" data-vaccine-field ${/^vaccination$/i.test(appt.type || '') ? '' : 'hidden'}>
+        <span class="field__label">Which vaccine?</span>
+        <input class="input" type="text" name="vaccineName" value="${value('vaccineName')}" placeholder="e.g. MMR, second dose" autocomplete="off">
+      </label>
+      <div class="appt-form__pair">
+        <label class="field" data-missing="Choose a date."><span class="field__label">Date</span><input class="input" type="date" name="date" value="${value('date')}" required></label>
+        <label class="field" data-missing="Enter the full time."><span class="field__label">Time</span><input class="input" type="time" name="time" value="${escapeHTML(toInputTime(appt.time))}"></label>
+        <p class="field__hint" data-when-hint aria-live="polite">${escapeHTML(whenHint(appt.date, appt.time))}</p>
       </div>
-
-      <!-- Footer buttons -->
-      <div class="gcal-popup-footer">
-        <button class="gcal-popup-more-btn" type="button" data-toggle-cal-more>More options</button>
-        <button class="gcal-popup-save-btn" type="submit">Save</button>
+      ${editing ? `<label class="field"><span class="field__label">Status</span><select class="select" name="status">${['Upcoming', 'Completed', 'Cancelled'].map(s => `<option ${s === status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>` : ''}
+      <div class="appt-form__pair">
+        ${named('clinicName', 'Clinic or hospital', 'Optional')}
+        ${named('doctorName', 'Doctor', 'Optional')}
       </div>
+      <details class="appt-form__more" ${!family || appt.doctor || appt.specialty || appt.notes ? 'open' : ''}>
+        <summary>${icon('chevronDown')}Title, speciality and notes</summary>
+        <label class="field"><span class="field__label">Title</span><input class="input" type="text" name="doctor" value="${value('doctor')}" placeholder="${family ? 'e.g. Sugar follow-up' : 'Doctor or title'}" autocomplete="off"></label>
+        <label class="field"><span class="field__label">Doctor’s speciality</span><select class="select" name="specialty"><option value="">Not sure</option>${specialtyOptionsHTML(appt.specialty || '')}</select></label>
+        <label class="field"><span class="field__label">Notes</span><textarea class="textarea" name="notes" rows="3" placeholder="${family ? 'e.g. Come fasting, bring the last report' : 'Description or notes'}">${value('notes')}</textarea></label>
+      </details>
+      ${editing || !family ? '' : `<label class="checkbox appt-form__calendar"><input type="checkbox" name="toCalendar" checked><span>Add to Google Calendar too<small>It opens in a new tab. Press Save there to get a reminder.</small></span></label>`}
     </form>`;
 }
 
-export function renderBookingModalMarkup(dateStr, timeStr) {
-  const formHTML = renderBookingForm(dateStr, timeStr);
-
-  return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card" role="dialog" aria-modal="true">
-        <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal>
-          ${icon('x')}
-        </button>
-        ${formHTML}
-      </div>
-    </div>`;
+/** "11:30 AM" or "11:30" as a time field wants it. */
+function toInputTime(time) {
+  if (!time) return '';
+  const { hours, minutes } = parseHoursAndMinutes(time);
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
-export function renderEventDetailsModalMarkup(eventId) {
-  const appointments = getAppointments();
-  const appt = appointments.find(a => String(a.id) === String(eventId));
-  if (!appt) return '';
+const appointmentById = id => getAppointments().find(a => String(a.id) === String(id));
 
-  const currentStatus = computeAppointmentStatus(appt);
-  const dateObj = new Date(appt.date + 'T00:00:00');
-  const dayStr = !isNaN(dateObj) ? dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) : appt.date;
-  const timeRangeFormatted = formatDisplayTimeRange(appt.time || '10:00 AM');
+export function openBookingDialog(date = todayLocal(), time) {
+  // No time picked in the calendar: ten o'clock, tomorrow when that has passed today.
+  if (!time && isFamilySpace() && date === todayLocal() && computeAppointmentStatus({ date, time: '10:00' }) === 'Completed') {
+    date = new Date(Date.now() + 864e5).toLocaleDateString('en-CA');
+  }
+  // A home mostly goes to the same clinic; a family is offered the ones it has used instead.
+  const visit = isFamilySpace() ? {} : getLastClinicDoctor();
+  modal({ title: 'Book appointment', body: appointmentFormHTML({ date, time: time || '10:00', ...visit }), confirmText: isFamilySpace() ? 'Book appointment' : 'Save', formId: 'cal-booking-form' });
+}
 
-  const hexColors = {
-    blue: '#1b6b47',
-    green: '#16a34a',
-    amber: '#ea580c',
-    violet: '#9333ea'
-  };
-  const colorHex = hexColors[typeColor(appt.type)] || '#1b6b47';
+export function openEditAppointmentDialog(id) {
+  const appt = appointmentById(id);
+  if (!appt) return;
+  modal({ title: 'Edit appointment', body: appointmentFormHTML(appt), confirmText: 'Save changes', formId: 'cal-edit-appointment-form' });
+}
 
-  return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-event-popover-card" role="dialog" aria-modal="true">
-        <!-- Banner Header with Aesthetic Image -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png');">
-          <div class="gcal-popover-banner-overlay"></div>
-          <div class="gcal-popover-actions">
-            <button class="gcal-popover-btn gcal-popover-btn--edit" type="button" data-edit-event-id="${escapeHTML(appt.id)}" title="Edit appointment">
-              ${icon('pencil')}
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--delete" type="button" data-delete-event-id="${escapeHTML(appt.id)}" title="Delete appointment">
-              ${icon('trash')}
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--sync" type="button" data-sync-event-id="${escapeHTML(appt.id)}" title="Open in Google Calendar">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" style="pointer-events:none;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            </button>
-            <button class="gcal-popover-btn gcal-popover-btn--close" type="button" data-close-cal-modal title="Close">
-              ${icon('x')}
-            </button>
-          </div>
-        </div>
+const STATUS_BADGE = { Upcoming: 'badge--success', Completed: 'badge--neutral', Cancelled: 'badge--danger' };
 
-        <!-- Details Body -->
-        <div class="gcal-popover-body">
-          <!-- Title row -->
-          <div class="gcal-popover-header-block">
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
-              <div>
-                <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-                  <span class="gcal-popover-color-dot" style="background-color: ${colorHex};"></span>
-                  <span class="gcal-event-chip gcal-event-chip--${typeColor(appt.type)}" style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:12px; display:inline-flex;">
-                    ${escapeHTML(appt.type || 'Appointment')}
-                  </span>
-                  ${appt.childId ? `<span style="font-size: 12px; font-weight:600; color:var(--color-text-muted); background:var(--color-bg-alt, #f1f5f9); padding:2px 8px; border-radius:10px;">ID: ${escapeHTML(appt.childId)}</span>` : ''}
-                </div>
-                <h2 class="gcal-popover-title" style="font-size:20px; font-weight:700; color:var(--color-text); margin:0; line-height:1.3;">${escapeHTML(appt.childName)}</h2>
-              </div>
-              <span class="gcal-status-pill gcal-status-pill--${currentStatus.toLowerCase() === 'completed' ? 'done' : 'upcoming'}" style="font-size: 12px; font-weight:700; padding:4px 12px; border-radius:14px; white-space:nowrap;">
-                ${currentStatus.toUpperCase()}
-              </span>
-            </div>
-            <div class="gcal-popover-time" style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text-muted); font-weight:500;">
-              ${icon('clock')}
-              <span>${escapeHTML(dayStr)} · ${escapeHTML(timeRangeFormatted)}</span>
-            </div>
-          </div>
-
-          <!-- Doctor & Info Cards -->
-          <div class="gcal-popover-info-grid">
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Doctor / Title</span>
-                <span class="gcal-popover-info-val">${escapeHTML(appt.doctor || 'Routine Healthcare')}${appt.specialty ? ` <span style="font-size:12px; opacity:0.85; font-weight:500;">(${escapeHTML(appt.specialty)})</span>` : ''}</span>
-              </div>
-            </div>
-
-            ${appt.clinicName || appt.doctorName ? `
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('building')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Clinic / Doctor</span>
-                <span class="gcal-popover-info-val">${escapeHTML([appt.clinicName, appt.doctorName].filter(Boolean).join(' · '))}</span>
-              </div>
-            </div>` : ''}
-
-            ${appt.vaccineName ? `
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Vaccination</span>
-                <span class="gcal-popover-info-val">${escapeHTML(appt.vaccineName)}</span>
-              </div>
-            </div>` : ''}
-
-            <div class="gcal-popover-info-item">
-              <div class="gcal-popover-info-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popover-info-text">
-                <span class="gcal-popover-info-label">Checkup record</span>
-                <span class="gcal-popover-info-val">${appt.childId && getGrowthRecords(appt.childId).some(g => g.date === appt.date) ? 'Recorded for this date' : 'Not recorded yet'}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Notes Card with Dedicated Inline Edit -->
-          <div class="gcal-popover-notes-card">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px; font-size: 12px; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.04em;">
-                ${icon('file')}
-                Clinical Notes
-              </div>
-              <button class="gcal-notes-inline-edit-btn" id="notes-btn-${escapeHTML(appt.id)}" type="button" data-toggle-notes-edit="${escapeHTML(appt.id)}" title="Edit clinical notes" style="display:inline-flex; align-items:center; gap:4px; font-size: 12px; font-weight:600; color:#1b6b47; background:transparent; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:background 0.15s;">
-                ${icon('pencil')}
-                <span>Edit</span>
-              </button>
-            </div>
-            <div class="gcal-notes-view-mode" id="notes-view-${escapeHTML(appt.id)}" style="font-size:13px; color:var(--color-text); line-height:1.5; white-space:pre-wrap;">${escapeHTML(appt.notes || 'No specific clinical instructions provided.')}</div>
-            <div class="gcal-notes-edit-mode" id="notes-edit-${escapeHTML(appt.id)}" style="display:none; margin-top:6px;">
-              <textarea class="gcal-popup-notes" id="notes-input-${escapeHTML(appt.id)}" rows="3" style="width:100%; font-size:13px; padding:8px 10px; border:1px solid #1b6b47; border-radius:6px; outline:none; resize:vertical; font-family:inherit; background:var(--color-surface, #fff); color:var(--color-text);" placeholder="Type clinical notes...">${escapeHTML(appt.notes || '')}</textarea>
-              <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
-                <button type="button" class="button button--secondary button--sm" data-cancel-notes-edit="${escapeHTML(appt.id)}" style="padding:4px 10px; font-size: 12px;">Cancel</button>
-                <button type="button" class="button button--primary button--sm" data-save-notes-inline="${escapeHTML(appt.id)}" style="padding:4px 12px; font-size: 12px; gap:4px;">
-                  ${icon('check')}
-                  Save Notes
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dual Action Footer -->
-          <div class="gcal-popover-footer-dual">
-            <button class="gcal-btn gcal-btn--secondary" type="button" data-open-clinical-modal="${escapeHTML(appt.id)}" style="flex:1; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              ${icon('pencil')}
-              Edit details
-            </button>
-            <button class="gcal-btn gcal-btn--create" type="button" data-sync-event-id="${escapeHTML(appt.id)}" style="flex:1.4; justify-content:center; gap:6px; font-size:13px; padding:8px 14px;">
-              ${icon('calendar')}
-              Open in Google Calendar
-            </button>
-          </div>
-        </div>
+export function openAppointmentDialog(id) {
+  const appt = appointmentById(id);
+  if (!appt) return;
+  const family = isFamilySpace();
+  const status = computeAppointmentStatus(appt);
+  const key = escapeHTML(String(appt.id));
+  const link = (text, attribute) => `<button class="link-button" type="button" ${attribute}="${key}">${text}</button>`;
+  const recorded = Boolean(appt.childId) && getGrowthRecords(appt.childId).some(g => g.date === appt.date);
+  const rows = [
+    ['When', `${escapeHTML(longWhen(appt.date, appt.time || (family ? '' : '10:00')))}${link('Add to Google Calendar', 'data-sync-event-id')}`],
+    ['Clinic', escapeHTML(appt.clinicName)],
+    ['Doctor', escapeHTML([appt.doctorName || (family ? '' : appt.doctor), appt.specialty].filter(Boolean).join(', '))],
+    ['Vaccine', escapeHTML(appt.vaccineName)],
+    ['Notes', `<div class="appt-notes" data-appt-notes>
+        <p data-notes-text>${escapeHTML(appt.notes)}</p>${link(appt.notes ? 'Edit note' : 'Add a note', 'data-toggle-notes-edit')}
+        <div data-notes-edit hidden><textarea class="textarea" rows="3" aria-label="Notes">${escapeHTML(appt.notes)}</textarea><div class="appt-notes__actions"><button class="button button--sm" type="button" data-cancel-notes-edit>Cancel</button><button class="button button--primary button--sm" type="button" data-save-notes-inline="${key}">Save note</button></div></div>
+      </div>`],
+    // Values can be written down once the day has come.
+    ['Checkup', recorded || appt.date <= todayLocal() ? `<span>${recorded ? 'Saved for this day' : 'Nothing saved for this day'}</span>${link(recorded ? 'See or change values' : 'Add checkup values', 'data-open-clinical-modal')}` : '']
+  ];
+  modal({
+    title: appt.type || 'Appointment',
+    body: `
+      <div class="appt-person">
+        <span class="table-avatar" aria-hidden="true">${escapeHTML(initials(appt.childName || '?'))}</span>
+        <div><b>${escapeHTML(appt.childName)}</b>${family ? (appt.doctor ? `<span>${escapeHTML(appt.doctor)}</span>` : '') : `<span>${escapeHTML(appt.childId || '')}</span>`}</div>
+        <span class="badge ${STATUS_BADGE[status] || 'badge--neutral'}">${escapeHTML(status)}</span>
       </div>
-    </div>`;
+      <dl class="appt-facts">${rows.filter(([, html]) => html).map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`,
+    closeText: 'Close',
+    confirmText: 'Edit',
+    onConfirm: () => { openEditAppointmentDialog(id); return false; },
+    aside: `<button class="button button--ghost button--delete" type="button" data-delete-event-id="${key}">${icon('trash')}Delete</button>`
+  });
 }
 
 /**
@@ -719,12 +609,10 @@ export function renderEventDetailsModalMarkup(eventId) {
  * - Row 3: DATE, TEMP(F), B/P, WEIGHT, P/R, SPO2, COMPLAINT, PRESCRIPTION, EYE CHECK UP
  * - Row 19: DATE, HAEMOGLOBIN, WBC, PLATELETS, RBC, PCV, NEUTROPHIL, LYMPHOCYTES, EOSINOPHILS, MONOCYTES, BASOPHILS, RBC MORPHOLOGY, WBC MORPHOLOGY, PLATELETS ADEQUACY
  */
-export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {} } = {}) {
+export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBlood = {}, targetDate = '', prefix = '', person = {}, visit = getLastClinicDoctor() } = {}) {
   const dateVal = targetDate || todayLocal();
-  // A new checkup starts with the clinic and doctor used last time; an existing one shows its own.
-  const lastUsed = existingGrowth.id ? { clinicName: '', doctorName: '' } : getLastClinicDoctor();
-  const clinicVal = existingGrowth.clinicName || lastUsed.clinicName;
-  const doctorVal = existingGrowth.doctorName || lastUsed.doctorName;
+  // A new checkup starts with the clinic and doctor of its appointment, or of last time; an existing one shows its own.
+  const { clinicName: clinicVal = '', doctorName: doctorVal = '' } = existingGrowth.id ? existingGrowth : visit;
   const family = isFamilySpace();
   return `
     <!-- SECTION 1: ROUTINE CLINICAL CHECKUP -->
@@ -761,6 +649,14 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
             <span class="clinical-input-unit">kg</span>
           </div>
         </div>
+
+        ${family && !isAdult(person) ? `<div class="clinical-field-group">
+          <label class="clinical-field-label" for="${prefix}checkup-height">Height</label>
+          <div class="clinical-input-unit-wrapper">
+            <input class="clinical-input" id="${prefix}checkup-height" type="number" step="0.1" min="0" name="height" placeholder="140" value="${escapeHTML(existingGrowth.height || '')}" />
+            <span class="clinical-input-unit">cm</span>
+          </div>
+        </div>` : ''}
 
         <div class="clinical-field-group">
           <label class="clinical-field-label" for="${prefix}checkup-pulse">Pulse</label>
@@ -931,231 +827,40 @@ export function renderClinicalSectionsMarkup({ existingGrowth = {}, existingBloo
   `;
 }
 
-/** Sex and date of birth of a person, for picking the printed reference range that applies. */
+/** Sex, date of birth and relation of a person: which printed reference range applies, and whether height is asked. */
 function personFor(childId) {
   const person = childId ? getChildren().find(c => c.id === childId) : null;
-  return { sex: (person && person.gender) || '', dob: (person && person.dob) || '' };
+  return { sex: person?.gender || '', dob: person?.dob || '', relation: person?.relation || '' };
 }
 
-export function renderClinicalDataModalMarkup(eventId, childIdParam = null, childNameParam = null) {
-  const appointments = getAppointments();
-  const appt = eventId ? appointments.find(a => String(a.id) === String(eventId)) : null;
-
-  const childId = appt ? appt.childId : childIdParam;
-  let childName = appt ? (appt.childName || 'Child') : (childNameParam || 'Child');
+/** Checkup and blood test values: for an appointment, or for a person when there is none. */
+export function openCheckupDialog(eventId, childId, childName) {
+  const appt = eventId ? appointmentById(eventId) : null;
+  if (appt) childId = appt.childId;
+  if (!childId && !appt) return;
+  const name = appt?.childName || getChildren().find(c => c.id === childId)?.name || childName || 'Child';
   const targetDate = appt?.date || todayLocal();
-
-  if (!childId && !appt) return '';
-
-  if (childId && !appt) {
-    const children = getChildren();
-    const c = children.find(ch => ch.id === childId || (ch.name && ch.name.toLowerCase() === (childNameParam || '').toLowerCase()));
-    if (c) childName = c.name;
-  }
-
-  // Retrieve any existing growth record for this child on this date (only if explicitly matching this date)
-  const growthRecords = childId ? getGrowthRecords(childId) : [];
-  const existingGrowth = (targetDate ? growthRecords.find(g => g.date === targetDate) : null) || {};
-
-  // Retrieve any existing blood test record for this child on this date (only if explicitly matching this date)
-  const healthRecords = childId ? getHealthRecords(childId) : [];
-  const existingBlood = (targetDate ? healthRecords.find(h => h.date === targetDate) : null) || {};
-
-  const subTitle = appt ? `${escapeHTML(appt.type || 'Appointment')} (${appt.date})` : term('medicalWorkbook');
-
-  return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card gcal-clinical-modal-card" role="dialog" aria-modal="true">
-        <!-- Banner Header -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 105px; min-height: 105px;">
-          <div class="gcal-popover-banner-overlay"></div>
-          <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5; color:#fff; background:rgba(0,0,0,0.3); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer;">
-            ${icon('x')}
-          </button>
-          <div style="position:absolute; bottom:12px; left:20px; color:#fff; z-index:3;">
-            <div style="font-size: 12px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; opacity:0.92; margin-bottom:2px; display:flex; align-items:center; gap:6px;">
-              ${icon('activity')}
-              Clinical Details &amp; Google Sheet Sync
-            </div>
-            <div style="font-size:18px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px;">
-              <span>${escapeHTML(childName)}</span>
-              ${childId ? `<span style="font-size: 12px; font-weight:600; background:rgba(255,255,255,0.25); backdrop-filter:blur(4px); padding:2px 8px; border-radius:10px;">${escapeHTML(childId)}</span>` : ''}
-              <span style="font-size:12px; font-weight:500; opacity:0.85;">· ${subTitle}</span>
-            </div>
-          </div>
-        </div>
-
-        <form id="clinical-data-form" style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
-          <input type="hidden" name="appointmentId" value="${appt?.id || ''}" />
-          <input type="hidden" name="childId" value="${escapeHTML(childId || '')}" />
-          <input type="hidden" name="childName" value="${escapeHTML(childName)}" />
-          <input type="hidden" name="existingGrowthId" value="${existingGrowth.id || ''}" />
-          <input type="hidden" name="existingBloodId" value="${existingBlood.id || ''}" />
-
-          <div class="gcal-clinical-modal-body">
-            ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId) })}
-          </div>
-
-          <!-- Footer Actions -->
-          <div class="clinical-modal-footer">
-            <button class="gcal-btn gcal-btn--secondary" type="button" data-close-cal-modal style="padding:8px 16px; font-size:13px;">
-              Cancel
-            </button>
-            <button class="gcal-btn gcal-btn--create" id="btn-save-clinical-data" type="submit" style="padding:8px 20px; font-size:13px; gap:6px;">
-              ${icon('check')}
-              Save
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>`;
-}
-
-export function renderEditAppointmentModalMarkup(eventId) {
-  const appointments = getAppointments();
-  const appt = appointments.find(a => String(a.id) === String(eventId));
-  if (!appt) return '';
-
-  const children = getChildren();
-  const childOptions = children.map(c => 
-    `<option value="${c.id}" ${c.id === appt.childId ? 'selected' : ''}>${escapeHTML(c.name)}${isFamilySpace() ? '' : ` (${c.id})`}</option>`
-  ).join('');
-
-  const statusOptions = [
-    { value: 'Upcoming', label: 'Upcoming' },
-    { value: 'Completed', label: 'Completed' },
-    { value: 'Cancelled', label: 'Cancelled' }
-  ].map(s => `<option value="${s.value}" ${s.value.toLowerCase() === (appt.status || 'upcoming').toLowerCase() ? 'selected' : ''}>${s.label}</option>`).join('');
-
-  const specialtyOptions = DOCTOR_SPECIALTIES.map(s => 
-    `<option value="${escapeHTML(s)}" ${s.toLowerCase() === (appt.specialty || '').toLowerCase() ? 'selected' : ''}>${escapeHTML(s)}</option>`
-  ).join('');
-
-  return `
-    <div class="gcal-popup-backdrop" id="cal-booking-modal" data-close-cal-modal-bg role="presentation">
-      <div class="gcal-popup-card gcal-edit-modal-card" role="dialog" aria-modal="true">
-        <!-- Header with Banner & Close Button -->
-        <div class="gcal-popover-banner" style="background-image: url('assets/images/gcal_event_banner.png'); height: 110px;">
-          <div class="gcal-popover-banner-overlay"></div>
-          <button class="gcal-popup-close" type="button" aria-label="Close" data-close-cal-modal style="position:absolute; top:10px; right:12px; z-index:5;">
-            ${icon('x')}
-          </button>
-          <div style="position:absolute; bottom:12px; left:16px; color:#fff; font-weight:700; font-size:16px; text-shadow:0 1px 4px rgba(0,0,0,0.6); display:flex; align-items:center; gap:8px; z-index:3;">
-            ${icon('pencil')}
-            Edit Appointment
-          </div>
-        </div>
-
-        <form class="gcal-popup-form" id="cal-edit-appointment-form" style="padding:16px 20px;">
-          <input type="hidden" name="id" value="${escapeHTML(appt.id)}" />
-
-          <!-- Title / Doctor row -->
-          <div class="gcal-popup-title-row" style="margin-bottom:12px;">
-            <input class="gcal-popup-title-input" name="doctor" type="text" placeholder="Add doctor or clinic title" value="${escapeHTML(appt.doctor || '')}" autocomplete="off" />
-          </div>
-
-          <div class="gcal-popup-rows">
-            <!-- Date & Time -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('clock')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <div class="gcal-popup-datetime">
-                  <input class="gcal-popup-date-input" name="date" type="date" value="${appt.date || ''}" required />
-                  <input class="gcal-popup-time-input" name="time" type="time" value="${appt.time || '10:00'}" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Child select -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('users')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="childId" required>
-                  <option value="">${term('selectPerson')}</option>
-                  ${childOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Type -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('activity')}
-              </div>
-              <div class="gcal-popup-row-content">
-                ${typeFieldHTML(appt.type || '')}
-              </div>
-            </div>
-
-            <!-- Vaccination name (free text, shown only for Vaccination appointments) -->
-            <div class="gcal-popup-row" id="cal-vaccine-row" ${(appt.type || '').toLowerCase() === 'vaccination' ? '' : 'hidden'}>
-              <div class="gcal-popup-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <input class="gcal-popup-text-input" name="vaccineName" id="cal-vaccine-name" type="text" placeholder="Vaccination name" value="${escapeHTML(appt.vaccineName || '')}" autocomplete="off" />
-              </div>
-            </div>
-
-            <!-- Clinic and doctor (optional; shown in the Monthly Checkup Register) -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('building')}
-              </div>
-              <div class="gcal-popup-row-content" style="display:flex; gap:8px; flex-wrap:wrap;">
-                <input class="gcal-popup-text-input" name="clinicName" type="text" placeholder="Clinic name" value="${escapeHTML(appt.clinicName || '')}" autocomplete="off" style="flex:1; min-width:130px;" />
-                <input class="gcal-popup-text-input" name="doctorName" type="text" placeholder="Doctor name" value="${escapeHTML(appt.doctorName || '')}" autocomplete="off" style="flex:1; min-width:130px;" />
-              </div>
-            </div>
-
-            <!-- Speciality of doctor (Optional, can be empty) -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('stethoscope')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="specialty">
-                  <option value="">Speciality of doctor</option>
-                  ${specialtyOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Status -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('check')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <select class="gcal-popup-select" name="status">
-                  ${statusOptions}
-                </select>
-              </div>
-            </div>
-
-            <!-- Notes -->
-            <div class="gcal-popup-row">
-              <div class="gcal-popup-icon">
-                ${icon('file')}
-              </div>
-              <div class="gcal-popup-row-content">
-                <textarea class="gcal-popup-notes" name="notes" rows="2" placeholder="Add description or clinical notes">${escapeHTML(appt.notes || '')}</textarea>
-              </div>
-            </div>
-          </div>
-
-          <!-- Footer buttons -->
-          <div class="gcal-popup-footer" style="display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:14px;">
-            <button class="gcal-popup-more-btn" type="button" data-event-id="${escapeHTML(appt.id)}">Cancel</button>
-            <button class="gcal-popup-save-btn" type="submit">Save Changes</button>
-          </div>
-        </form>
-      </div>
-    </div>`;
+  // What is already saved for this person on this day is changed, not added again.
+  const onDay = list => (childId && list(childId).find(r => r.date === targetDate)) || {};
+  const existingGrowth = onDay(getGrowthRecords);
+  const existingBlood = onDay(getHealthRecords);
+  const about = appt ? `${appt.type || 'Appointment'} on ${longWhen(appt.date)}` : longWhen(targetDate);
+  modal({
+    title: 'Checkup and blood test',
+    body: `
+      <form id="clinical-data-form">
+        <input type="hidden" name="appointmentId" value="${escapeHTML(String(appt?.id || ''))}">
+        <input type="hidden" name="childId" value="${escapeHTML(childId || '')}">
+        <input type="hidden" name="childName" value="${escapeHTML(name)}">
+        <input type="hidden" name="existingGrowthId" value="${escapeHTML(String(existingGrowth.id || ''))}">
+        <input type="hidden" name="existingBloodId" value="${escapeHTML(String(existingBlood.id || ''))}">
+        <p class="appt-lead"><b>${escapeHTML(name)}</b>, ${escapeHTML(about)}. Fill in only what you have.</p>
+        ${renderClinicalSectionsMarkup({ existingGrowth, existingBlood, targetDate, prefix: 'modal-', person: personFor(childId), ...(appt?.clinicName || appt?.doctorName ? { visit: appt } : {}) })}
+      </form>`,
+    confirmText: 'Save',
+    formId: 'clinical-data-form',
+    wide: true
+  });
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1187,7 +892,7 @@ export function calendarCard(viewMode = 'month', initialYear, initialMonth, init
         </div>
 
         <div class="gcal-header-right">
-          <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}" data-slot-time="10:00">
+          <button class="gcal-btn gcal-btn--create" type="button" data-open-booking-modal data-slot-date="${dateVal}">
             ${icon('plus')}
             Book appointment
           </button>
@@ -1211,8 +916,7 @@ export function calendarCard(viewMode = 'month', initialYear, initialMonth, init
           ${isMonthView ? renderCalendarGrid(year, month, day) : renderDayView(year, month, day)}
         </div>
       </div>
-    </section>
-    <div id="cal-modal-container"></div>`;
+    </section>`;
 }
 
 export function updateCalendarView(root, viewMode, year, month, day) {

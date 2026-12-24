@@ -62,13 +62,17 @@ const INTERPRETIVE = /\b(?:suggest\w*|indicat\w*|seen\s+in|consistent\s+with|ass
 const OTHER_CATEGORY = /\b(borderline|high|very\s+high|low|deficien\w*|insufficien\w*|pre[-\s]?diabet\w*|diabet\w*|toxic|elevated|near\s+optimal|intermediate|risk)\b/i;
 
 /** A result value as printed: a number, possibly with <, > or a high/low flag stuck to it. */
-const VALUE = /^([<>]=?|≤|≥)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)\s*([HL]\*?|\*)?$/i;
+const VALUE = /^([<>]=?|≤|≥)?\s*(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d*\.\d+|\d+)\s*([HL]\*?|\*)?\s*$/i;
+
+/** "?" where the result stands: OCR could not read it with confidence. A unit may follow in the same column. */
+const UNREAD = /^[<>≤≥]?\s*\?(?:\s*(?:[HL]\*?|\*))?(?:\s+(\S.*))?$/i;
 
 const LIMIT_ONE = /(<=|>=|≤|≥|<|>|upto|up\s+to|less\s+than|more\s+than|below|above)\s*(\d*\.?\d+)/i;
 
 function num(token) {
-  const n = Number(String(token).replace(/,/g, ''));
-  return Number.isFinite(n) ? n : null;
+  const text = String(token).replace(/,/g, '').trim();
+  const n = Number(text);
+  return text && Number.isFinite(n) ? n : null;
 }
 
 /** Age in whole years on a date, or null. */
@@ -241,6 +245,7 @@ const RANGE_CONTINUES = /^[-–]\s*\d/;
 /**
  * One row as { name, value, unit, rangeText } or null. Columns are runs of two
  * or more spaces (pdf.js and OCR output keep table columns apart that way).
+ * The value is '' when the row is there but its result could not be read.
  */
 function readRow(line) {
   const cols = line.split(/\s{2,}|\s*\|\s*/).map(c => c.trim()).filter(Boolean);
@@ -248,16 +253,19 @@ function readRow(line) {
     for (let i = 1; i < cols.length; i++) {
       // "98 mg/dL" in one column: split the number from its unit.
       const joined = /^([<>]=?|≤|≥)?\s*(\d[\d,]*\.?\d*|\.\d+)\s*([HL]\*?|\*)?\s+(\S.*)$/i.exec(cols[i]);
-      const plain = VALUE.exec(cols[i]);
-      if (!plain && !(joined && isUnit(joined[4]))) {
+      // One or two letters after the number that are no unit: a high/low mark OCR garbled ("64 TN").
+      const plain = VALUE.exec(joined && /^[a-z]{1,2}\.?$/i.test(joined[4]) && !isUnit(joined[4]) ? cols[i].slice(0, -joined[4].length) : cols[i]);
+      const unread = UNREAD.exec(cols[i]);
+      if (unread && unread[1] && !isUnit(unread[1])) return null; // "? - 50": a range
+      if (!plain && !unread && !(joined && isUnit(joined[4]))) {
         // A method or specimen column between the name and the result is allowed.
         if (/\d/.test(cols[i])) return null;
         continue;
       }
-      const value = plain ? `${plain[1] || ''}${plain[2]}` : `${joined[1] || ''}${joined[2]}`;
+      const value = unread ? '' : plain ? `${plain[1] || ''}${plain[2]}` : `${joined[1] || ''}${joined[2]}`;
       const after = cols.slice(i + 1).filter(c => !FLAG_WORD.test(c));
       if (after.length && (RANGE_CONTINUES.test(after[0]) || /^[,;]/.test(after[0]))) return null;
-      let unit = joined && !plain ? joined[4].trim() : '';
+      let unit = unread ? unread[1] || '' : joined && !plain ? joined[4].trim() : '';
       if (!unit && after.length && isUnit(after[0])) unit = after.shift();
       // Some labs print the unit after the range ("11.6 - 14.6   %").
       if (!unit && after.length > 1 && isUnit(after[after.length - 1])) unit = after.pop();
@@ -310,6 +318,7 @@ function readRow(line) {
  * @param {string} [options.date] the report date, for their age on that day
  * @param {(name: string) => boolean} [options.skipName] names read elsewhere (the blood count)
  * @param {string[]} [options.skipLines] lines already read elsewhere
+ *   A row whose result could not be read has the value ''.
  * @returns {{name: string, value: string, unit: string, refLow: number|null, refHigh: number|null, refText: string, flag: string, line: string}[]}
  */
 export function parseLabResults(text, { sex = '', dob = '', date = '', skipName = () => false, skipLines = [] } = {}) {
@@ -350,7 +359,7 @@ export function parseLabResults(text, { sex = '', dob = '', date = '', skipName 
     // which keeps the full name.
     // The shorter name must be two words or more: "Iron 90" and "Iron Saturation 90" are two tests.
     const sameUnit = u => String(u || '').replace(/\s+/g, '').toLowerCase() === String(row.unit || '').replace(/\s+/g, '').toLowerCase();
-    const wrapped = rows.find(r => r.value === row.value && r.key !== key && sameUnit(r.unit)
+    const wrapped = row.value && rows.find(r => r.value === row.value && r.key !== key && sameUnit(r.unit)
       && (key.startsWith(`${r.key} `) || r.key.startsWith(`${key} `))
       && Math.min(r.key.split(' ').length, key.split(' ').length) >= 2);
     if (wrapped) {
@@ -361,6 +370,7 @@ export function parseLabResults(text, { sex = '', dob = '', date = '', skipName 
     }
     const earlier = byKey.get(key);
     if (earlier) {
+      if (!earlier.value && row.value) Object.assign(earlier, { value: row.value, unit: row.unit || earlier.unit, rangeText: row.rangeText || earlier.rangeText, line });
       // The same test again (a summary page, then the detailed page): the
       // first reading stands; a range printed only with the later one fills in.
       open = earlier.value === row.value && !earlier.rangeText && !earlier.extra.length ? earlier : null;

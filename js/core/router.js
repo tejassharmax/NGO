@@ -5,7 +5,7 @@ import { childRows, childTableHeaders } from '../ui/table.js';
 import { registrationChart } from '../ui/chart.js';
 import { getSession } from './session.js';
 import { getGoogleSheetUrl, getClinicalSheetUrl, getMonthlySheetUrl, getDateRangeReportUrl, getBloodTestSheetUrl, getSheetsConfig, getNgoSlug } from '../google/googleSheetsSync.js';
-import { calendarCard, computeAppointmentStatus, formatSingleDisplayTime } from '../google/googleCalendar.js';
+import { calendarCard, computeAppointmentStatus, formatSingleDisplayTime, typeColor } from '../google/googleCalendar.js';
 import { heading, statCard, field, formatDateForInput, getURLParam, getDynamicGreeting } from '../ui/ui.js';
 import { isFamilySpace, term, personLabel, spaceName } from './space.js';
 import { familyOverviewContent, familyMembersContent, familyMemberContent, familyMemberFormContent, familyDocumentsContent } from '../people/family.js';
@@ -122,7 +122,7 @@ export function shell(page, content) {
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar__header"><a class="sidebar__brand" href="${pagePath('dashboard')}" aria-label="Home"><span class="brand-mark"><svg viewBox="0 0 266.8 169.1" aria-hidden="true"><use href="/assets/brand/mark.svg?v=1#mark"/></svg></span><span class="brand-name">${escapeHTML(ngoName)}</span></a><button class="sidebar__toggle" type="button" data-collapse-sidebar aria-label="Collapse sidebar">${icon(family ? 'chevronLeft' : 'menu')}</button></div>
       <nav class="sidebar__nav">${navHTML}<a class="nav-item ${page === 'settings' ? 'nav-item--active' : ''}" href="${pagePath('settings')}">${icon('settings')}<span class="nav-item__text">Settings</span></a><button class="nav-item nav-item--button" type="button" data-feedback-open>${icon('send')}<span class="nav-item__text">Send feedback</span></button></nav>
-      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(roleLabel())}</span></span></div></div>
+      <div class="sidebar__foot"><div class="workspace-user"><span class="workspace-user__avatar">${family ? escapeHTML(initials(ngoName)) : userInitials}</span><span class="workspace-user__copy"><span class="workspace-user__name">${escapeHTML(ngoName)}</span><span class="workspace-user__role">${escapeHTML(roleLabel())}</span></span></div></div>
     </aside><div class="mobile-backdrop" hidden data-close-sidebar></div>
     <main class="app-main" id="app-main">
       <header class="topbar">
@@ -1176,7 +1176,10 @@ export function appointmentsPage() {
   const upcomingCount = appointments.filter(a => computeAppointmentStatus(a) === 'Upcoming').length;
   const completedCount = appointments.filter(a => computeAppointmentStatus(a) === 'Completed').length;
 
-  // All appointments list sorted by date
+  // What is coming, soonest first, then what is past, latest first.
+  const when = a => `${a.date} ${a.time || ''}`;
+  const isUpcoming = a => computeAppointmentStatus(a) === 'Upcoming';
+  const byDate = [...appointments].sort((a, b) => isUpcoming(b) - isUpcoming(a) || when(a).localeCompare(when(b)) * (isUpcoming(a) ? 1 : -1));
   const allApptsHTML = appointments.length === 0
     ? `<div class="empty-state" style="padding:40px 16px; text-align:center;">
         
@@ -1197,10 +1200,9 @@ export function appointmentsPage() {
             </tr>
           </thead>
           <tbody>
-            ${appointments.map(a => {
+            ${byDate.map(a => {
               const currentStatus = computeAppointmentStatus(a);
               const isCompleted = currentStatus === 'Completed';
-              const typeClass = a.type?.toLowerCase().includes('doctor') ? 'blue' : a.type?.toLowerCase().includes('follow') ? 'green' : a.type?.toLowerCase().includes('dental') ? 'amber' : 'violet';
               const formattedTime = formatSingleDisplayTime(a.time || '10:00 AM');
               const dateObj = new Date(a.date + 'T00:00:00');
               const formattedDate = !isNaN(dateObj) ? dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : (a.date || '—');
@@ -1217,14 +1219,14 @@ export function appointmentsPage() {
                     </div>
                   </td>
                   <td>
-                    <span class="gcal-event-chip gcal-event-chip--${typeClass}" style="display:inline-flex; width:auto; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer;" data-event-id="${a.id}">
+                    <span class="gcal-event-chip gcal-event-chip--${typeColor(a.type)}" style="display:inline-flex; width:auto; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer;" data-event-id="${a.id}">
                       ${escapeHTML(a.type || 'General')}
                     </span>
                   </td>
                   <td>
                     <div style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--color-text);">
                       ${icon('activity')}
-                      <span>${escapeHTML(a.doctor || 'General Clinic')}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML(a.specialty)}</span>` : ''}</span>
+                      <span>${escapeHTML(a.doctor || [a.doctorName, a.clinicName].filter(Boolean).join(', ') || (isFamilySpace() ? 'Not given' : 'General Clinic'))}${a.specialty ? ` · <span style="font-size: 12px; color:var(--color-text-muted);">${escapeHTML(a.specialty)}</span>` : ''}</span>
                     </div>
                   </td>
                   <td>
@@ -1242,7 +1244,7 @@ export function appointmentsPage() {
                         ${icon('eye')}
                         View
                       </button>
-                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="Sync Google Calendar" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
+                      <button class="button button--secondary button--sm" type="button" data-sync-event-id="${a.id}" title="${isFamilySpace() ? 'Add to Google Calendar' : 'Sync Google Calendar'}" style="padding:6px 10px; font-size:12px; color:#1b6b47;">
                         ${icon('calendar')}
                       </button>
                       <button class="button button--danger-outline button--sm" type="button" data-delete-event-id="${a.id}" title="Delete Appointment" style="padding:6px 8px; color:#d93025;">
@@ -1256,7 +1258,7 @@ export function appointmentsPage() {
         </table>
       </div>`;
 
-  return shell('appointments', `${heading('Appointments', 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal data-slot-date="${todayLocal()}" data-slot-time="10:00">${icon('plus')}Book appointment</button>`)}
+  return shell('appointments', `${heading('Appointments', isFamilySpace() ? 'Doctor visits and tests for the whole family.' : 'Visits, kept in your Google Calendar.', `<button class="button button--primary" type="button" data-open-booking-modal>${icon('plus')}Book appointment</button>`)}
   <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
     ${statCard('Total', appointments.length.toLocaleString(), 'calendar', 'blue')}
     ${statCard('Upcoming', upcomingCount.toLocaleString(), 'clock', 'amber')}

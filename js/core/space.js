@@ -81,7 +81,7 @@ const TERMS = {
   pageProfile: ['Child Health Profile', 'Health profile'],
   pageRegister: ['Register child', 'Add family member'],
   searchLabel: ['Search child records', 'Search family records'],
-  searchPlaceholder: ['Search children, health records…', 'Search family, appointments…'],
+  searchPlaceholder: ['Search children, health records…', 'Search family, reports…'],
   workspaceBadge: ['Connected NGO', 'Family space'],
 
   // One person, several people, everyone
@@ -97,11 +97,11 @@ const TERMS = {
   searchCmdCalendar: ['Google Calendar & Health Camps', 'Appointments'],
   searchEmptyHint: [
     'Try searching by student name, guardian, ID (CH-XXXX), blood group, checkup type, or command.',
-    'Try a name, an appointment type or a doctor.'
+    'Try a name, a report, an appointment type or a doctor.'
   ],
   searchInputPlaceholder: [
     'Search students, health records, appointments, or commands…',
-    'Search family members and appointments'
+    'Search family members, reports and appointments'
   ],
 
   // Google Sheets and Calendar
@@ -120,7 +120,7 @@ const TERMS = {
   removedToast: ['Record removed', 'Family member removed'],
   removeBody: [
     'This removes the child record from this workspace and automatically updates your connected Google Sheet. This action cannot be undone.',
-    'This removes this person from your family space and updates your connected Google Sheet. This action cannot be undone.'
+    'This removes this person from your family space, and from your Google Sheet if you connected Google. It cannot be undone.'
   ],
   uploadForPerson: ['Upload Document for Child', 'Upload a report'],
   choosePerson: ['Choose child', 'Choose family member']

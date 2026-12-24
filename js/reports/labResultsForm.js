@@ -49,6 +49,7 @@ export function labResultsSectionHTML({ prefix = '', rows = [], person = {} } = 
 }
 
 function statusHTML(flag, row = {}) {
+  if (row.fromReport && !row.value) return '<span class="lab-status lab-status--check" title="This result was not clear enough to read. Type it in from the report, or leave it out.">Not read</span>';
   if (!flag && decimalSlip(row.value, { low: row.refLow ?? null, high: row.refHigh ?? null })) {
     return '<span class="lab-status lab-status--check" title="The result and the range look like one of them lost a decimal point. Check both against the report.">Check range</span>';
   }

@@ -2,7 +2,7 @@
 // matching them to family members. Header lines below are synthetic, written
 // in the formats Indian labs print.
 import assert from 'node:assert/strict';
-import { readPerson, matchMember, cleanName } from '../js/reports/reportPerson.js';
+import { readPerson, matchMember, cleanName, otherName } from '../js/reports/reportPerson.js';
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; };
@@ -66,6 +66,15 @@ t('no match for a different person or an unclear one', () => {
   assert.equal(matchMember({ name: 'Sunita Sharma' }, family), null);
   assert.equal(matchMember({ name: 'Anirudh' }, [...family, { id: 'FM-4', name: 'Anirudh Rao' }]), null);
   assert.equal(matchMember({ name: '' }, family), null);
+});
+
+t('a report in another name is noticed, a misread letter or a short form is not', () => {
+  const report = 'Patient Name : Mr. ANIRUDH PANDYA    Age/Sex : 45 Y / M';
+  assert.equal(otherName(report, 'Asha Pandya'), 'Anirudh Pandya');
+  assert.equal(otherName(report, 'Anirudh Pandya'), '');
+  assert.equal(otherName(report, 'Anirudh'), '');
+  assert.equal(otherName('Patient Name : Mr. ANIRUDN PANDYA', 'Anirudh Pandya'), '');
+  assert.equal(otherName('Glucose   98   mg/dL', 'Asha Pandya'), '');
 });
 
 console.log(`report person: ${n} tests passed`);

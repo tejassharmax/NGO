@@ -698,7 +698,7 @@ export async function autoSyncDeleteChildFromGoogleSheets(deletedChildId, childN
       if (data && data.success && Array.isArray(data.children)) {
         // The person is already gone from this tab's list. The server's list can
         // lag behind it by a save, so it does not replace this one.
-        toast('Google Sheets Updated', `Removed ${childName || term('personLower')} from connected Google Sheet.`);
+        if (cachedSheetsConfig?.connected) toast('Google Sheets Updated', `Removed ${childName || term('personLower')} from connected Google Sheet.`);
         return data;
       }
     }

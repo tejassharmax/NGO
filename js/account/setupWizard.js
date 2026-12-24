@@ -35,11 +35,11 @@ const STEPS = [
   },
   {
     title: 'Book a visit',
-    text: 'Pick a date for a doctor visit or a test. It goes into your Google Calendar with a reminder.',
+    text: 'Pick a date for a doctor visit or a test. Save it in Google Calendar too if you want a reminder.',
     screen: win(`
       <div class="t4-cal"><b>December</b><div class="t4-grid">${Array.from({ length: 21 }, (_, i) => `<span class="${i === 11 ? 't4-day' : ''}">${i + 8}</span>`).join('')}</div></div>
       <div class="t4-chip">Dr. Mehta · 19 Dec, 10:30</div>
-      <span class="tour__toast t4-toast">Added to Google Calendar</span>`, 4)
+      <span class="tour__toast t4-toast">Appointment saved</span>`, 4)
   },
   {
     title: 'Follow the history',

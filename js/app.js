@@ -18,10 +18,10 @@ import { freeName, initReportName } from './reports/reportName.js';
 import { initLabResultsForm, setLabRows } from './reports/labResultsForm.js';
 import { filePickerHTML, initFilePickers, chosenFile } from './ui/filePicker.js';
 import { initGeminiCard, initGeminiConnectActions } from './assistant/geminiConnect.js';
-import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './google/googleSheetsSync.js';
+import { showSheetsSyncLoader, openGoogleSheetsTemplateModal, fetchSheetsConfig, getSheetsConfig, getNgoSlug, openChildGoogleSheet, pullChildrenFromGoogleSheets, autoSyncDeleteChildFromGoogleSheets, autoSyncChildToGoogleSheets } from './google/googleSheetsSync.js';
 import { fetchDocsConfig } from './google/googleDocsSync.js';
 import { uploadDocumentToDrive, syncSingleDocToDrive, autoSyncPendingDocuments } from './google/googleDriveSync.js';
-import { bookAppointment, updateCalendarView, renderBookingModalMarkup, renderEventDetailsModalMarkup, renderEditAppointmentModalMarkup, renderClinicalDataModalMarkup, buildGoogleCalendarUrl, formatSingleDisplayTime } from './google/googleCalendar.js';
+import { bookAppointment, toastBooked, updateCalendarView, openBookingDialog, openAppointmentDialog, openCheckupDialog, whenHint, computeAppointmentStatus, buildGoogleCalendarUrl } from './google/googleCalendar.js';
 import { initCombobox, comboboxHTML } from './ui/combobox.js';
 import { apiFetch } from './core/apiClient.js';
 import { initInsuranceListeners } from './people/insurance.js';
@@ -53,9 +53,18 @@ let renderCurrentPage = null;
  */
 function refreshPage() {
   if (!isSessionActive()) { window.location.reload(); return; }
-  drawPage(page, { animate: false, keepScroll: true }).then(enableColumnResize);
+  // The calendar stays on the month or day it was showing.
+  const calendar = () => document.querySelector('[data-calendar-root]');
+  const shown = calendar() && ['view-mode', 'year', 'month', 'day'].map(key => calendar().getAttribute(`data-cal-${key}`));
+  drawPage(page, { animate: false, keepScroll: true }).then(() => {
+    enableColumnResize();
+    if (shown && calendar()) updateCalendarView(calendar(), shown[0], ...shown.slice(1).map(Number));
+  });
 }
 window.addEventListener('ayusha:refresh-page', refreshPage);
+
+/** What a family reads after a change: it names their Google Sheet only when Google is connected. */
+const familySaved = text => `${text}${getSheetsConfig()?.connected ? ' Your Google Sheet updates too.' : ''}`;
 
 /** True once this tab holds the space's records, so a page can be drawn before syncing. */
 function hasLocalRecords() {
@@ -79,7 +88,7 @@ function recordsFingerprint() {
 function userIsBusy() {
   const el = document.activeElement;
   if (el && el.closest('#app') && el.matches('input, textarea, select, [contenteditable="true"]')) return true;
-  if (document.querySelector('#modal-root .modal, .gcal-popup-backdrop')) return true;
+  if (document.querySelector('#modal-root .modal')) return true;
   return !!document.querySelector('[data-profile-dropdown]:not([hidden]), [data-notif-dropdown]:not([hidden])');
 }
 
@@ -404,7 +413,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('click', (event) => {
-  const target = event.target.closest('button, a, input[data-global-search], [data-close-sidebar], [data-topbar-back], [data-calendar-day], [data-open-booking-modal], [data-close-cal-modal], [data-toggle-cal-more], [data-open-child-sheet], [data-open-clinical-modal], [data-event-id], [data-delete-event-id], [data-edit-event-id], [data-sync-event-id], .modal-backdrop, .gcal-popup-backdrop');
+  const target = event.target.closest('button, a, input[data-global-search], [data-close-sidebar], [data-topbar-back], [data-calendar-day], [data-open-booking-modal], [data-open-child-sheet], [data-open-clinical-modal], [data-event-id], [data-delete-event-id], [data-sync-event-id], .modal-backdrop');
   if (!target) return;
 
   // Buttons in a hand-built modal that just close it (the link still navigates).
@@ -577,106 +586,36 @@ document.addEventListener('click', (event) => {
       onConfirm: () => {
         deleteAppointment(id);
         toast('Appointment Deleted', 'Appointment removed permanently from schedule.');
-
-        // 1. Remove popover modal if open
-        document.querySelector('#cal-booking-modal')?.remove();
-
-        // 2. Remove table row if deleted from data table
-        deleteBtn.closest('tr.gcal-appt-row')?.remove();
-
-        // 3. Remove all matching event chips and cards from DOM
-        document.querySelectorAll(`[data-event-id="${id}"]`).forEach(el => el.remove());
-
-        // 4. Refresh calendar grid view dynamically if present
-        const calRoot = document.querySelector('[data-calendar-root]');
-        if (calRoot) {
-          const mode = calRoot.getAttribute('data-cal-view-mode') || 'month';
-          const year = parseInt(calRoot.getAttribute('data-cal-year')) || new Date().getFullYear();
-          const month = parseInt(calRoot.getAttribute('data-cal-month')) || new Date().getMonth();
-          const day = parseInt(calRoot.getAttribute('data-cal-day')) || new Date().getDate();
-          updateCalendarView(calRoot, mode, year, month, day);
-        }
+        window.setTimeout(refreshPage, 250);
       }
     });
     return;
   }
 
-  const editBtn = target.closest('[data-edit-event-id]');
-  if (editBtn) {
-    const id = editBtn.getAttribute('data-edit-event-id');
-    const appt = getAppointments().find(a => String(a.id) === String(id));
-    if (appt) {
-      const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-      modalContainer.innerHTML = renderEditAppointmentModalMarkup(appt.id);
-    }
-    return;
-  }
-
   const clinicalBtn = target.closest('[data-open-clinical-modal]');
   if (clinicalBtn) {
-    const id = clinicalBtn.getAttribute('data-open-clinical-modal');
-    const childId = clinicalBtn.getAttribute('data-child-id');
-    const childName = clinicalBtn.getAttribute('data-child-name');
-    const appt = id ? getAppointments().find(a => String(a.id) === String(id)) : null;
-    const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-    if (appt) {
-      modalContainer.innerHTML = renderClinicalDataModalMarkup(appt.id);
-    } else if (childId) {
-      modalContainer.innerHTML = renderClinicalDataModalMarkup(null, childId, childName);
-    }
+    openCheckupDialog(clinicalBtn.dataset.openClinicalModal, clinicalBtn.dataset.childId, clinicalBtn.dataset.childName);
     return;
   }
 
-  const toggleNotesBtn = target.closest('[data-toggle-notes-edit]');
-  if (toggleNotesBtn) {
-    const id = toggleNotesBtn.getAttribute('data-toggle-notes-edit');
-    const viewEl = document.querySelector(`#notes-view-${id}`);
-    const editEl = document.querySelector(`#notes-edit-${id}`);
-    const inputEl = document.querySelector(`#notes-input-${id}`);
-    const btnEl = document.querySelector(`#notes-btn-${id}`);
-    if (viewEl && editEl) {
-      viewEl.style.display = 'none';
-      editEl.style.display = 'block';
-      if (btnEl) btnEl.style.display = 'none';
-      inputEl?.focus();
-    }
-    return;
-  }
-
-  const cancelNotesBtn = target.closest('[data-cancel-notes-edit]');
-  if (cancelNotesBtn) {
-    const id = cancelNotesBtn.getAttribute('data-cancel-notes-edit');
-    const viewEl = document.querySelector(`#notes-view-${id}`);
-    const editEl = document.querySelector(`#notes-edit-${id}`);
-    const btnEl = document.querySelector(`#notes-btn-${id}`);
-    if (viewEl && editEl) {
-      viewEl.style.display = 'block';
-      editEl.style.display = 'none';
-      if (btnEl) btnEl.style.display = 'inline-flex';
-    }
-    return;
-  }
-
-  const saveNotesBtn = target.closest('[data-save-notes-inline]');
-  if (saveNotesBtn) {
-    const id = saveNotesBtn.getAttribute('data-save-notes-inline');
-    const inputEl = document.querySelector(`#notes-input-${id}`);
-    const viewEl = document.querySelector(`#notes-view-${id}`);
-    const editEl = document.querySelector(`#notes-edit-${id}`);
-    const btnEl = document.querySelector(`#notes-btn-${id}`);
-    const newNotes = inputEl ? inputEl.value : '';
-
-    const appt = getAppointments().find(a => String(a.id) === String(id));
-    if (appt) {
-      appt.notes = newNotes;
+  const notesBox = target.closest('[data-appt-notes]');
+  if (notesBox) {
+    const text = notesBox.querySelector('[data-notes-text]');
+    const open = notesBox.querySelector('[data-toggle-notes-edit]');
+    const editor = notesBox.querySelector('[data-notes-edit]');
+    const input = editor.querySelector('textarea');
+    const show = editing => { text.hidden = open.hidden = editing; editor.hidden = !editing; (editing ? input : open).focus(); };
+    if (target === open) show(true);
+    if (target.matches('[data-cancel-notes-edit]')) { input.value = text.textContent; show(false); }
+    if (target.matches('[data-save-notes-inline]')) {
+      const appt = getAppointments().find(a => String(a.id) === target.dataset.saveNotesInline);
+      if (!appt) return;
+      appt.notes = input.value.trim();
       updateAppointment(appt);
-      if (viewEl) {
-        viewEl.textContent = newNotes || 'No specific clinical instructions provided.';
-        viewEl.style.display = 'block';
-      }
-      if (editEl) editEl.style.display = 'none';
-      if (btnEl) btnEl.style.display = 'inline-flex';
-      toast('Notes Saved', `Updated clinical notes for ${appt.childName}.`);
+      text.textContent = appt.notes;
+      open.textContent = appt.notes ? 'Edit note' : 'Add a note';
+      show(false);
+      toast('Note saved', `For ${appt.childName}'s appointment.`);
     }
     return;
   }
@@ -698,19 +637,14 @@ document.addEventListener('click', (event) => {
 
   const eventCard = target.closest('[data-event-id]');
   if (eventCard) {
-    const eventId = eventCard.getAttribute('data-event-id');
-    const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-    modalContainer.innerHTML = renderEventDetailsModalMarkup(eventId);
+    openAppointmentDialog(eventCard.dataset.eventId);
     return;
   }
 
   // ─── Open Booking Popup Modal (from any button or time slot row) ───
   const slotBtn = target.closest('[data-open-booking-modal]');
   if (slotBtn) {
-    const slotDate = slotBtn.getAttribute('data-slot-date') || todayLocal();
-    const slotTime = slotBtn.getAttribute('data-slot-time') || '10:00';
-    const modalContainer = document.querySelector('#modal-root') || document.querySelector('#cal-modal-container') || document.body;
-    modalContainer.innerHTML = renderBookingModalMarkup(slotDate, slotTime);
+    openBookingDialog(slotBtn.dataset.slotDate, slotBtn.dataset.slotTime);
     return;
   }
 
@@ -780,29 +714,9 @@ document.addEventListener('click', (event) => {
 
 
 
-  // Modal Close Button or Overlay Backdrop Click
-  const isExplicitClose = target.closest('[data-close-cal-modal]');
-  const isDirectBackdrop = event.target && event.target.classList && (event.target.classList.contains('modal-backdrop') || event.target.classList.contains('gcal-popup-backdrop') || event.target.dataset.closeCalModalBg !== undefined);
-
-  if (isExplicitClose || isDirectBackdrop) {
-    const modalRoot = document.querySelector('#modal-root');
-    if (modalRoot) modalRoot.replaceChildren();
-    const calModal = document.querySelector('#cal-booking-modal');
-    if (calModal) calModal.remove();
-    return;
-  }
-
-  // "More options" toggle in calendar booking modal
-  if (target.closest('[data-toggle-cal-more]')) {
-    const notesRow = document.querySelector('.gcal-popup-row textarea[name="notes"]');
-    if (notesRow) {
-      const section = notesRow.closest('.gcal-popup-row');
-      if (section) {
-        const isHidden = section.style.display === 'none';
-        section.style.display = isHidden ? '' : 'none';
-        target.textContent = isHidden ? 'Fewer options' : 'More options';
-      }
-    }
+  // The backdrop of a hand-built dialog; modal() closes its own.
+  if (event.target.matches('.modal-backdrop')) {
+    closeModal();
     return;
   }
 
@@ -1009,7 +923,7 @@ document.addEventListener('click', (event) => {
   }
 
   const uploadProfileBtn = target.closest('[data-upload-profile-doc]');
-  if (uploadProfileBtn) {
+  if (uploadProfileBtn && !askForGoogle()) {
     const childId = uploadProfileBtn.dataset.uploadProfileDoc;
     const childName = uploadProfileBtn.dataset.childName || 'Child';
 
@@ -1209,6 +1123,7 @@ document.addEventListener('click', (event) => {
           setVal('checkup-date', item.date);
           setVal('checkup-temp', item.temperature || item.temp);
           setVal('checkup-bp', item.bp || item.bloodPressure);
+          setVal('checkup-height', item.height);
           setVal('checkup-weight', item.weight);
           setVal('checkup-pulse', item.pulse || item.pulseRate);
           setVal('checkup-spo2', item.spo2);
@@ -1289,8 +1204,10 @@ document.addEventListener('click', (event) => {
     const id = deleteClinicalBtn.getAttribute('data-delete-clinical-item');
     const type = deleteClinicalBtn.getAttribute('data-clinical-type') || 'checkup';
     modal({
-      title: 'Delete Clinical Record?',
-      body: '<p>Are you sure you want to permanently delete this clinical record? This change will automatically sync to Google Sheets.</p>',
+      title: isFamilySpace() ? 'Delete this record?' : 'Delete Clinical Record?',
+      body: isFamilySpace()
+        ? '<p>This removes it from the history. It cannot be undone.</p>'
+        : '<p>Are you sure you want to permanently delete this clinical record? This change will automatically sync to Google Sheets.</p>',
       confirmText: 'Delete Record',
       confirmClass: 'button--danger',
       onConfirm: async () => {
@@ -1300,7 +1217,8 @@ document.addEventListener('click', (event) => {
           deleteHealthRecord(id);
         }
         await syncWithServer();
-        toast('Record Deleted', 'Clinical record deleted and syncing to Google Sheet.');
+        if (isFamilySpace()) toast('Deleted', familySaved('The record is removed.'));
+        else toast('Record Deleted', 'Clinical record deleted and syncing to Google Sheet.');
         sessionStorage.setItem('chm_active_profile_tab', 'clinical');
         if (renderCurrentPage) await renderCurrentPage();
       }
@@ -1422,7 +1340,7 @@ document.addEventListener('click', (event) => {
   }
 
   // Open Direct Document Upload Modal
-  if (target.closest('[data-open-upload-modal]')) {
+  if (target.closest('[data-open-upload-modal]') && !askForGoogle()) {
     const family = isFamilySpace();
     // A family's "Upload" buttons beside a person say who to preselect; a home's page has a filter.
     const { personId } = target.closest('[data-open-upload-modal]').dataset;
@@ -1502,14 +1420,16 @@ document.addEventListener('click', (event) => {
     const childName = targetDoc?.child || targetDoc?.childName || '';
 
     modal({
-      title: 'Delete Document?',
-      body: `Are you sure you want to remove <strong>${escapeHTML(docName)}</strong>${childName ? ` for ${escapeHTML(childName)}` : ''} from records?`,
-      confirmText: 'Delete',
+      title: isFamilySpace() ? 'Delete this report?' : 'Delete Document?',
+      body: isFamilySpace()
+        ? `<p><strong>${escapeHTML(docName)}</strong> will be removed from ${childName ? `${escapeHTML(childName)}’s` : 'your family’s'} records in Ayusha.${targetDoc?.driveFileId ? ' The file itself stays in your Google Drive.' : ''}</p>`
+        : `Are you sure you want to remove <strong>${escapeHTML(docName)}</strong>${childName ? ` for ${escapeHTML(childName)}` : ''} from records?`,
+      confirmText: isFamilySpace() ? 'Delete report' : 'Delete',
       confirmClass: 'button--danger',
       onConfirm: async () => {
         const identifier = (targetDoc && targetDoc.id) ? targetDoc.id : (docId || docIdx);
         deleteUploadedDoc(identifier);
-        toast('Document removed', `${docName} deleted from records.`);
+        toast(isFamilySpace() ? 'Report deleted' : 'Document removed', `${docName} deleted from records.`);
 
         // Visually remove the card from the UI immediately
         const card = deleteDocBtn.closest('article.document-card');
@@ -1641,23 +1561,30 @@ function saveProfileUpload(file, { title, childName, childId, docType }) {
 }
 
 /**
- * Save a family's report. It goes to Google Drive first and the record keeps
- * only the Drive link, so a large PDF never has to fit in the tab's working
- * copy. Only when Drive cannot take it is the file kept in the record, to be
- * sent once Google is connected.
+ * Files live only in the space's own Google Drive, never in the app or the browser. Without Google,
+ * say so before a form is filled in or a report is read.
+ * @returns {boolean} true when Google is missing
  */
-async function saveFamilyReport(file, { title, childName, childId = null, docType, date }, { reload = true, quiet = false } = {}) {
-  const say = (...args) => { if (!quiet) toast(...args); };
+function askForGoogle() {
+  if (getSheetsConfig()?.connected !== false) return false;
+  const canConnect = isAdmin();
+  modal({
+    title: 'Connect Google first',
+    body: canConnect
+      ? '<p>Reports are kept in your own Google Drive, not in Ayusha. Connect your Google account once, then upload.</p>'
+      : '<p>Reports are kept in your family’s Google Drive. Ask the person who started this family space to connect Google in Settings.</p>',
+    confirmText: canConnect ? 'Connect Google' : 'OK',
+    onConfirm: () => { if (canConnect) window.location.href = `/api/google/connect?ngo=${encodeURIComponent(getNgoSlug())}`; }
+  });
+  return true;
+}
+
+/** Save a report in Google Drive; the record keeps only the link to it. */
+async function saveFamilyReport(file, { title, childName, childId = null, docType, date }) {
   // Drive replaces a file of the same name in the person's folder. A home sends the same document again on purpose.
   if (isFamilySpace()) title = freeName(title, getUploadedDocs().filter(d => (d.childName || d.child) === childName).map(d => d.name));
-  // Files live only in the family's own Google Drive, never in the app or the browser.
-  if (getSheetsConfig()?.connected === false) {
-    say('Connect Google first', isFamilySpace() && !isAdmin()
-      ? 'Reports are kept in your family\'s Google Drive. Ask the person who started this family space to connect Google in Settings.'
-      : 'Reports are kept in your own Google Drive. Connect Google in Settings, then upload again.', 'error');
-    return false;
-  }
-  say('Uploading report...', getSheetsConfig()?.connected ? 'Saving it to your Google Drive...' : 'Saving it...', 'info');
+  if (askForGoogle()) return;
+  toast('Uploading report...', 'Saving it to your Google Drive...', 'info');
   let driveRes = null;
   try {
     driveRes = await uploadDocumentToDrive(file, { childName, childId, docName: title, docType });
@@ -1665,17 +1592,15 @@ async function saveFamilyReport(file, { title, childName, childId = null, docTyp
     console.warn('[Drive Upload]', err);
   }
 
-  if (driveRes && driveRes.success && driveRes.driveUrl) {
-    const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
-    updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
-    logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
-    say('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
-  } else {
-    say('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
-    return false;
+  if (!driveRes?.success || !driveRes.driveUrl) {
+    toast('Report not saved', 'It could not be saved to your Google Drive. Please try again in a moment.', 'error');
+    return;
   }
-  if (reload) window.setTimeout(reloadAfterUpload, 300);
-  return true;
+  const doc = addUploadedDoc(title, childName, null, 'Verified', docType, childId, driveRes.driveFileId, driveRes.driveUrl);
+  updateUploadedDoc(doc.id, { date, childFolderId: driveRes.childFolderId, childFolderUrl: driveRes.childFolderUrl });
+  logActivity('doc_uploaded', childName, `Uploaded ${title} (${docType})`);
+  toast('Saved to Google Drive', `${title} is in ${childName}'s folder in your Google Drive.`, 'success');
+  window.setTimeout(reloadAfterUpload, 300);
 }
 
 // ─── Drag-and-Drop Row Reorder (Apple-style) ───
@@ -2046,22 +1971,32 @@ function initFormListeners() {
     window.setTimeout(refreshPage, 250);
   });
 
-  // Appointment form (legacy & calendar widget)
+  /** Says what is missing under the field itself. The browser's own bubble would cover the next field. */
+  const nothingMissing = (form) => {
+    form.querySelectorAll('.field__error').forEach(error => error.remove());
+    const missing = [...form.querySelectorAll('[data-missing]')].filter(field => field.querySelector(':invalid'));
+    missing.forEach(field => {
+      const input = field.querySelector(':invalid');
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', `missing-${input.name}`);
+      field.insertAdjacentHTML('beforeend', `<p class="field__error" id="missing-${input.name}">${escapeHTML(field.dataset.missing)}</p>`);
+    });
+    missing[0]?.querySelector(':invalid').focus();
+    return !missing.length;
+  };
+  const isVaccination = type => /^vaccination$/i.test(type.trim());
+
+  // Appointment form
   let isBookingSubmitting = false;
   const handleBookingSubmit = (form) => {
-    if (isBookingSubmitting) return;
-    if (!form.reportValidity()) return;
+    if (isBookingSubmitting || !nothingMissing(form)) return;
     isBookingSubmitting = true;
 
-    const submitBtn = form.querySelector('button[type="submit"]');
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Scheduling...';
-    }
-
     const values = Object.fromEntries(new FormData(form));
-    const vaccineName = values.type === 'Vaccination' ? (values.vaccineName || '').trim() : '';
-    const isAllChildren = values.childId === 'ALL' || values.selectAllChildren === 'true';
+    const vaccineName = isVaccination(values.type) ? (values.vaccineName || '').trim() : '';
+    const isAllChildren = values.childId === 'ALL';
+    // A home always gets the Google Calendar tab; a family can untick it.
+    const toCalendar = !isFamilySpace() || Boolean(values.toCalendar);
 
     if (isAllChildren) {
       const allChildren = getChildren();
@@ -2090,14 +2025,16 @@ function initFormListeners() {
           date: values.date,
           time: values.time || '10:00',
           doctor: values.doctor || '',
+          clinicName: (values.clinicName || '').trim(),
+          doctorName: (values.doctorName || '').trim(),
           specialty: values.specialty || '',
           vaccineName,
           notes: values.notes || '',
           isGroupPlan: true
         }, true, allChildren);
 
-        window.open(groupCalUrl, '_blank');
-        toast('Group Appointment Scheduled', `Scheduled ${values.type} for all ${allChildren.length} records on ${values.date}. Google Calendar synced.`);
+        if (toCalendar) window.open(groupCalUrl, '_blank');
+        toastBooked('Group Appointment Scheduled', isFamilySpace() ? `${values.type} for all ${allChildren.length} members.` : `Scheduled ${values.type} for all ${allChildren.length} records on ${values.date}.`, toCalendar);
       } else {
         toast('No Records Yet', 'Please add records before booking group appointments.');
       }
@@ -2114,14 +2051,12 @@ function initFormListeners() {
         doctorName: (values.doctorName || '').trim(),
         specialty: values.specialty || '',
         vaccineName,
-        notes: values.notes || ''
+        notes: values.notes || '',
+        toCalendar
       });
     }
 
-    const modalRoot = document.querySelector('#modal-root');
-    if (modalRoot) modalRoot.replaceChildren();
-    const calModal = document.querySelector('#cal-booking-modal');
-    if (calModal) calModal.remove();
+    closeModal();
 
     window.setTimeout(() => {
       isBookingSubmitting = false;
@@ -2131,7 +2066,7 @@ function initFormListeners() {
 
   document.addEventListener('submit', (event) => {
     const form = event.target;
-    if (form && (form.getAttribute('id') === 'cal-booking-form' || form.getAttribute('id') === 'appointment-form' || form.classList.contains('cal-booking-form'))) {
+    if (form?.getAttribute('id') === 'cal-booking-form') {
       event.preventDefault();
       handleBookingSubmit(form);
     }
@@ -2142,19 +2077,20 @@ function initFormListeners() {
     const form = event.target;
     if (!form || form.getAttribute('id') !== 'cal-edit-appointment-form') return;
     event.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!nothingMissing(form)) return;
 
     const values = Object.fromEntries(new FormData(form));
     const child = getChild(values.childId);
     const existing = getAppointments().find(a => String(a.id) === String(values.id));
 
     const updatedAppt = {
+      ...existing, // what the form does not show, such as the yearly plan it belongs to
       id: values.id,
       childId: values.childId,
       childName: child ? child.name : (existing ? existing.childName : 'Unknown'),
       type: values.type,
       specialty: values.specialty || '',
-      vaccineName: values.type === 'Vaccination' ? (values.vaccineName || '').trim() : '',
+      vaccineName: isVaccination(values.type) ? (values.vaccineName || '').trim() : '',
       date: values.date,
       time: values.time || '10:00',
       doctor: values.doctor || '',
@@ -2166,12 +2102,8 @@ function initFormListeners() {
     };
 
     updateAppointment(updatedAppt);
-    toast('Appointment Updated', `${updatedAppt.childName} — ${updatedAppt.type} saved.`);
-
-    const modalRoot = document.querySelector('#modal-root');
-    if (modalRoot) modalRoot.replaceChildren();
-    const calModal = document.querySelector('#cal-booking-modal');
-    if (calModal) calModal.remove();
+    toast('Appointment updated', `${updatedAppt.childName}, ${updatedAppt.type}.`);
+    closeModal();
 
     window.setTimeout(refreshPage, 250);
   });
@@ -2191,7 +2123,7 @@ function initFormListeners() {
     const bloodDate = values.blood_date || checkupDate;
     const rawGrowthId = (values.existingGrowthId || '').trim();
     const rawBloodId = (values.existingBloodId || '').trim();
-    const hasGrowthData = values.temperature || values.bp || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
+    const hasGrowthData = values.temperature || values.bp || values.height || values.weight || values.pulse || values.spo2 || values.complaint || values.prescription || values.eyeCheckup;
     let labResults = [];
     try { labResults = JSON.parse(values.labResults || '[]'); } catch (e) { labResults = []; }
     if (!Array.isArray(labResults)) labResults = [];
@@ -2202,7 +2134,7 @@ function initFormListeners() {
       return;
     }
 
-    const saveBtns = form.querySelectorAll('button[type="submit"]');
+    const saveBtns = [...form.elements].filter(el => el.type === 'submit'); // the dialog's is outside the form
     saveBtns.forEach(btn => {
       btn.disabled = true;
       btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" class="spin"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg> Saving &amp; Syncing...`;
@@ -2221,6 +2153,7 @@ function initFormListeners() {
           date: checkupDate,
           temperature: (values.temperature || '').trim(),
           bp: (values.bp || '').trim(),
+          height: (values.height || '').trim(),
           weight: (values.weight || '').trim(),
           pulse: (values.pulse || '').trim(),
           spo2: (values.spo2 || '').trim(),
@@ -2262,7 +2195,8 @@ function initFormListeners() {
       // 3. Immediately trigger server & sheets sync (serialized on backend)
       await syncWithServer();
 
-      toast('Clinical Details Saved', `Vitals and lab report saved & syncing to ${childName}'s Google Sheet.`);
+      if (isFamilySpace()) toast('Saved', familySaved(`${childName}'s record is saved.`));
+      else toast('Clinical Details Saved', `Vitals and lab report saved & syncing to ${childName}'s Google Sheet.`);
 
       // Reset hidden IDs and edit banner
       const growthIdInput = form.querySelector('#prof-growth-id');
@@ -2272,11 +2206,7 @@ function initFormListeners() {
       const banner = form.querySelector('#prof-edit-banner');
       if (banner) banner.style.display = 'none';
 
-      // Close modal if open
-      const modalRoot = document.querySelector('#modal-root');
-      if (modalRoot) modalRoot.replaceChildren();
-      const calModal = document.querySelector('#cal-booking-modal');
-      if (calModal) calModal.remove();
+      closeModal();
 
       // If from child profile, re-render current page keeping clinical tab active
       if (isProfileForm || window.location.hash.includes('child-profile')) {
@@ -2287,15 +2217,7 @@ function initFormListeners() {
         return;
       }
 
-      // Refresh calendar view if present
-      const calRoot = document.querySelector('[data-calendar-root]');
-      if (calRoot) {
-        const mode = calRoot.getAttribute('data-cal-view-mode') || 'month';
-        const year = parseInt(calRoot.getAttribute('data-cal-year')) || new Date().getFullYear();
-        const month = parseInt(calRoot.getAttribute('data-cal-month')) || new Date().getMonth();
-        const day = parseInt(calRoot.getAttribute('data-cal-day')) || new Date().getDate();
-        updateCalendarView(calRoot, mode, year, month, day);
-      }
+      window.setTimeout(refreshPage, 250);
     } catch (err) {
       console.error('Error saving clinical details:', err);
       toast('Save Error', 'Failed to save clinical details. Please try again.');
@@ -2306,75 +2228,28 @@ function initFormListeners() {
     }
   });
 
-  // Sync Child Select & All Children Pill toggle
-  document.addEventListener('change', (event) => {
-    const target = event.target;
-    if (target && target.id === 'cal-all-children-check') {
-      const select = document.querySelector('#cal-child-select');
-      const pill = document.querySelector('#cal-all-pill');
-      if (target.checked) {
-        if (select) select.value = 'ALL';
-        pill?.classList.add('gcal-all-pill--active');
-        pill?.setAttribute('aria-pressed', 'true');
-      } else {
-        if (select && select.value === 'ALL') select.value = '';
-        pill?.classList.remove('gcal-all-pill--active');
-        pill?.setAttribute('aria-pressed', 'false');
-      }
+  // Appointment form: the vaccine's name only for a vaccination, and the date in words
+  const onAppointmentInput = ({ target }) => {
+    const form = target.closest?.('.appt-form');
+    if (!form) return;
+    if (target.name === 'type') form.querySelector('[data-vaccine-field]').hidden = !isVaccination(target.value);
+    const { date, time, status } = form.elements;
+    if (target === date || target === time) {
+      form.querySelector('[data-when-hint]').textContent = whenHint(date.value, time.value);
+      // A past visit moved to a later day is upcoming again.
+      if (status && status.value !== 'Cancelled') status.value = computeAppointmentStatus({ date: date.value, time: time.value });
     }
-
-    if (target && target.name === 'type' && target.closest('#cal-booking-form, #cal-edit-appointment-form')) {
-      const vaccineRow = target.closest('form').querySelector('#cal-vaccine-row');
-      if (vaccineRow) vaccineRow.hidden = target.value !== 'Vaccination';
+    const field = target.closest('[data-missing]');
+    if (field && !field.querySelector(':invalid')) {
+      field.querySelector('.field__error')?.remove();
+      field.querySelectorAll('[aria-invalid]').forEach(el => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
     }
-
-    if (target && target.id === 'cal-child-select') {
-      const checkbox = document.querySelector('#cal-all-children-check');
-      const pill = document.querySelector('#cal-all-pill');
-      if (target.value === 'ALL') {
-        if (checkbox) checkbox.checked = true;
-        pill?.classList.add('gcal-all-pill--active');
-        pill?.setAttribute('aria-pressed', 'true');
-      } else {
-        if (checkbox) checkbox.checked = false;
-        pill?.classList.remove('gcal-all-pill--active');
-        pill?.setAttribute('aria-pressed', 'false');
-      }
-    }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === ' ' || event.key === 'Enter') {
-      const pill = event.target.closest?.('#cal-all-pill');
-      if (pill) {
-        event.preventDefault();
-        const checkbox = pill.querySelector('#cal-all-children-check');
-        if (checkbox) {
-          checkbox.checked = !checkbox.checked;
-          checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-    }
-  });
+  };
+  document.addEventListener('input', onAppointmentInput);
+  document.addEventListener('change', onAppointmentInput);
 
   // ── Custom Combobox Dropdown ──
   initCombobox();
-
-  // Live date & time text update in booking popup
-  document.addEventListener('input', (event) => {
-    const form = event.target.closest('#cal-booking-form');
-    if (!form) return;
-    const dateInput = form.querySelector('[name="date"]');
-    const timeInput = form.querySelector('[name="time"]');
-    const displayEl = form.querySelector('.gcal-popup-date-display');
-    if (displayEl && dateInput && dateInput.value) {
-      const dateObj = new Date(dateInput.value + 'T00:00:00');
-      const displayDate = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-      const rawTime = timeInput ? timeInput.value : '';
-      const displayTime = rawTime ? formatSingleDisplayTime(rawTime) : '';
-      displayEl.textContent = `${displayDate}${displayTime ? ` · ${displayTime}` : ''}`;
-    }
-  });
 }
 
 document.addEventListener('keydown', (event) => {

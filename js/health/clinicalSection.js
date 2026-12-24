@@ -39,6 +39,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
       ? `<span>${[
           item.temperature ? `${item.temperature}°F` : '',
           item.bp ? `BP ${item.bp}` : '',
+          family && item.height ? `${item.height}cm` : '',
           item.weight ? `${item.weight}kg` : '',
           item.pulse ? `${item.pulse}bpm` : '',
           item.spo2 ? `SpO2 ${item.spo2}%` : ''
@@ -88,7 +89,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
           <div>
             <h2 class="card__title" style="margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">${family ? 'Add a checkup or blood test' : 'Checkup and blood test'}
             </h2>
-            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date. Saving updates your records and your Google Sheet.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
+            <p class="card__caption" style="margin: 0;">${family ? 'Enter at least one value from a doctor visit or a blood test report, and its date.' : 'Vitals from a checkup and values from a blood report. Saving also updates the Google Sheet.'}</p>
           </div>
           <button class="button button--primary" id="btn-save-profile-clinical" type="submit" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; padding: 8px 18px;">
             ${icon('check')}
@@ -111,7 +112,7 @@ export function clinicalSectionHTML(child, growth, healthRecs) {
           existingBlood: {},
           targetDate: todayLocal(),
           prefix: 'prof-',
-          person: { sex: child.gender || '', dob: child.dob || '' }
+          person: { sex: child.gender || '', dob: child.dob || '', relation: child.relation || '' }
         })}
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--color-border);">

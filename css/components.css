@@ -360,6 +360,11 @@ tr.drag-flash {
 .modal__title { font-size: 20px; }
 .modal__body { padding: 0 24px 24px; color: var(--color-text-muted); }
 .modal__footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; border-top: 1px solid var(--color-border); }
+.modal__footer .button--delete { margin: 0 auto 0 -12px; color: var(--color-danger); }
+.modal--wide { width: min(100%, 820px); }
+/* A long form scrolls between its title and its buttons. */
+.modal--form { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); }
+.modal--form .modal__body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c9c5ba transparent; }
 .toast-stack { position: fixed; z-index: 120; right: 20px; bottom: 20px; display: grid; gap: 10px; width: min(380px, calc(100vw - 40px)); }
 .toast { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; color: #1e293b; background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%); border: 1px solid rgba(255, 255, 255, 0.65); border-radius: 20px; box-shadow: 0 12px 36px rgba(15, 23, 42, 0.12), inset 0 1px 1.5px rgba(255, 255, 255, 0.9); animation: enter 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .toast__icon { display: grid; flex: 0 0 24px; width: 24px; height: 24px; color: #16a34a; background: rgba(22, 163, 74, 0.12); border-radius: 50%; place-items: center; border: 1px solid rgba(22, 163, 74, 0.2); }
@@ -560,7 +565,7 @@ tr.drag-flash {
 .who-growth__item .who-growth__note { margin-top: 6px; }
 .who-growth__chart { display: block; width: 100%; max-width: 640px; height: auto; }
 .who-growth__grid { stroke: var(--color-border); stroke-width: 1; }
-.who-growth__axis { fill: var(--color-text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.who-growth__axis { stroke: none; fill: var(--color-text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 .who-growth__curve { fill: none; stroke: var(--color-text-muted); stroke-width: 1; opacity: .45; }
 .who-growth__curve--median { opacity: .8; stroke-dasharray: 4 3; }
 .who-growth__path { fill: none; stroke: var(--color-primary); stroke-width: 2; }

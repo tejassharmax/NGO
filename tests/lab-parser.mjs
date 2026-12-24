@@ -202,5 +202,64 @@ check('two tests with the same value but different units stay two rows', layouts
 check('an adult range among children\'s ranges is used for an adult', pickRange('Adults : 200-360 mg/dL  Children (0-4 days): 130-275 mg/dL', { age: 40 }).low === 200 && pickRange('Adults : 200-360 mg/dL  Children (0-4 days): 130-275 mg/dL', { age: 8 }).low === null);
 check('"Sufficiency : 30-100" is the normal one of the vitamin D categories', pickRange('Deficiency : <20 ng/mL  Insufficiency : 20-30 ng/mL  Sufficiency : 30-100 ng/mL').low === 30);
 
+// "?" is a number OCR could not read with confidence (js/reports/ocrWords.js).
+const unread = parseLabResults(`
+Urea   ?   mg/dL   17.0 - 43.0
+Uric Acid   ? mg/dL   3.5 - 7.2
+Calcium   ? H   mg/dL   8.8 - 10.6
+TSH   ? - 4.94   uIU/mL
+Creatinine   ?   mg/dL   0.67 - 1.17
+Creatinine   0.91   mg/dL   0.67 - 1.17
+HDL Cholesterol   64 TN   mg/dL   40 - 60
+Lab No   ?
+`);
+const U = name => byName(unread, name);
+check('a result that could not be read is a blank row with its unit and range', U('Urea')?.value === '' && U('Urea').unit === 'mg/dL' && U('Urea').refHigh === 43 && U('Urea').flag === '', JSON.stringify(U('Urea')));
+check('the unit or a high mark in the same column is not lost', U('Uric Acid')?.unit === 'mg/dL' && U('Calcium')?.unit === 'mg/dL', JSON.stringify([U('Uric Acid'), U('Calcium')]));
+check('half a range is not an unread result', !U('TSH') && !unread.some(r => /lab no/i.test(r.name)), JSON.stringify(unread.map(r => r.name)));
+check('a result read on a later page fills the blank', U('Creatinine')?.value === '0.91' && U('Creatinine').flag === 'within' && unread.filter(r => r.name === 'Creatinine').length === 1);
+check('a garbled high mark beside the number is not its unit', U('HDL Cholesterol')?.value === '64' && U('HDL Cholesterol').unit === 'mg/dL', JSON.stringify(U('HDL Cholesterol')));
+check('an empty result has no flag', flagFor('', { low: 3.5, high: 7.2 }) === '' && !decimalSlip('', { low: 3.5, high: 7.2 }));
+
+// Web-made reports centre the result beside a name and its method, which are on two lines.
+const centred = parseLabResults(`
+BIOCHEMISTRY
+Vitamin D 25-OH
+(CLIA)   29.8   ng/mL   30.0 - 100.0
+Calcium
+10.3 H   mg/dL   8.8 - 10.2
+(Arsenazo)
+Sodium   140   mmol/L
+136 - 145
+Urea   28.4   mg/dL   17.0 - 43.0
+(Urease)
+Deficiency
+< 20   ng/mL
+`);
+const C = name => byName(centred, name);
+check('a result beside the method, or between it and the name, belongs to the name', C('Vitamin D 25-OH')?.value === '29.8' && C('Vitamin D 25-OH').flag === 'below' && C('Calcium')?.value === '10.3' && C('Calcium').flag === 'above', JSON.stringify(centred));
+// The same page photographed at a tilt: brackets misread, specks beside the name, ranges set wide.
+const tilted = parseLabResults(`
+Vitamin B12   -
+(CLA   348   211-911   pg/mL
+SGOT (AST
+(IFCCY   (AST)   56 H   0-50   U/L
+Creatinine   0.68
+(Jaffe)   .   0.67 - 1.17   mg/dL
+Haemoglobin (Hb
+Haemog|   (   )   12.6 L   13.0 - 17.0   g/dL
+MCV   :   79.7   fL   83.0   -   101.0
+TC/HDL Ratio   3.2   -   3.3 - 4.4
+Glucose Tolerance Test
+Glucose   95   mg/dL   70 - 100
+`);
+const T = name => byName(tilted, name);
+check('a result on its method\'s line belongs to the name above, with specks and misread brackets', T('Vitamin B12')?.value === '348' && tilted.some(r => /^SGOT/.test(r.name) && r.value === '56') && tilted.some(r => /^Haemoglobin/.test(r.name) && r.value === '12.6'), JSON.stringify(tilted));
+check('a range on its method\'s line belongs to the result above', T('Creatinine')?.value === '0.68' && T('Creatinine').refHigh === 1.17, JSON.stringify(T('Creatinine')));
+check('a range set wide is one range, and a dash alone is an empty column', T('MCV')?.refLow === 83 && T('MCV').refHigh === 101 && T('TC/HDL Ratio')?.value === '3.2' && T('TC/HDL Ratio').refLow === 3.3, JSON.stringify([T('MCV'), T('TC/HDL Ratio')]));
+check('a heading above a test of its own is not its name', T('Glucose')?.value === '95' && !tilted.some(r => /Tolerance/.test(r.name)), JSON.stringify(tilted.map(r => r.name)));
+
+check('the lines around it stay what they were', centred.length === 4 && C('Urea')?.value === '28.4' && C('Sodium')?.refText === '136 - 145', JSON.stringify(centred.map(r => r.name)));
+
 if (failed) { console.log(`\n${failed} failing`); process.exit(1); }
 console.log('\nAll passing');

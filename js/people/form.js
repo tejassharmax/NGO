@@ -52,8 +52,9 @@ export function collectChild(form) {
     // Health baseline fields
     height: values.height ? String(values.height).replace(/[^0-9.]/g, '').trim() : '',
     weight: values.weight ? String(values.weight).replace(/[^0-9.]/g, '').trim() : '',
-    medicalConditions: values.medicalConditions || '',
-    allergies: values.allergies || '',
+    // Choosing from the list leaves ", " behind, ready for the next one.
+    medicalConditions: (values.medicalConditions || '').replace(/[\s,]+$/, ''),
+    allergies: (values.allergies || '').replace(/[\s,]+$/, ''),
     medications: values.medications || '',
     dentalRemarks: values.dentalRemarks || '',
     hygieneIndex: values.hygieneIndex || '',

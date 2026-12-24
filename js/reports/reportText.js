@@ -5,6 +5,28 @@
  * (labReportParser.js). Pure functions only.
  */
 
+import { editDistance } from '../core/utils.js';
+
+/** A word as OCR sees it: i, l, t, j, f, 1 and | look alike in small print. */
+const shapeOf = word => word.toLowerCase().replace(/[^a-z1|]/g, '').replace(/[iltjf1|]/g, 'l');
+
+/**
+ * Puts right words that OCR misspelt: "HAEMOGT.OBTN" is one of the known words, HAEMOGLOBIN,
+ * with letters taken for others. A long word may also have a letter or two wrong. A word as
+ * close to two known ones stays as it is, unless they are one word and its plural.
+ */
+export function correctWords(text, known) {
+  return text.replace(/[a-z][a-z.,|1]{2,}[a-z1|][.,]?/gi, word => {
+    if (known.includes(word.toLowerCase().replace(/[^a-z]/g, ''))) return word;
+    const shape = shapeOf(word);
+    const most = shape.length >= 10 ? 2 : shape.length >= 7 ? 1 : 0;
+    const [best, next] = known.map(name => ({ name, off: editDistance(shapeOf(name), shape) })).sort((a, b) => a.off - b.off);
+    if (best.off > most || (next.off === best.off && !next.name.startsWith(best.name))) return word;
+    if (word === word.toUpperCase()) return best.name.toUpperCase();
+    return word[0] === word[0].toUpperCase() ? best.name[0].toUpperCase() + best.name.slice(1) : best.name;
+  });
+}
+
 /**
  * A number as printed: 13.2, 7,500, 2,50,000 (Indian grouping) or .5, possibly
  * with a high/low flag stuck to it ("12.4L", "11.0H*").
@@ -66,11 +88,45 @@ export function firstNumber(text) {
   return Number.isFinite(n) ? { n, token: m[1], index: m.index } : null;
 }
 
-/** Lines of text, tidied: OCR number slips fixed and runs of spaces kept as a column gap. */
+/** A range set wide, "79.7   fL   83.0   -   101.0", after its result: a dash alone may also be an empty column. */
+const WIDE_RANGE = /(?<=\s\d[\d.,]*\s.*(?:\d|\?))\s+[-–—]\s+(?=(?:\d[\d.,]*|\?)(?![\d.,]|\s*[-–—]\s*\d))/g;
+
+/** "SGOT (AST": a short name whose closing bracket was lost before the next column. */
+const OPEN_BRACKET = /(\([a-z]{2,6})(?=\s{2,}|$)/gi;
+
+/** What may stand where a name should be: the method, "(CLIA)", also with its bracket misread, and specks taken for signs. */
+const METHOD = /^(?:(?:\(\S.*?|[^\w\s<>?]\S{0,3})\s{2,})+/;
+const RESULT_CELL = /^(?:[<>]\s*)?(?:\d[\d.,]*|\?)(?:\s?[HL])?\s{2,}[^\s\-–—]/i;
+const RANGE_CELL = /^(?:\d[\d.,]*|\?)\s*[-–—]\s*(?:\d|\?)/;
+
+/**
+ * A name and its method are on two lines, and the result is centred beside them or, in a tilted
+ * photo, on the second: "Vitamin D 25-OH", then "(CLIA)   29.8   ng/mL". Returns the two as one
+ * line, or null when the second is a line of its own.
+ */
+function joined(above, line) {
+  // A tilted name may also be read twice, the second time cut short: "Haemoglobin (Hb", "Haemog|   12.6".
+  const [again] = /^[a-z]{4,}/i.exec(line) || [];
+  if (again && again.length < line.search(/\s{2,}|$/) + 1 && above.startsWith(again) && /[a-z]/i.test(above[again.length] || '')) line = line.slice(line.search(/\s{2,}|$/)).trim();
+  const name = above.replace(/(?:\s{2,}[^\s\d?]{1,2})+$/, '');
+  const rest = line.replace(METHOD, '');
+  if (!/[a-z]{2}/i.test(name) || name.endsWith(':')) return null;
+  const cells = name.split(/\s{2,}/);
+  const fits = cells.length === 1 ? RESULT_CELL.test(rest) : cells.length === 2 && /^[<>]?\s*\d[\d.,]*(?:\s?[HL])?$/i.test(cells[1]) && RANGE_CELL.test(rest);
+  return fits ? `${name}   ${rest}` : null;
+}
+
+/** Lines of text, tidied: OCR number slips fixed, runs of spaces kept as a column gap, and each result beside its name. */
 export function toLines(text) {
   return String(text || '')
     .replace(/\r/g, '')
     .split('\n')
-    .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim())
-    .filter(Boolean);
+    .map(l => repairNumbers(l.replace(/\t/g, '   ')).trim().replace(WIDE_RANGE, ' - ').replace(OPEN_BRACKET, '$1)'))
+    .filter(Boolean)
+    .reduce((lines, line) => {
+      const one = lines.length && joined(lines[lines.length - 1], line);
+      if (one) lines[lines.length - 1] = one;
+      else lines.push(line);
+      return lines;
+    }, []);
 }

@@ -5,9 +5,14 @@
  * data-combobox="suggest" (comboboxHTML) is for short lists where the typed text usually
  * means one of the options: "la" becomes "Lab Report" on Enter or on leaving the field.
  * Anything not in the list is kept as typed.
+ *
+ * data-combobox="list" (suggestListHTML) is a text box holding several of them, with commas
+ * between. It offers what the last one could be, misspelt too, and never changes it by itself.
  */
 
-import { icon, escapeHTML } from '../core/utils.js';
+import { icon, escapeHTML, editDistance } from '../core/utils.js';
+
+const optionsHTML = (id, options) => options.map(([v, label], i) => `<div class="combobox__option" role="option" id="${id}-${i}" data-combobox-option="${escapeHTML(v)}">${escapeHTML(label)}<span class="combobox__option-check">${icon('check')}</span></div>`).join('');
 
 /**
  * A required "suggest" field. Its form value and its 'change' event are those of a <select>.
@@ -20,14 +25,42 @@ export function comboboxHTML({ name, id, options, value = '', placeholder = '', 
       <input class="${inputClass}" type="text" name="${name}" id="${id}" value="${escapeHTML(value)}" placeholder="${escapeHTML(placeholder)}" maxlength="60" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" data-combobox-input>
       <span class="combobox__chevron" aria-hidden="true">${icon('chevronDown')}</span>
       <div class="combobox__panel" role="listbox" id="${id}-list" data-combobox-panel>
-        ${options.map(([v, label], i) => `<div class="combobox__option" role="option" id="${id}-${i}" data-combobox-option="${escapeHTML(v)}">${escapeHTML(label)}<span class="combobox__option-check">${icon('check')}</span></div>`).join('')}
+        ${optionsHTML(id, options)}
         <div class="combobox__empty" data-combobox-empty style="display:none;"><b>Not in the list</b>It is saved the way you typed it</div>
       </div>
     </div>`;
 }
 
+/** A text box for several things, such as a person's allergies. */
+export function suggestListHTML({ name, id, options, value = '', placeholder = '' }) {
+  return `
+    <div class="combobox" data-combobox="list">
+      <textarea class="textarea" name="${name}" id="${id}" placeholder="${escapeHTML(placeholder)}" autocomplete="off" aria-autocomplete="list" aria-controls="${id}-list" data-combobox-input>${escapeHTML(value)}</textarea>
+      <div class="combobox__panel" role="listbox" id="${id}-list" data-combobox-panel>${optionsHTML(id, options.map(o => [o, o]))}</div>
+    </div>`;
+}
+
+/** "Asthma, diab" is ["Asthma,", "diab"]: what is finished, and what is being typed. */
+export function lastItem(text) {
+  const at = Math.max(text.lastIndexOf(','), text.lastIndexOf('\n')) + 1;
+  return [text.slice(0, at), text.slice(at).trim()];
+}
+
+/**
+ * True when each typed word starts a word of the name, or nearly does: a letter or two wrong, but
+ * not the first. Words of four letters are not guessed at: "cold" is as close to "colitis" as a slip.
+ */
+export function couldMean(typed, name) {
+  const words = name.toLowerCase().split(/[^a-z]+/);
+  const nearly = (t, w) => t[0] === w[0]
+    && Math.min(...[t.length - 1, t.length, t.length + 1, w.length].map(end => editDistance(t, w.slice(0, end)))) <= (t.length > 6 ? 2 : 1);
+  const said = typed.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  return said.length > 0 && said.every(t => words.some(w => w.startsWith(t) || (t.length > 4 && nearly(t, w))));
+}
+
 export function initCombobox() {
   const suggests = cb => cb.dataset.combobox === 'suggest';
+  const isList = cb => cb.dataset.combobox === 'list';
   const optionsOf = cb => [...cb.querySelectorAll('[data-combobox-option]')];
   const setExpanded = (cb, expanded) => cb.querySelector('[role="combobox"]')?.setAttribute('aria-expanded', expanded);
   /** The option whose value or label starts with the typed text, or one part of its label ("mri" in "Scan / X-ray / MRI"). */
@@ -41,7 +74,9 @@ export function initCombobox() {
   });
 
   document.addEventListener('focusout', (e) => {
-    if (e.target.matches?.('[data-combobox-input]')) closeAllComboboxes();
+    if (!e.target.matches?.('[data-combobox-input]')) return;
+    if (e.target.closest('[data-combobox="list"]')) e.target.value = e.target.value.replace(/[,\s]+$/, '');
+    closeAllComboboxes();
   });
 
   document.addEventListener('click', (e) => {
@@ -53,7 +88,7 @@ export function initCombobox() {
         const input = combobox.querySelector('[data-combobox-input]');
         input?.focus();
         if (suggests(combobox)) input.select();
-        open(combobox);
+        open(combobox, isList(combobox) ? lastItem(input.value)[1] : '');
       }
       return;
     }
@@ -63,6 +98,12 @@ export function initCombobox() {
       const value = option.getAttribute('data-combobox-option');
       const input = cb.querySelector('[data-combobox-input]');
       const hidden = cb.querySelector('input[type="hidden"]');
+      if (isList(cb)) {
+        const [before] = lastItem(input.value);
+        input.value = `${before}${before.endsWith(',') ? ' ' : ''}${value}, `;
+        closeAllComboboxes();
+        return;
+      }
       if (input) input.value = value;
       if (hidden) hidden.value = value;
       closeAllComboboxes();
@@ -78,6 +119,13 @@ export function initCombobox() {
     if (!e.target.matches?.('[data-combobox-input]')) return;
     const cb = e.target.closest('[data-combobox]');
     if (!cb) return;
+    if (isList(cb)) {
+      const [, typed] = lastItem(e.target.value);
+      if (!typed) return closeAllComboboxes();
+      open(cb, typed);
+      highlight(cb, optionsOf(cb).find(o => o.style.display !== 'none'));
+      return;
+    }
     const query = e.target.value.toLowerCase().trim();
     const hidden = cb.querySelector('input[type="hidden"]');
     if (hidden) hidden.value = e.target.value;
@@ -104,8 +152,9 @@ export function initCombobox() {
       return;
     }
     if (e.key === 'Enter') {
-      e.preventDefault();
       const focused = cb.querySelector('.combobox__option--focused');
+      if (isList(cb) && !focused) return; // a new line
+      e.preventDefault();
       if (focused) {
         focused.click();
       } else {
@@ -132,10 +181,11 @@ export function initCombobox() {
     setExpanded(cb, true);
     let visibleCount = 0;
     optionsOf(cb).forEach(opt => {
-      const match = !query || opt.textContent.toLowerCase().includes(query);
+      const match = !query || (isList(cb) ? couldMean(query, opt.textContent) : opt.textContent.toLowerCase().includes(query));
       opt.style.display = match ? '' : 'none';
       if (match) visibleCount++;
     });
+    if (isList(cb) && !visibleCount) return closeAllComboboxes();
     const empty = cb.querySelector('[data-combobox-empty]');
     if (empty) empty.style.display = visibleCount === 0 && query ? '' : 'none';
     const hint = cb.querySelector('.combobox__hint');
@@ -143,6 +193,8 @@ export function initCombobox() {
     const divider = cb.querySelector('.combobox__divider');
     if (divider) divider.style.display = query ? 'none' : '';
     syncComboboxSelected(cb);
+    // A box low on the screen opens its list below the edge.
+    cb.querySelector('[data-combobox-panel]').scrollIntoView({ block: 'nearest' });
   }
 
   /** The option Enter would pick. */
