@@ -120,12 +120,6 @@ img, svg, canvas {
   .clinical-grid-4 {
     grid-template-columns: repeat(2, 1fr);
   }
-
-  /* Modals */
-  .gcal-clinical-modal-card {
-    width: 96vw;
-    max-height: 94vh;
-  }
 }
 
 /* ───────────────────────────────────────────────────────────────────
@@ -339,24 +333,8 @@ img, svg, canvas {
     width: 100%;
     justify-content: center;
   }
-
-  .gcal-clinical-modal-card {
-    width: 96vw;
-    max-height: 94vh;
-    border-radius: 12px;
-  }
-  .gcal-clinical-modal-body {
-    padding: 12px;
-  }
-  .clinical-modal-footer {
-    flex-direction: column-reverse;
-    gap: 8px;
-    padding: 12px;
-  }
-  .clinical-modal-footer button {
-    width: 100%;
-    justify-content: center;
-  }
+  .modal__footer .button--delete { margin: 0; }
+  .modal--form { max-height: calc(100dvh - 24px); }
 }
 
 /* ───────────────────────────────────────────────────────────────────
